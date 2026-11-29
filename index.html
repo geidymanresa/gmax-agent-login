@@ -20968,6 +20968,17 @@ function hmRender(){
   body.innerHTML = nav + (HM.view === 'hist' ? hmViewHist() : HM.view === 'conf' ? hmViewConf() : HM.view === 'leads' && typeof ldViewHtml === 'function' ? ldViewHtml() : HM.view === 'bday' ? bdViewHtml() : hmViewFest());
 }
 function hmSentCount(id, year){ return HM.sends.filter(s => s.campaign_id === id && s.send_year === year && s.status === 'sent').length; }
+// ---------- Envío automático ----------
+// true = la base ya tiene las columnas del envío automático; false = falta correr migracion_correos_festivos_auto.sql; null = aún no se sabe (no hay festividades)
+function hmAutoReady(){ return HM.campaigns && HM.campaigns.length ? ('auto_send' in HM.campaigns[0]) : null; }
+function hmFmtTime(t){ const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); if(!m) return ''; let h = +m[1]; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + m[2] + ' ' + ap; }
+function hmAutoChips(c, year){
+  if(!c.auto_send) return '';
+  const when = (c.holiday_date ? formatDateUS(c.holiday_date) : '') + ' · ' + hmFmtTime(c.auto_time || '09:00');
+  if(c.auto_done_year === year) return hmChip('Envío automático hecho en ' + year, 'green');
+  const past = c.holiday_date && c.holiday_date < hmTodayISO();
+  return past ? hmChip('Automática: la fecha ya pasó, actualízala', 'amber') : hmChip('Se enviará sola: ' + when + ' (hora de Houston)', 'green');
+}
 function hmViewFest(){
   const st = HM.settings || {}; const year = new Date().getFullYear();
   const warn = String(st.address || '').trim().length < 8 ? '<div class="msg" style="display:block; background:#FFF6E0; color:#7A5A00; border:1px solid #F0D58A; margin:10px 0;">Antes de enviar tu primer correo, escribe la <b>dirección de la agencia</b> en la pestaña «Configuración»: la ley de EE. UU. exige que cada correo de mercadeo la lleve al pie.</div>' : '';
@@ -20982,7 +20993,7 @@ function hmViewFest(){
       '<div style="height:150px; background:#EEF1F6; display:flex; align-items:center; justify-content:center; color:#8A93A8; font-size:13px;">' + (img ? '<img src="' + hmEsc(img) + '" alt="" style="width:100%; height:150px; object-fit:cover;">' : 'Sin imagen todavía') + '</div>' +
       '<div style="padding:14px 16px;"><h4 style="margin:0 0 2px;">' + hmEsc(c.name_es) + '</h4><div class="sub" style="margin:0 0 8px;">' + hmEsc(c.name_en || '') + '</div>' +
       '<div class="sub" style="margin:0 0 8px;">📅 ' + hmEsc(when) + '</div>' +
-      '<div style="margin-bottom:10px;">' + (c.active ? '' : hmChip('Apagada', 'gray')) + hmChip('Español ' + (ready('es') ? '✓' : 'falta mensaje'), ready('es') ? 'green' : 'amber') + hmChip('Inglés ' + (ready('en') ? '✓' : 'falta mensaje'), ready('en') ? 'green' : 'amber') + hmChip(c.image_es_path || c.image_en_path ? 'Con imagen' : 'Sin imagen', c.image_es_path || c.image_en_path ? 'green' : 'amber') + (n ? hmChip('Enviada a ' + n + ' este año', 'green') : '') + '</div>' +
+      '<div style="margin-bottom:10px;">' + (c.active ? '' : hmChip('Apagada', 'gray')) + hmChip('Español ' + (ready('es') ? '✓' : 'falta mensaje'), ready('es') ? 'green' : 'amber') + hmChip('Inglés ' + (ready('en') ? '✓' : 'falta mensaje'), ready('en') ? 'green' : 'amber') + hmChip(c.image_es_path || c.image_en_path ? 'Con imagen' : 'Sin imagen', c.image_es_path || c.image_en_path ? 'green' : 'amber') + (n ? hmChip('Enviada a ' + n + ' este año', 'green') : '') + hmAutoChips(c, year) + '</div>' + (c.auto_last_result ? '<div class="sub" style="margin:-4px 0 10px;">' + hmEsc(c.auto_last_result) + '</div>' : '') +
       '<div style="display:flex; gap:6px; flex-wrap:wrap;"><button class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" onclick="hmOpenEditor(\'' + c.id + '\')">Editar</button><button class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" onclick="hmOpenPreview(\'' + c.id + '\')">Vista previa</button><button class="btn-primary" style="width:auto; padding:6px 14px; font-size:13px;" onclick="hmOpenSend(\'' + c.id + '\')">Enviar</button></div></div></div>';
   }).join('');
   return warn + '<div class="dash-card"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;"><h4 style="margin:0;">Mis festividades</h4><button class="btn-primary" style="width:auto; padding:9px 18px; margin:0;" onclick="hmOpenEditor()">➕ Nueva festividad</button></div>' +
@@ -21050,7 +21061,7 @@ function hmOpenEditor(id){
   const c = id ? HM.campaigns.find(x => x.id === id) : null;
   HM.ed = { id: c ? c.id : (window.crypto && crypto.randomUUID ? crypto.randomUUID() : null), isNew: !c, files: { es: null, en: null }, remove: { es: false, en: false }, old: { es: c ? c.image_es_path : null, en: c ? c.image_en_path : null } };
   if(!HM.ed.id){ hmToast('Tu navegador es muy viejo para subir imágenes. Actualízalo.', 'error'); return; }
-  const v = c || { name_es: '', name_en: '', holiday_date: '', subject_es: '', subject_en: '', message_es: '', message_en: '', active: true };
+  const v = c || { name_es: '', name_en: '', holiday_date: '', subject_es: '', subject_en: '', message_es: '', message_en: '', active: true, auto_send: false, auto_time: '09:00' };
   const presetOpts = '<option value="">— Elige una festividad —</option>' + HM_PRESETS.map(p => '<option value="' + p.key + '" ' + (c && c.holiday_key === p.key ? 'selected' : '') + '>' + hmEsc(p.es) + '</option>').join('') + '<option value="custom" ' + (c && !c.holiday_key ? 'selected' : '') + '>Otra (escribo yo el nombre)</option>';
   const imgBox = l => '<div class="form-row"><label>Imagen en ' + (l === 'es' ? 'español' : 'inglés' + ' (opcional: si no hay, se usa la de español)') + '</label>' +
     '<input type="file" id="hme-img-' + l + '" accept="image/png,image/jpeg,image/gif" onchange="hmPickImage(\'' + l + '\', this)">' +
@@ -21059,6 +21070,11 @@ function hmOpenEditor(id){
     '<div class="form-row"><label>Festividad</label><select id="hme-preset" onchange="hmApplyPreset(this.value)">' + presetOpts + '</select></div>' +
     '<div class="form-row-2"><div class="form-row"><label>Nombre en español</label><input type="text" id="hme-name-es" value="' + hmEsc(v.name_es) + '"></div><div class="form-row"><label>Nombre en inglés</label><input type="text" id="hme-name-en" value="' + hmEsc(v.name_en) + '"></div></div>' +
     '<div class="form-row"><label>Fecha de la festividad (MM/DD/AAAA)</label><input type="text" id="hme-date" value="' + hmEsc(formatDateUS(v.holiday_date) || '') + '" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this)"></div>' +
+    (hmAutoReady() === false ? '<div class="msg" style="display:block; background:#FFF6E0; color:#7A5A00; border:1px solid #F0D58A; margin:6px 0;">Para que esta festividad se envíe sola en su fecha, falta correr <b>migracion_correos_festivos_auto.sql</b> en Supabase.</div>' :
+      '<div style="background:#F5F7FB; border:1px solid #DDE3EE; border-radius:10px; padding:10px 12px; margin:6px 0 10px;">' +
+      '<label style="display:flex; gap:8px; align-items:center; font-weight:600;"><input type="checkbox" id="hme-auto" ' + (v.auto_send ? 'checked' : '') + ' onchange="document.getElementById(\'hme-auto-box\').style.display = this.checked ? \'block\' : \'none\'"> Enviar automáticamente en la fecha de arriba</label>' +
+      '<div id="hme-auto-box" style="display:' + (v.auto_send ? 'block' : 'none') + '; margin-top:8px;"><div class="form-row" style="max-width:220px;"><label>A qué hora (hora de Houston)</label><input type="time" id="hme-auto-time" value="' + hmEsc(String(v.auto_time || '09:00').slice(0, 5)) + '"></div>' +
+      '<p class="sub" style="margin:0;">El sistema revisa cada 15 minutos: sale entre la hora que elijas y 15 minutos después. Se manda una sola vez al año, solo a quien no la haya recibido, con las mismas reglas de siempre (idioma de cada cliente, sin «No contactar» ni bajas). La festividad tiene que estar activa y con fecha. Cada año actualiza la fecha para que vuelva a salir sola.</p></div></div>') +
     '<div class="form-row-2">' + imgBox('es') + imgBox('en') + '</div>' +
     '<p class="sub" style="margin-top:-4px;">Imagen JPG, PNG o GIF, de hasta 3 MB. Lo ideal: 1200 píxeles de ancho (se ve a 600 en el correo). No se aceptan WebP porque algunos correos no los muestran.</p>' +
     '<div class="form-row-2"><div class="form-row"><label>Asunto en español</label><input type="text" id="hme-sub-es" value="' + hmEsc(v.subject_es) + '"></div><div class="form-row"><label>Asunto en inglés</label><input type="text" id="hme-sub-en" value="' + hmEsc(v.subject_en) + '"></div></div>' +
@@ -21107,8 +21123,23 @@ async function hmSaveCampaign(){
   }
   const row = { holiday_key: key, name_es: nameEs, name_en: g('hme-name-en'), holiday_date: date, image_es_path: paths.es, image_en_path: paths.en,
     subject_es: g('hme-sub-es'), subject_en: g('hme-sub-en'), message_es: g('hme-msg-es'), message_en: g('hme-msg-en'), active: !!document.getElementById('hme-active').checked };
+  const autoBox = document.getElementById('hme-auto');
+  if(autoBox && hmAutoReady() !== false){
+    const prev = E.isNew ? null : HM.campaigns.find(x => x.id === E.id);
+    const auto = !!autoBox.checked; const timeV = (document.getElementById('hme-auto-time') || { value: '' }).value || '09:00';
+    if(auto){
+      if(!date) throw new Error('Para enviar automáticamente la festividad necesita una fecha.');
+      if(!row.active) throw new Error('Para enviar automáticamente la festividad tiene que estar activa.');
+      if(!/^\d{2}:\d{2}$/.test(timeV)) throw new Error('La hora no es válida.');
+      const msgOk = l => String(l === 'en' ? row.message_en : row.message_es).trim();
+      if(!msgOk('es')) throw new Error('Para enviar automáticamente escribe el mensaje en español (y en inglés si tienes clientes en inglés).');
+    }
+    row.auto_send = auto; row.auto_time = timeV;
+    // si cambió la fecha, la hora o se acaba de prender, vuelve a quedar pendiente (a nadie se le repite: los ya enviados no se vuelven a mandar)
+    if(!prev || !prev.auto_send !== !auto || prev.holiday_date !== date || String(prev.auto_time || '09:00').slice(0, 5) !== timeV){ row.auto_done_year = null; row.auto_last_run_at = null; }
+  }
   const q = E.isNew ? sb.from('holiday_email_campaigns').insert(Object.assign({ id: E.id }, row)) : sb.from('holiday_email_campaigns').update(row).eq('id', E.id);
-  const { error } = await q; if(error) throw new Error('No se pudo guardar: ' + error.message);
+  const { error } = await q; if(error) throw new Error(/auto_(send|time|done)/.test(error.message) ? 'Falta correr migracion_correos_festivos_auto.sql en Supabase para guardar el envío automático.' : 'No se pudo guardar: ' + error.message);
   if(toDelete.length){ try { await sb.storage.from('holiday-images').remove(toDelete); } catch(e){ /* no es grave: queda una imagen sin usar */ } }
   await hmLoad(); hmRender(); hmToast('Festividad guardada.');
 }
