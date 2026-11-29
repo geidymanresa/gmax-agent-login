@@ -16180,11 +16180,33 @@ function trComputePosition(s){
   const maxAgeMs = (settings.max_balance_age_hours || 48) * TR_HOUR_MS;
   const links = trAttachPayouts(s.payments || [], s.stripeTxns || [], s.payouts || []);
   const resolutions = s.resolutions || new Set();
-  const bd = { B: [], O: [], R: [], U: [], X: [], F: [] };
+  const bd = { B: [], S: [], O: [], R: [], U: [], X: [], F: [] };
 
   // B: saldo bancario verificado (nunca el balance de Stripe).
   const B = s.balance ? s.balance.balance_cents : null;
   if(s.balance) bd.B.push({ label: 'Saldo verificado de Agency Sweep', detail: 'al ' + s.balance.as_of, cents: B });
+
+  // S: dinero YA cobrado a los clientes que Stripe todavía no ha depositado en Sweep (saldo de Stripe + payouts en camino).
+  // Es dinero de la agencia en tránsito: entra al banco en 1 a 3 días y, mientras tanto, cuenta para saber si alcanza para las primas.
+  // Para no contarlo dos veces: solo cuenta si la lectura de Stripe es reciente, y un payout "en camino" cuya fecha de llegada es
+  // anterior o igual al saldo verificado se considera ya incluido en ese saldo del banco.
+  let S = 0, stripeStale = false;
+  const sbal = s.stripeBalance || null;
+  if(B !== null){
+    const balDay = String(s.balance.as_of || '').slice(0, 10);
+    const syncOk = !!(sbal && sbal.syncMs && (now - sbal.syncMs) <= maxAgeMs);
+    if(!syncOk) stripeStale = true;
+    else {
+      const av = Math.max(0, sbal.available_cents || 0), pe = Math.max(0, sbal.pending_cents || 0);
+      if(av){ S += av; bd.S.push({ label: 'En Stripe (disponible)', detail: 'cobrado a clientes, listo para pagarse al banco', cents: av }); }
+      if(pe){ S += pe; bd.S.push({ label: 'En Stripe (pendiente de liberarse)', detail: 'cobrado a clientes, Stripe lo libera en unos días', cents: pe }); }
+      (s.payouts || []).forEach(po => {
+        if(po.status !== 'pending' && po.status !== 'in_transit') return;
+        if(po.arrival_date && balDay && po.arrival_date <= balDay) return;    // ya debería estar en el saldo del banco
+        S += po.amount_cents; bd.S.push({ label: 'Payout en camino al banco', detail: (po.payout_id || '') + (po.arrival_date ? ' · llega ' + po.arrival_date : ''), cents: po.amount_cents });
+      });
+    }
+  }
 
   // O: obligaciones pendientes con aseguradoras (aunque el cliente aún esté en Stripe).
   let O = 0, O_deposited = 0;
@@ -16244,10 +16266,15 @@ function trComputePosition(s){
   (s.transfers || []).forEach(t => { if(t.status === 'posted'){ posted += (t.posted_cents || t.proposed_cents); bd.F.push({ label: 'Ya transferido a Checking', detail: t.id, cents: -(t.posted_cents || t.proposed_cents) }); } });
   F -= posted;
 
-  const capacityRaw = (B === null) ? null : B - O - R - U - C - X;
+  // Posición del sistema: banco + dinero ya cobrado en camino (S) − lo que se debe a aseguradoras, retenciones, etc.
+  const capacityRaw = (B === null) ? null : B + S - O - R - U - C - X;
   const capacity = capacityRaw === null ? null : Math.max(0, capacityRaw);
+  // Resguardo de efectivo: lo que se PASA a Checking nunca puede superar lo que el banco tiene hoy después de cubrir las primas
+  // que ya están dentro del banco, las retenciones, lo sin identificar, lo en proceso y el colchón.
+  const cashCapacityRaw = (B === null) ? null : B - O_deposited - R - U - C - X;
+  const cashCapacity = cashCapacityRaw === null ? null : Math.max(0, cashCapacityRaw);
   const ownAvailable = Math.max(0, F - X);                                   // conservador: lo reservado en X no vuelve a ofrecerse
-  const maxTransferable = capacity === null ? null : Math.min(capacity, ownAvailable);
+  const maxTransferable = capacity === null ? null : Math.min(capacity, cashCapacity, ownAvailable);
 
   // ----- Bloqueos: nunca mostrar un monto utilizable si algo no se puede probar -----
   const blockers = [];
@@ -16263,12 +16290,12 @@ function trComputePosition(s){
   const exceptions = trBuildExceptions(Object.assign({}, s, { resolutions }));
   const critical = exceptions.filter(e => e.severity === 'critical');
   if(critical.length) blockers.push({ code: 'critical_exceptions', message: `${critical.length} excepción(es) crítica(s) sin resolver.` });
-  if(capacityRaw !== null && capacityRaw < 0) blockers.push({ code: 'overdraft_risk', message: `Riesgo de sobregiro: faltan ${trFmt(-capacityRaw)} para cubrir primas, retenciones y colchón.` });
+  if(capacityRaw !== null && capacityRaw < 0) blockers.push({ code: 'overdraft_risk', message: `Riesgo de sobregiro: aun contando el dinero que Stripe va a depositar${stripeStale ? ' (la lectura de Stripe está desactualizada: toca «Sincronizar CRM + Stripe»)' : ''}, faltan ${trFmt(-capacityRaw)} para cubrir primas, retenciones y colchón.` });
   if(B !== null && B < O_deposited) blockers.push({ code: 'liquidity', message: `Alerta de liquidez: el banco (${trFmt(B)}) no cubre las primas ya depositadas (${trFmt(O_deposited)}).` });
 
   const blocked = blockers.length > 0;
   return {
-    B, O, R, U, C, X, F, capacityRaw, capacity, ownAvailable,
+    B, S, O, R, U, C, X, F, capacityRaw, capacity, cashCapacity, ownAvailable, stripeStale,
     maxTransferable: blocked ? null : maxTransferable,
     calculatedMax: maxTransferable,        // solo informativo; NO se muestra como utilizable cuando hay bloqueo
     blocked, blockers, exceptions, breakdown: bd,
@@ -16390,6 +16417,7 @@ function trRecompute(){
     lastImportMs: lastImport,
     payments: (d.payments || []).map(p => Object.assign({}, p, { created_ms: Date.parse(p.created_at) })),
     stripeTxns: d.stripeTxns || [], payouts: d.payouts || [],
+    stripeBalance: (d.settings.stripe_balance && d.settings.stripe_last_sync_at) ? { available_cents: d.settings.stripe_balance.available_cents || 0, pending_cents: d.settings.stripe_balance.pending_cents || 0, syncMs: Date.parse(d.settings.stripe_last_sync_at) } : null,
     obligations: d.obligations || [], bankTxns: d.bankTxns || [], allocations: d.allocations || [],
     holds: d.holds || [],
     transfers: (d.transfers || []).map(t => Object.assign({}, t, { executed_ms: t.executed_at ? Date.parse(t.executed_at) : null })),
@@ -16644,10 +16672,7 @@ function trPlan(){
   if(others.length) add(`${others.length} excepción(es) crítica(s) que necesitan tu revisión (cobros sin póliza, cobros de Stripe sin registro, disputas…).`, 'Ver excepciones', "trSetView('excepciones')");
   if(P.blockers.some(b => b.code === 'not_activated')) add('Falta activar el cálculo: se hacen cierres diarios de prueba comparados contra Bluevine y Stripe, y luego se activa en Configuración.', 'Cierre diario', 'trOpenClose()');
   if(P.capacityRaw !== null && P.capacityRaw < 0){
-    const sb_ = s.stripe_balance || null;
-    const inTransit = (d.payouts || []).filter(p => p.status === 'pending' || p.status === 'in_transit').reduce((x, p) => x + p.amount_cents, 0);
-    const coming = (sb_ ? (sb_.available_cents || 0) + (sb_.pending_cents || 0) : 0) + inTransit;
-    add(`Por qué dice que faltan ${trFmt(-P.capacityRaw)}: el banco tiene ${trFmt(P.B)}, pero las aseguradoras todavía van a debitar ${trFmt(P.O)}${P.U ? `, hay ${trFmt(P.U)} sin identificar` : ''} y se deja un colchón de ${trFmt(P.C)}. Se corrige solo a medida que (1) asignas los pagos ya hechos a aseguradoras, (2) concilias los depósitos sin identificar y (3) llegan los ${trFmt(coming)} que Stripe todavía tiene por pagarte. Mientras tanto no pases nada a Checking.`, null, null);
+    add(`Por qué dice que faltan ${trFmt(-P.capacityRaw)}: el banco tiene ${trFmt(P.B)}${P.stripeStale ? ' (y la lectura de Stripe está desactualizada, así que no se está contando lo que Stripe tiene por depositarte: toca «Sincronizar CRM + Stripe»)' : ` y Stripe tiene ${trFmt(P.S)} por depositarte (ya contados)`}, pero las aseguradoras todavía van a debitar ${trFmt(P.O)}${P.U ? `, hay ${trFmt(P.U)} sin identificar` : ''} y se deja un colchón de ${trFmt(P.C)}. Se corrige a medida que (1) asignas los pagos ya hechos a aseguradoras y (2) concilias los depósitos sin identificar. Mientras tanto no pases nada a Checking.`, null, null);
   }
   return steps;
 }
@@ -16686,12 +16711,13 @@ function trViewResumen(){
   ].join(' ');
   const figs = [
     ['B', 'Saldo real en Agency Sweep', P.B, 'Lo que dice Bluevine (verificado, no Stripe).'],
+    ['S', 'Cobrado, por depositar (Stripe)', P.stripeStale ? null : P.S, P.stripeStale ? 'Sincroniza Stripe para contarlo.' : 'Ya se cobró al cliente: es dinero de la agencia que llega al banco en 1 a 3 días. Ya cuenta aquí.'],
     ['O', 'Primas pendientes con aseguradoras', P.O, 'Lo que las aseguradoras todavía van a debitar.'],
     ['R', 'Retenciones', P.R, 'Disputas y reembolsos pendientes.'],
     ['U', 'Sin identificar / sin conciliar', P.U, 'Dinero que no se sabe de quién es: no es ganancia.'],
     ['X', 'Transferencias en proceso', P.X, 'Aprobadas o ejecutadas que el banco aún no refleja.'],
     ['C', 'Colchón mínimo', P.C, 'Se deja siempre en Sweep (Configuración).'],
-    ['CAP', 'Capacidad bancaria', P.capacity, 'Saldo − primas − retenciones − sin identificar − colchón − en proceso.'],
+    ['CAP', 'Capacidad bancaria', P.capacity, 'Saldo + cobrado por depositar − primas − retenciones − sin identificar − colchón − en proceso.'],
     ['F', 'Ingreso propio ya conciliado', P.F, 'Service fee − costo real de Stripe, solo si el dinero ya llegó a Sweep.']
   ];
   const figHtml = figs.map(([k, label, val, tip]) => `<div class="tr-fig ${TR.openBreak === k ? 'open' : ''}" ${P.breakdown[k] ? `onclick="trToggleBreak('${k}')" style="cursor:pointer;"` : ''} title="${trE(tip)}"><div class="label">${label}</div><div class="num">${val === null ? '—' : trFmt(val)}</div><p class="sub">${trE(tip)}</p></div>`).join('');
@@ -16732,7 +16758,7 @@ function trViewResumen(){
           <tr><td>Payouts pagados que faltan confirmar en Bluevine</td><td style="text-align:right;">${trFmt(awaitingBank)}</td></tr>
           <tr><td><strong>Saldo real en Agency Sweep</strong></td><td style="text-align:right;"><strong>${P.B === null ? '—' : trFmt(P.B)}</strong></td></tr>
         </tbody></table>
-        <p class="sub" style="margin-bottom:0;">El saldo de Stripe es solo informativo: nunca se cuenta como dinero disponible en el banco.</p>
+        <p class="sub" style="margin-bottom:0;">Lo que Stripe tiene por depositarte (disponible + pendiente + payouts en camino) ya se cuenta como dinero de la agencia para saber si alcanza para las primas. Para <strong>pasar dinero a Checking</strong> solo se usa lo que ya está en el banco.</p>
       </div>
     </div>
     <div class="dash-card"><h4 style="margin-top:0;">4 · Qué respalda lo transferible</h4>
@@ -17063,7 +17089,7 @@ function trViewTransfer(){
     <button class="btn-ghost" style="width:auto; padding:7px 14px; margin-top:8px;" onclick="trExportTransfers()">⬇ Exportar soporte (CSV)</button>
   </div>`;
 }
-function trSnapshot(){ const P = TR.pos; return { B: P.B, O: P.O, R: P.R, U: P.U, C: P.C, X: P.X, F: P.F, capacity: P.capacity, own_available: P.ownAvailable, max: P.maxTransferable, blocked: P.blocked, at: new Date().toISOString() }; }
+function trSnapshot(){ const P = TR.pos; return { B: P.B, S: P.S, O: P.O, R: P.R, U: P.U, C: P.C, X: P.X, F: P.F, capacity: P.capacity, own_available: P.ownAvailable, max: P.maxTransferable, blocked: P.blocked, at: new Date().toISOString() }; }
 async function trPropose(){
   try {
     await trLoad(); trRecompute(); const P = TR.pos;
@@ -17310,7 +17336,7 @@ function trOpenClose(){
       if(bank === null) throw new Error('Escribe el saldo de Bluevine.');
       const ok = document.getElementById('trcl-ok').checked;
       if(ok && P.B !== null && bank !== P.B) throw new Error(`No puedes marcar “cuadra”: el saldo del sistema es ${trFmt(P.B)} y escribiste ${trFmt(bank)}. Registra primero un saldo verificado actualizado o explica la diferencia en la nota (sin marcar la casilla).`);
-      const { error } = await sb.from('treasury_closes').insert({ close_date: today, bank_balance_cents: bank, stripe_pending_cents: stripe, position: { B: P.B, O: P.O, R: P.R, U: P.U, C: P.C, X: P.X, F: P.F, capacity: P.capacity, calculatedMax: P.calculatedMax, blockers: P.blockers.map(b => b.code), exceptions: P.exceptions.length }, difference_note: trVal('trcl-note').trim() || null, matches: ok });
+      const { error } = await sb.from('treasury_closes').insert({ close_date: today, bank_balance_cents: bank, stripe_pending_cents: stripe, position: { B: P.B, S: P.S, O: P.O, R: P.R, U: P.U, C: P.C, X: P.X, F: P.F, capacity: P.capacity, calculatedMax: P.calculatedMax, blockers: P.blockers.map(b => b.code), exceptions: P.exceptions.length }, difference_note: trVal('trcl-note').trim() || null, matches: ok });
       if(error) throw new Error(error.message);
       await trAudit('daily_close', 'close', today, { matches: ok, bank_cents: bank });
       await trLoad(); trRender(); trToast(ok ? 'Cierre guardado (cuadra).' : 'Cierre guardado con diferencia anotada.');
