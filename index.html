@@ -766,6 +766,9 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
         <button class="dash-nav-btn" data-tab="libro" onclick="switchTab('libro')">📖 Libro de negocio</button>
         <a class="dash-nav-btn" id="navVidaSalud" href="vida-salud.html" style="display:none; text-decoration:none;">❤️ Vida y Salud <span id="navVidaSaludBadge" title="Seguimientos de hoy o vencidos" style="display:none; background:#C23B3B; color:#fff; font-size:11px; font-weight:800; padding:1px 7px; border-radius:100px; margin-left:4px;"></span></a>
         <button class="dash-nav-btn" data-tab="aseguradoras" id="navAseguradoras" onclick="switchTab('aseguradoras')">🏢 Aseguradoras</button>
+<!-- ===== INFOASEG-NAV-START ===== -->
+        <button class="dash-nav-btn" data-tab="infoaseg" id="navInfoAseg" onclick="switchTab('infoaseg')">🔗 Info de aseguradoras</button>
+<!-- ===== INFOASEG-NAV-END ===== -->
         <button class="dash-nav-btn" data-tab="recursos" onclick="switchTab('recursos')">📚 Recursos</button>
 <!-- ===== FIRMAS-NAV-START ===== -->
         <button class="dash-nav-btn" data-tab="firmas" id="navFirmas" onclick="switchTab('firmas')">✍️ Firma de documentos</button>
@@ -3503,6 +3506,13 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       </section>
 <!-- ===== CORREOS-TAB-END ===== -->
 
+<!-- ===== INFOASEG-TAB-START ===== -->
+      <section class="dash-tab" id="tab-infoaseg" style="display:none;">
+        <div id="ia-msg" class="msg"></div>
+        <div id="ia-body"><div class="dash-card">Cargando…</div></div>
+      </section>
+<!-- ===== INFOASEG-TAB-END ===== -->
+
       <section class="dash-tab" id="tab-aseguradoras" style="display:none;">
         <h2>Aseguradoras</h2>
         <p class="sub">Las aseguradoras con las que estás activo(a) y tu código con cada una. Haz clic en el nombre de la compañía para ir directo a su portal de login.</p>
@@ -5324,6 +5334,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     if(tab === 'sms' && typeof saOpen === 'function') saOpen();
     if(tab === 'social' && typeof socOpen === 'function') socOpen();
     if(tab === 'correos' && typeof hmOpen === 'function') hmOpen();
+    if(tab === 'infoaseg' && typeof iaOpen === 'function') iaOpen();
   }
 
   // Libro de negocio + Conversión viven en un solo bloque (#libroWrap) que se muestra en
@@ -7252,6 +7263,9 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       currentClientId = null;
       return;
     }
+
+    const vsTarget = await vsRedirectTarget(id);
+    if(vsTarget){ location.href = vsTarget; return; }
 
     fillClientDetail(client);
     await loadClientNotes(id);
@@ -22403,7 +22417,7 @@ async function socSaveChannel(key){
 // Aquí solo queda lo que el CRM necesita: el botón del menú (con su globito), la tarjeta del perfil del cliente
 // y abrir un cliente cuando llegas desde la página de Vida y Salud (index.html?cliente=ID).
 const VSL_LINES = { aca: 'Salud del Mercado (ACA)', vida: 'Vida', suplementario: 'Suplementario', medicare: 'Medicare' };
-const VSL_STAGES = { lead: 'Lead', datos: 'Recolectando datos', cotizado: 'Cotizado', solicitud: 'Solicitud enviada', pendientes: 'Pendientes (documentos)', activa: 'Activa', cancelada: 'Cancelada', perdida: 'No compró' };
+const VSL_STAGES = { lead: 'Lead', datos: 'Recolectando datos', cotizado: 'Cotizado', solicitud: 'Solicitud enviada', aprobada: 'Aprobada', entrega: 'Firma de delivery', pendientes: 'Pendientes (documentos)', activa: 'Activa', cancelada: 'Cancelada', perdida: 'No compró' };
 function vslEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function vsHasLicense(){
   try{
@@ -22420,7 +22434,7 @@ async function loadVidaSalud(){
   if(!show) return;
   try{
     const today = toISODateLocal(new Date());
-    const r = await sb.from('lh_cases').select('id').lte('next_followup_on', today).in('stage', ['lead', 'datos', 'cotizado', 'solicitud', 'pendientes', 'activa']);
+    const r = await sb.from('lh_cases').select('id').lte('next_followup_on', today).in('stage', ['lead', 'datos', 'cotizado', 'solicitud', 'aprobada', 'entrega', 'pendientes', 'activa']);
     const n = r.error ? 0 : (r.data || []).length;
     const badge = document.getElementById('navVidaSaludBadge');
     if(badge){ badge.textContent = n; badge.style.display = n ? 'inline-block' : 'none'; }
@@ -22443,12 +22457,190 @@ async function vsLoadClientCard(clientId){
     + '</tbody></table></div>' : '<p class="sub">Este cliente todavía no tiene casos de Vida y Salud.</p>';
 }
 function vsNewCaseForClient(clientId){ if(clientId) location.href = 'vida-salud.html?cliente=' + encodeURIComponent(clientId) + '&nuevo=1'; }
-// Llegas desde Vida y Salud con «Ver cliente»: abre su perfil.
-async function vsOpenClientFromUrl(){
-  const id = new URLSearchParams(location.search).get('cliente'); if(!id) return;
-  try{ history.replaceState(null, '', location.pathname); }catch(e){}
-  await goToClientFromUnderwriting(id);
+// Los clientes que SOLO son de Vida y Salud (tienen casos allá y ninguna póliza de seguros generales aquí) se abren en la página de Vida y Salud,
+// no en la ficha del CRM. «Ver ficha» desde Vida y Salud trae ficha=1 y entra directo a la ficha del CRM.
+async function vsRedirectTarget(clientId){
+  try{
+    if(window.__vsForceFicha || !vsHasLicense()) return null;
+    const [c, p] = await Promise.all([
+      sb.from('lh_cases').select('id').eq('client_id', clientId).order('updated_at', { ascending: false }).limit(1),
+      sb.from('client_policies').select('id', { count: 'exact', head: true }).eq('client_id', clientId)
+    ]);
+    if(c.error || p.error || !(c.data || []).length || (p.count || 0) > 0) return null;
+    return 'vida-salud.html?caso=' + encodeURIComponent(c.data[0].id);
+  }catch(e){ return null; }
 }
+// Llegas desde Vida y Salud con «Ver ficha»: abre su perfil.
+async function vsOpenClientFromUrl(){
+  const q = new URLSearchParams(location.search), id = q.get('cliente'); if(!id) return;
+  const forced = q.get('ficha') === '1';
+  try{ history.replaceState(null, '', location.pathname); }catch(e){}
+  if(forced) window.__vsForceFicha = true;
+  try{ await goToClientFromUnderwriting(id); } finally { window.__vsForceFicha = false; }
+}
+// ===== INFOASEG-START =====
+// Información de aseguradoras (portales, teléfonos y correos). Mismo bloque que usa la página de Vida y Salud.
+// ===== CI-SHARED-START =====
+// Información de aseguradoras: enlaces, teléfonos y correos de cada compañía. Es el MISMO bloque en el CRM principal y en Vida y Salud.
+// Todo el personal activo lo lee; solo las administradoras lo editan. Necesita: sb, currentProfile, isAdminUser().
+// NUNCA se guardan contraseñas aquí (solo enlaces, teléfonos y correos).
+const CI = { companies: null, info: {}, loaded: false, q: '', showPc: false, editing: null, host: null, msg: null, missing: false };
+const CI_SECRET_RE = /contrase[ñn]a|password|passcode|\bpwd\b|\bclave\s*[:=]/i;
+function ciEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function ciNorm(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function ciIsAdmin(){ try{ return !!isAdminUser(); }catch(e){ return false; } }
+function ciMissingErr(e){ return /does not exist|schema cache|42P01|42883|PGRST205|PGRST202|PGRST200/i.test(String((e && (e.message || e.code)) || e)); }
+function ciSay(type, text){ try{ if(CI.msg) CI.msg(type, text); }catch(e){} }
+function ciDigits(s){ const d = String(s || '').replace(/\D/g, ''); return d.length === 11 && d[0] === '1' ? d.slice(1) : d; }
+function ciFmtPhone(p){ const d = ciDigits(p); return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : String(p || ''); }
+// ---- funciones puras (se prueban con node) ----
+function ciCleanUrl(u){ const t = String(u || '').trim(); if(!t) return { value: null }; if(!/^https:\/\/[^\s<>"']+$/i.test(t)) return { error: 'El enlace debe empezar con https:// y no llevar espacios.' }; return { value: t.slice(0, 600) }; }
+function ciCleanPhone(p){ const t = String(p || '').trim(); if(!t) return { value: null }; const d = ciDigits(t); if(d.length !== 10) return { error: 'El teléfono debe tener 10 dígitos (ej. 800-555-1234).' }; return { value: ciFmtPhone(d) }; }
+function ciCleanEmail(e){ const t = String(e || '').trim().toLowerCase(); if(!t) return { value: null }; if(!/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(t)) return { error: 'El correo no es válido.' }; return { value: t.slice(0, 200) }; }
+// «Nombre | https://…» una por línea
+function ciParseLinks(text){
+  const out = [], errors = [];
+  String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 30).forEach(line => {
+    const parts = line.split('|').map(x => x.trim());
+    const url = parts.length > 1 ? parts.slice(1).join('|').trim() : parts[0], label = parts.length > 1 ? parts[0] : '';
+    const c = ciCleanUrl(url); if(c.error || !c.value){ errors.push('«' + line.slice(0, 40) + '»: ' + (c.error || 'falta el enlace')); return; }
+    out.push({ label: (label || c.value.replace(/^https:\/\//i, '').split('/')[0]).slice(0, 80), url: c.value });
+  });
+  return { list: out, errors };
+}
+// «Nombre | teléfono o correo | nota» una por línea
+function ciParseContacts(text){
+  const out = [], errors = [];
+  String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 30).forEach(line => {
+    const p = line.split('|').map(x => x.trim());
+    if(p.length < 2 || !p[0] || !p[1]){ errors.push('«' + line.slice(0, 40) + '»: usa «Nombre | teléfono o correo | nota (opcional)»'); return; }
+    const v = p[1]; const isMail = v.indexOf('@') >= 0;
+    const c = isMail ? ciCleanEmail(v) : ciCleanPhone(v);
+    if(c.error || !c.value){ errors.push('«' + line.slice(0, 40) + '»: ' + (c.error || 'falta el dato')); return; }
+    out.push({ name: p[0].slice(0, 80), value: c.value, note: (p.slice(2).join(' | ') || '').slice(0, 200) });
+  });
+  return { list: out, errors };
+}
+function ciLinksToText(list){ return (Array.isArray(list) ? list : []).map(x => (x.label ? x.label + ' | ' : '') + x.url).join('\n'); }
+function ciContactsToText(list){ return (Array.isArray(list) ? list : []).map(x => [x.name, x.value, x.note].filter(v => v !== undefined && v !== null && v !== '').join(' | ')).join('\n'); }
+function ciHasSecret(texts){ return texts.some(t => CI_SECRET_RE.test(String(t || ''))); }
+// Arma la fila a guardar a partir de lo escrito en el formulario (devuelve {row} o {errors})
+function ciBuildRow(f){
+  const errors = [], row = {};
+  [['website_url', 'Sitio web'], ['client_portal_url', 'Portal del cliente'], ['agent_portal_url', 'Portal del agente'], ['payment_url', 'Enlace para pagar']].forEach(([k, l]) => { const c = ciCleanUrl(f[k]); if(c.error) errors.push(l + ': ' + c.error); else row[k] = c.value; });
+  [['phone_main', 'Teléfono de servicio'], ['phone_claims', 'Teléfono de reclamos']].forEach(([k, l]) => { const c = ciCleanPhone(f[k]); if(c.error) errors.push(l + ': ' + c.error); else row[k] = c.value; });
+  [['email_clients', 'Correo de servicio'], ['email_claims', 'Correo de reclamos']].forEach(([k, l]) => { const c = ciCleanEmail(f[k]); if(c.error) errors.push(l + ': ' + c.error); else row[k] = c.value; });
+  const L = ciParseLinks(f.extra_links), C = ciParseContacts(f.extra_contacts);
+  errors.push(...L.errors, ...C.errors); row.extra_links = L.list; row.extra_contacts = C.list;
+  row.notes = String(f.notes || '').trim().slice(0, 4000) || null;
+  if(ciHasSecret([f.notes, f.extra_links, f.extra_contacts])) errors.push('Aquí no se guardan contraseñas. Quita esa información (usa tu administrador de contraseñas).');
+  return errors.length ? { errors } : { row };
+}
+// Filtra y ordena la lista de compañías
+function ciFilter(companies, info, q, showPc){
+  const n = ciNorm(q);
+  return (companies || []).filter(c => c && c.name && c.active !== false && (showPc || c.is_lh || (!c.is_lh && !c.is_pc)))
+    .filter(c => { if(!n) return true; const i = info[c.id] || {}; return ciNorm([c.name, i.phone_main, i.phone_claims, i.email_clients, i.email_claims, i.notes, ciLinksToText(i.extra_links), ciContactsToText(i.extra_contacts)].join(' ')).includes(n); })
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { sensitivity: 'base' }));
+}
+// ---- datos ----
+async function ciLoad(force){
+  if(CI.loaded && !force) return;
+  CI.missing = false;
+  const d = await sb.rpc('list_company_directory');
+  if(d.error){ if(ciMissingErr(d.error)){ CI.missing = true; CI.companies = []; CI.info = {}; CI.loaded = true; return; } throw d.error; }
+  CI.companies = d.data || [];
+  const r = await sb.from('company_info').select('*');
+  if(r.error){ if(ciMissingErr(r.error)){ CI.missing = true; CI.info = {}; CI.loaded = true; return; } throw r.error; }
+  CI.info = {}; (r.data || []).forEach(x => { CI.info[x.company_id] = x; });
+  CI.loaded = true;
+}
+function ciFindCompany(re){ return (CI.companies || []).find(c => c && re.test(String(c.name || ''))) || null; }
+// ---- pantalla ----
+function ciLinkBtn(url, label){ const c = ciCleanUrl(url); return c.value ? '<a class="ci-btn" href="' + ciEsc(c.value) + '" target="_blank" rel="noopener noreferrer">' + ciEsc(label) + ' ↗</a>' : ''; }
+function ciCard(c){
+  const i = CI.info[c.id] || null, has = !!i;
+  const tel = (p, l) => p ? '<div class="ci-line"><span>' + l + '</span> <a href="tel:' + ciEsc(ciDigits(p)) + '">' + ciEsc(ciFmtPhone(p)) + '</a></div>' : '';
+  const mail = (m, l) => m ? '<div class="ci-line"><span>' + l + '</span> <a href="mailto:' + ciEsc(m) + '">' + ciEsc(m) + '</a></div>' : '';
+  const extras = has ? (i.extra_links || []).map(x => ciLinkBtn(x.url, x.label || 'Enlace')).join('') : '';
+  const contacts = has ? (i.extra_contacts || []).map(x => '<div class="ci-line"><span>' + ciEsc(x.name) + '</span> ' + (String(x.value).indexOf('@') >= 0 ? '<a href="mailto:' + ciEsc(x.value) + '">' + ciEsc(x.value) + '</a>' : '<a href="tel:' + ciEsc(ciDigits(x.value)) + '">' + ciEsc(ciFmtPhone(x.value)) + '</a>') + (x.note ? ' <em>' + ciEsc(x.note) + '</em>' : '') + '</div>').join('') : '';
+  const kind = c.is_lh && c.is_pc ? 'Vida y Salud · P&C' : c.is_lh ? 'Vida y Salud' : c.is_pc ? 'Property & Casualty' : '';
+  const buttons = has ? ciLinkBtn(i.agent_portal_url, 'Portal del agente') + ciLinkBtn(i.client_portal_url, 'Portal del cliente') + ciLinkBtn(i.payment_url, 'Pagar prima') + ciLinkBtn(i.website_url, 'Sitio web') + extras : '';
+  return '<div class="ci-card" data-company="' + ciEsc(c.id) + '"><div class="ci-head"><h4>' + ciEsc(c.name) + '</h4>' + (kind ? '<span class="ci-kind">' + ciEsc(kind) + '</span>' : '') + '</div>'
+    + (has ? (buttons ? '<div class="ci-btns">' + buttons + '</div>' : '') + tel(i.phone_main, 'Servicio') + tel(i.phone_claims, 'Reclamos') + mail(i.email_clients, 'Correo') + mail(i.email_claims, 'Reclamos') + contacts + (i.notes ? '<p class="ci-notes">' + ciEsc(i.notes) + '</p>' : '')
+      : '<p class="ci-empty">Todavía no hay información de esta compañía.</p>')
+    + (ciIsAdmin() ? '<div class="ci-foot"><button type="button" class="btn-ghost ci-mini" onclick="ciEdit(\'' + ciEsc(c.id) + '\')">' + (has ? 'Editar' : 'Agregar información') + '</button></div>' : '') + '</div>';
+}
+function ciField(id, label, val, ph){ return '<div><label for="' + id + '">' + label + '</label><input type="text" id="' + id + '" value="' + ciEsc(val || '') + '" placeholder="' + ciEsc(ph || '') + '" maxlength="600"></div>'; }
+function ciEditForm(c){
+  const i = CI.info[c.id] || {};
+  return '<div class="ci-card ci-edit" id="ci-edit"><h4 style="margin:0 0 6px;">' + ciEsc(c.name) + '</h4><p class="ci-sub">Pon solo lo que tengas. Los enlaces deben empezar con https://. <b>Aquí no guardes contraseñas.</b></p>'
+    + '<div class="ci-grid">' + ciField('ci-f-agent', 'Portal del agente (donde entras tú)', i.agent_portal_url, 'https://…') + ciField('ci-f-client', 'Portal del cliente', i.client_portal_url, 'https://…')
+    + ciField('ci-f-pay', 'Enlace para pagar la prima', i.payment_url, 'https://…') + ciField('ci-f-web', 'Sitio web', i.website_url, 'https://…')
+    + ciField('ci-f-ph1', 'Teléfono de servicio', i.phone_main, '800-555-1234') + ciField('ci-f-ph2', 'Teléfono de reclamos', i.phone_claims, '800-555-1234')
+    + ciField('ci-f-em1', 'Correo de servicio', i.email_clients, 'servicio@…') + ciField('ci-f-em2', 'Correo de reclamos', i.email_claims, 'reclamos@…') + '</div>'
+    + '<label for="ci-f-links" style="margin-top:10px;">Otros enlaces (uno por línea: <i>Nombre | https://…</i>)</label><textarea id="ci-f-links" rows="3" maxlength="3000">' + ciEsc(ciLinksToText(i.extra_links)) + '</textarea>'
+    + '<label for="ci-f-contacts" style="margin-top:10px;">Otros contactos (uno por línea: <i>Nombre | teléfono o correo | nota</i>)</label><textarea id="ci-f-contacts" rows="3" maxlength="3000">' + ciEsc(ciContactsToText(i.extra_contacts)) + '</textarea>'
+    + '<label for="ci-f-notes" style="margin-top:10px;">Notas (horarios, número de agente, cómo pedir ayuda…)</label><textarea id="ci-f-notes" rows="3" maxlength="4000">' + ciEsc(i.notes || '') + '</textarea>'
+    + '<div class="ci-foot"><button type="button" class="btn-primary ci-mini" onclick="ciSave(\'' + ciEsc(c.id) + '\')">Guardar</button> <button type="button" class="btn-ghost ci-mini" onclick="ciCancel()">Cancelar</button></div></div>';
+}
+function ciPaint(){
+  const host = document.getElementById(CI.host); if(!host) return;
+  if(CI.missing){ host.innerHTML = '<div class="ci-wrap"><h3 style="margin:0 0 6px;">Información de aseguradoras</h3><div class="ci-alert">Falta correr <b>migracion_info_aseguradoras.sql</b> en Supabase (SQL Editor). Después recarga la página.</div></div>'; return; }
+  const list = ciFilter(CI.companies, CI.info, CI.q, CI.showPc);
+  const editing = CI.editing ? (CI.companies || []).find(x => x.id === CI.editing) : null;
+  host.innerHTML = '<div class="ci-wrap"><style>' + CI_CSS + '</style><h3 style="margin:0;">Información de aseguradoras</h3><p class="ci-sub">Portales, teléfonos y correos de cada compañía, para entrar o llamar sin buscar.' + (ciIsAdmin() ? ' Tú puedes editarlos.' : ' Solo las administradoras los editan.') + '</p>'
+    + '<div class="ci-bar"><input type="search" id="ci-q" placeholder="Buscar compañía, teléfono, correo…" value="' + ciEsc(CI.q) + '" oninput="ciSearch(this.value)">'
+    + '<label class="ci-chk"><input type="checkbox" id="ci-pc"' + (CI.showPc ? ' checked' : '') + ' onchange="ciTogglePc(this.checked)"> Mostrar también compañías de seguros generales (P&amp;C)</label></div>'
+    + (editing ? ciEditForm(editing) : '')
+    + '<div class="ci-count">' + list.length + ' compañía' + (list.length === 1 ? '' : 's') + '</div>'
+    + (list.length ? '<div class="ci-grid-cards">' + list.map(ciCard).join('') + '</div>' : '<p class="ci-empty">No hay compañías con ese filtro.' + (CI.showPc ? '' : ' Si buscas una de seguros generales, marca la casilla de arriba.') + '</p>') + '</div>';
+}
+const CI_CSS = '.ci-wrap{max-width:1200px}.ci-sub{color:#7A6672;font-size:13.5px;margin:4px 0 12px}.ci-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.ci-bar input[type=search]{flex:1;min-width:240px;padding:11px 14px;border:1.5px solid #E3D3DC;border-radius:12px;font-size:15px;background:#fff}'
+  + '.ci-chk{font-size:13px;display:flex;gap:6px;align-items:center;font-weight:500}.ci-count{font-size:12.5px;color:#7A6672;margin:6px 0}.ci-grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}'
+  + '.ci-card{border:1.5px solid #E7D9E1;border-radius:14px;padding:16px;background:#fff}.ci-edit{border-color:#8A2A5B;margin:12px 0}.ci-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.ci-head h4{margin:0;font-size:16.5px}'
+  + '.ci-kind{font-size:11px;font-weight:800;border:1px solid #D8B7C8;color:#6B1D45;border-radius:100px;padding:2px 9px;white-space:nowrap}.ci-btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}'
+  + '.ci-btn{display:inline-block;background:#6B1D45;color:#fff!important;text-decoration:none;font-weight:700;font-size:13.5px;padding:8px 13px;border-radius:10px}.ci-btn:hover{background:#4A1230}'
+  + '.ci-line{font-size:14px;margin:4px 0}.ci-line span{display:inline-block;min-width:78px;color:#7A6672;font-size:12.5px}.ci-line a{color:#6B1D45;font-weight:600;text-decoration:none}.ci-line em{color:#7A6672;font-size:12.5px}'
+  + '.ci-notes{font-size:13px;background:#FAF4F7;border-radius:10px;padding:9px 11px;margin:10px 0 0;white-space:pre-wrap}.ci-empty{color:#7A6672;font-size:13.5px}.ci-foot{margin-top:12px;display:flex;gap:8px}.ci-mini{width:auto;padding:7px 14px;margin:0;font-size:13px}'
+  + '.ci-alert{background:#FFF5F5;border:1px solid #E39C9C;color:#9B2222;border-radius:10px;padding:10px 14px;font-size:14px}.ci-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}'
+  + '.ci-edit label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}.ci-edit input[type=text],.ci-edit textarea{width:100%;padding:8px 10px;border:1.5px solid #E3D3DC;border-radius:9px;font-size:14px;font-family:inherit;background:#fff}';
+async function ciOpen(hostId, msgFn, opts){
+  CI.host = hostId; CI.msg = msgFn || null; CI.editing = null;
+  if(opts && typeof opts.showPc === 'boolean') CI.showPc = opts.showPc;
+  if(opts && typeof opts.q === 'string') CI.q = opts.q;
+  const host = document.getElementById(hostId); if(host) host.innerHTML = '<p class="ci-sub">Cargando…</p>';
+  try{ await ciLoad(true); ciPaint(); }
+  catch(e){ if(host) host.innerHTML = ''; ciSay('error', 'No se pudo cargar: ' + ((e && e.message) || e)); }
+}
+function ciSearch(v){ CI.q = v; const pos = (document.getElementById('ci-q') || {}).selectionStart; ciPaint(); const el = document.getElementById('ci-q'); if(el){ el.focus(); try{ el.setSelectionRange(pos, pos); }catch(e){} } }
+function ciTogglePc(on){ CI.showPc = !!on; ciPaint(); }
+function ciEdit(id){ if(!ciIsAdmin()) return; CI.editing = id; ciPaint(); const el = document.getElementById('ci-edit'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function ciCancel(){ CI.editing = null; ciPaint(); }
+async function ciSave(companyId){
+  if(!ciIsAdmin()) return;
+  const v = id => (document.getElementById(id) || { value: '' }).value;
+  const built = ciBuildRow({ agent_portal_url: v('ci-f-agent'), client_portal_url: v('ci-f-client'), payment_url: v('ci-f-pay'), website_url: v('ci-f-web'), phone_main: v('ci-f-ph1'), phone_claims: v('ci-f-ph2'),
+    email_clients: v('ci-f-em1'), email_claims: v('ci-f-em2'), extra_links: v('ci-f-links'), extra_contacts: v('ci-f-contacts'), notes: v('ci-f-notes') });
+  if(built.errors){ ciSay('error', built.errors.join(' ')); return; }
+  const r = await sb.from('company_info').upsert(Object.assign({ company_id: companyId }, built.row), { onConflict: 'company_id' }).select('*').single();
+  if(r.error){ ciSay('error', 'No se pudo guardar: ' + r.error.message); return; }
+  CI.info[companyId] = r.data; CI.editing = null; ciPaint(); ciSay('success', 'Información guardada.');
+  try{ if(typeof ciOnSaved === 'function') ciOnSaved(companyId); }catch(e){}
+}
+// Enlace del portal del agente de una compañía (para los botones rápidos). Devuelve la dirección o null.
+async function ciAgentPortalFor(re){
+  await ciLoad(false);
+  const c = ciFindCompany(re); if(!c) return { company: null, url: null };
+  const i = CI.info[c.id]; const u = i ? ciCleanUrl(i.agent_portal_url).value : null;
+  return { company: c, url: u || null };
+}
+// ===== CI-SHARED-END =====
+
+function iaMsg(type, text){ const el = document.getElementById('ia-msg'); if(!el) return; el.className = 'msg' + (type ? ' ' + type : ''); el.textContent = text || ''; if(text && type === 'error' && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+async function iaOpen(){ iaMsg('', ''); await ciOpen('ia-body', iaMsg, { showPc: true }); }
+// ===== INFOASEG-END =====
+
 // ===== VIDASALUD-LINK-END =====
 
 // ===== PAGINA-UI-START =====

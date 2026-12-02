@@ -320,14 +320,14 @@
 <style>
   /* ===== Página propia de Vida y Salud: encabezado y paneles (el CRM no usa esto) ===== */
   body{display:block; background:var(--canvas);}
-  .vsp-top{position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:12px 22px; color:#fff; background:linear-gradient(90deg,#0B2D6E 0%,#6D2145 100%); box-shadow:0 2px 10px rgba(11,45,110,.25);}
+  .vsp-top{position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:12px 22px; color:#fff; background:linear-gradient(90deg,#2E0B1F 0%,#6B1D45 100%); box-shadow:0 2px 12px rgba(46,11,31,.35); min-height:68px;}
   .vsp-top a.vsp-back{color:#fff; text-decoration:none; font-weight:700; font-size:14px; padding:8px 14px; border:1.5px solid rgba(255,255,255,.45); border-radius:10px; white-space:nowrap;}
   .vsp-top a.vsp-back:hover{background:rgba(255,255,255,.14);}
   .vsp-brand{font-family:'Poppins',sans-serif; font-weight:800; font-size:20px; display:flex; align-items:center; gap:10px; margin-right:auto;}
   .vsp-brand small{font-family:'Inter',sans-serif; font-weight:500; font-size:12.5px; opacity:.8;}
   .vsp-user{font-size:13px; opacity:.92; text-align:right;}
   .vsp-user b{font-weight:700;}
-  .vsp-main{max-width:1280px; margin:0 auto; padding:22px 20px 60px;}
+  .vsp-main{max-width:none; margin:0; padding:0;}
   .vsp-panel{max-width:560px; margin:70px auto; background:#fff; border:1.5px solid var(--line); border-radius:18px; padding:30px 28px; text-align:center;}
   .vsp-panel h2{margin:0 0 10px; color:var(--navy);}
   .vsp-panel p{color:var(--slate); margin:0 0 18px; line-height:1.55;}
@@ -335,7 +335,7 @@
   .vsp-alertchip{background:#E04F4F; color:#fff; font-size:12.5px; font-weight:800; padding:4px 12px; border-radius:100px;}
   .vsp-alertchip::after{content:' con avisos'; font-weight:600;}
   #tab-vidasalud{display:block !important;}
-  @media (max-width:720px){ .vsp-top{padding:10px 14px;} .vsp-brand{font-size:17px;} .vsp-main{padding:14px 12px 50px;} }
+  @media (max-width:720px){ .vsp-top{padding:10px 14px;} .vsp-brand{font-size:17px;} .vsp-main{padding:0;} }
 </style>
 </head>
 <body>
@@ -438,11 +438,54 @@
           #tab-vidasalud .vs-script{white-space:pre-wrap; font-size:14px; line-height:1.55; margin-top:8px; background:#F8FAFD; border-radius:10px; padding:12px;}
           #tab-vidasalud details summary{cursor:pointer; font-weight:700; font-size:13.5px; color:var(--navy);}
         </style>
-        <h2>❤️ Vida y Salud</h2>
-        <p class="sub">Salud del Mercado (Obamacare), Medicare, Vida y Suplementarios: ventas, leads, documentos, seguimiento y conexión con HealthSherpa.</p>
+        <style>
+          /* ===== Rediseño: tema vino, menú grande pegado a la izquierda ===== */
+          :root{ --navy:#5A1A3A; --blue:#8A2A5B; --canvas:#FBF7F9; --line:#EBDFE6; --wine-900:#2E0B1F; --wine-800:#4A1230; --wine-700:#6B1D45; --wine-600:#8A2A5B; }
+          body{background:var(--canvas);}
+          #vsp-app{display:block;}
+          #tab-vidasalud .vs-layout{display:grid; grid-template-columns:310px minmax(0,1fr); gap:0; align-items:start; min-height:calc(100vh - 68px);}
+          #tab-vidasalud .vs-side{position:sticky; top:68px; height:calc(100vh - 68px); overflow-y:auto; border-radius:0; border:0; padding:18px 14px 28px; background:linear-gradient(180deg,#3A0F2A 0%,#2A0A1D 100%); box-shadow:2px 0 14px rgba(46,11,31,.25);}
+          #tab-vidasalud .vs-content{padding:26px 34px 70px; min-width:0;}
+          #tab-vidasalud .vs-navtitle{font-size:12px; letter-spacing:.09em; color:#D9B5C8; padding:14px 12px 6px;}
+          #tab-vidasalud .vs-navgroup{margin-bottom:6px;}
+          #tab-vidasalud .vs-navbtn{font-size:17px; font-weight:600; padding:14px 16px; margin:3px 0; border-radius:12px; color:#F6E8EF; line-height:1.25;}
+          #tab-vidasalud .vs-navbtn:hover{background:rgba(255,255,255,.10);}
+          #tab-vidasalud .vs-navbtn.on{background:#EFAF3E; color:#3A0F2A; font-weight:800;}
+          #tab-vidasalud .vs-quick{display:grid; gap:9px; margin-bottom:8px;}
+          #tab-vidasalud .vs-quickbtn{display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; border:0; border-radius:13px; padding:15px 16px; font-size:17px; font-weight:800; font-family:'Poppins',sans-serif; color:#fff; cursor:pointer; box-shadow:0 3px 10px rgba(0,0,0,.25);}
+          #tab-vidasalud .vs-quickbtn.hs{background:linear-gradient(135deg,#C2185B,#8E1048);} #tab-vidasalud .vs-quickbtn.hsp{background:linear-gradient(135deg,#7B3FA0,#53267A);}
+          #tab-vidasalud .vs-quickbtn:hover{filter:brightness(1.12);} #tab-vidasalud .vs-quickbtn small{font-weight:600; opacity:.85; font-size:12px;}
+          #tab-vidasalud .vs-pill.on, #tab-vidasalud .vs-stage.on{color:#fff;}
+          #tab-vidasalud .vs-row:hover{background:#FAF1F6;} #tab-vidasalud tr.vs-row.sel{background:#F6E6EF;}
+          #tab-vidasalud .vs-cat:hover, #tab-vidasalud .vs-results button:hover{background:#FAF1F6;}
+          #tab-vidasalud .vs-info{background:#FAF1F6; border-color:#E3C6D5; color:#5A1A3A;}
+          #tab-vidasalud .vs-kpi:hover{border-color:var(--wine-600);}
+          #tab-vidasalud input:focus, #tab-vidasalud select:focus, #tab-vidasalud textarea:focus{outline:2px solid #C98BAA; outline-offset:0;}
+          #tab-vidasalud .vs-search input[type=search]{width:100%; padding:15px 18px; font-size:17px; border:2px solid #D8B7C8; border-radius:14px; background:#fff;}
+          #tab-vidasalud .vs-rbox{border:1px solid var(--line); border-radius:12px; margin-top:8px; background:#fff; max-height:360px; overflow:auto;}
+          #tab-vidasalud .vs-rsec{font-size:11.5px; font-weight:800; letter-spacing:.06em; color:#8A2A5B; padding:9px 12px 4px; text-transform:uppercase;}
+          #tab-vidasalud .vs-rrow{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid var(--line); font-size:13.5px;}
+          /* flujo de la póliza */
+          #tab-vidasalud .vs-flow{display:flex; align-items:stretch; gap:0; margin:12px 0 6px; flex-wrap:wrap;}
+          #tab-vidasalud .vs-step{flex:1 1 150px; min-width:140px; display:flex; flex-direction:column; align-items:center; gap:3px; border:1.5px solid var(--line); background:#fff; border-radius:14px; padding:12px 8px; cursor:pointer; font-family:inherit; color:#7A6672;}
+          #tab-vidasalud .vs-step .dot{width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; background:#EFE4EA; color:#7A6672;}
+          #tab-vidasalud .vs-step .lab{font-weight:700; font-size:14px; text-align:center;} #tab-vidasalud .vs-step .dt{font-size:12.5px;} #tab-vidasalud .vs-step .dd{font-size:12px; color:#B4540A; font-weight:700;}
+          #tab-vidasalud .vs-step.done{border-color:#9FD3B5; background:#F2FBF5; color:#13633F;} #tab-vidasalud .vs-step.done .dot{background:#22A35A; color:#fff;}
+          #tab-vidasalud .vs-step.cur{border-color:#8A2A5B; background:#FAF1F6; color:#5A1A3A; box-shadow:0 0 0 3px rgba(138,42,91,.15);} #tab-vidasalud .vs-step.cur .dot{background:#8A2A5B; color:#fff;}
+          #tab-vidasalud .vs-bar{flex:0 0 14px; align-self:center; height:3px; background:#E3D3DC;}
+          @media (max-width:900px){
+            #tab-vidasalud .vs-layout{grid-template-columns:1fr;}
+            #tab-vidasalud .vs-side{position:static; height:auto; display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; padding:10px;}
+            #tab-vidasalud .vs-quick{display:flex; margin:0; flex:none;} #tab-vidasalud .vs-quickbtn{width:auto; white-space:nowrap; padding:11px 14px; font-size:15px;}
+            #tab-vidasalud .vs-navgroup{display:flex; gap:6px; margin:0; flex:none;} #tab-vidasalud .vs-navtitle{display:none;}
+            #tab-vidasalud .vs-navbtn{white-space:nowrap; width:auto; font-size:15px; padding:11px 14px; border:1.5px solid rgba(255,255,255,.25);}
+            #tab-vidasalud .vs-content{padding:16px 12px 50px;}
+            #tab-vidasalud .vs-bar{display:none;}
+          }
+        </style>
         <div class="vs-layout">
-          <nav class="vs-side" id="vs-views" aria-label="Vida y Salud"></nav>
-          <div style="min-width:0;"><div id="vs-msg" class="msg"></div><div id="vs-body"></div></div>
+          <aside class="vs-side" id="vs-views" aria-label="Vida y Salud"></aside>
+          <div class="vs-content"><div id="vs-msg" class="msg"></div><div id="vs-body"></div></div>
         </div>
       </section>
 <!-- ===== VIDASALUD-HTML-END ===== -->
@@ -465,10 +508,11 @@ const VS_TYPES = {
 };
 const VS_STAGES = [
   ['lead', 'Lead', '#1F4E9E'], ['datos', 'Recolectando datos', '#7A5A00'], ['cotizado', 'Cotizado', '#5B3FA3'],
-  ['solicitud', 'Solicitud enviada', '#0E6E8C'], ['pendientes', 'Pendientes (documentos)', '#B4540A'],
+  ['solicitud', 'Solicitud enviada', '#0E6E8C'], ['aprobada', 'Aprobada', '#7A3E9D'], ['entrega', 'Firma de delivery', '#B4540A'],
+  ['pendientes', 'Pendientes (documentos)', '#C2410C'],
   ['activa', 'Activa', '#13633F'], ['cancelada', 'Cancelada', '#9B2222'], ['perdida', 'No compró', '#6B7280']
 ];
-const VS_OPEN = ['lead', 'datos', 'cotizado', 'solicitud', 'pendientes'];
+const VS_OPEN = ['lead', 'datos', 'cotizado', 'solicitud', 'aprobada', 'entrega', 'pendientes'];
 const VS_DOCS = {
   aca: ['Identificación (ID / licencia)', 'Prueba de ingresos', 'Prueba de estatus migratorio / ciudadanía', 'Carta / aviso del Mercado', 'Tarjeta del seguro', 'Otro'],
   vida: ['Identificación (ID / licencia)', 'Solicitud firmada', 'Examen médico / underwriting', 'Designación de beneficiarios', 'Póliza emitida', 'Otro'],
@@ -502,7 +546,7 @@ function vsCategory(c){
   if(/hospital/.test(t)) return 'hospital';
   return 'otro';
 }
-const VS_SOLD = ['solicitud', 'pendientes', 'activa'];
+const VS_SOLD = ['solicitud', 'aprobada', 'entrega', 'pendientes', 'activa'];
 function vsSaleDate(c){ return c.sold_on || c.effective_date || String(c.created_at || '').slice(0, 10) || null; }
 // Ventas del año: casos con solicitud enviada, pendientes o activos, por fecha de venta
 function vsSalesByCat(cases, year){
@@ -540,6 +584,7 @@ function vsAlerts(cases, todayIso){
     ['binder', 'Pagos iniciales sin hacer', 'El cliente tiene que hacer el primer pago a la aseguradora para que la póliza se active.', c => VS_SOLD.includes(c.stage) && c.binder_status === 'pendiente'],
     ['consent', 'Falta consentimiento', 'El cliente no ha firmado el consentimiento para que trabajes su aplicación.', c => c.product_line === 'aca' && !['lead', 'perdida', 'cancelada'].includes(c.stage) && (c.consent_status || 'pendiente') === 'pendiente'],
     ['auth', ay ? 'Se requiere autorización para ' + ay : 'Autorización de renovación', 'Clientes de salud activos que no han autorizado su renovación para el próximo año.', c => !!ay && c.product_line === 'aca' && c.stage === 'activa' && (Number(c.renewal_auth_year) || 0) < ay],
+    ['req', 'Requerimientos de la aseguradora', 'Cosas que la aseguradora pidió (examen, firma, ingresos…) y todavía no se resuelven o no se han enviado.', c => open(c) && (Number(c._req_open) || 0) > 0],
     ['follow', 'Seguimientos vencidos', 'Clientes con seguimiento para hoy o antes.', c => vsIsDue(c, todayIso)]
   ];
   return defs.filter(d => d[0] !== 'auth' || ay).map(([key, label, help, fn]) => {
@@ -859,7 +904,199 @@ if(false){ // (solo para pruebas con node)
     vsNorm, vsDigits, vsFmtPhone, vsParseCSV, vsDetectColumns, vsParseDate, vsParseMoney, vsStatusToStage, vsReadHsRow, vsMatchCase, vsHsPatch, vsDescribePatch, vsFileHash, vsMetalType, VS_HS_FIELDS,
     VS_CATS, vsCategory, vsSaleDate, vsSalesByCat, vsSalesByMonth, vsYears, vsAuthYear, vsAlerts, vsAlertMatch, vsTurns65, vsIep, vsMedicareProspect, vsMatchAny, vsReconcile };
 }
+// ===== Flujo de la póliza: Solicitud enviada → Aprobada → Firma de delivery → Activa =====
+const VS_FLOW = [
+  ['solicitud', 'Solicitud enviada', 'application_sent_on'],
+  ['aprobada', 'Aprobada', 'approved_on'],
+  ['entrega', 'Firma de delivery', 'delivery_signed_on'],
+  ['activa', 'Activa', 'effective_date']
+];
+// Paso en el que va la póliza: 0..3 (−1 si todavía no se envió la solicitud, o si se canceló / no compró).
+// «Pendientes (documentos)» no es un paso: se ubica según las fechas que ya tiene.
+function vsFlowPos(c){
+  if(!c) return -1;
+  const i = ['solicitud', 'aprobada', 'entrega', 'activa'].indexOf(c.stage);
+  if(i >= 0) return i;
+  if(c.stage === 'pendientes') return c.delivery_signed_on ? 2 : c.approved_on ? 1 : 0;
+  return -1;
+}
+// Fechas que se llenan solas al avanzar de etapa (solo la del paso al que llega y solo si estaba vacía)
+function vsStageDatePatch(c, stage, todayIso){
+  const col = { solicitud: 'application_sent_on', aprobada: 'approved_on', entrega: 'delivery_signed_on' }[stage];
+  return col && !(c && c[col]) ? { [col]: todayIso } : {};
+}
+function vsDaysBetween(aIso, bIso){ return Math.round((Date.parse(bIso + 'T12:00:00Z') - Date.parse(aIso + 'T12:00:00Z')) / 86400000); }
+// Días que lleva la póliza en su paso actual (null si no hay fecha de ese paso)
+function vsDaysInStep(c, todayIso){
+  const p = vsFlowPos(c); if(p < 0) return null;
+  const d = c[VS_FLOW[p][2]]; if(!d) return null;
+  const n = vsDaysBetween(String(d).slice(0, 10), todayIso); return n < 0 ? 0 : n;
+}
+// Requerimientos de la aseguradora: cuántos siguen sin resolverse y cuántos ya vencieron
+const VS_REQ_OPEN = ['pendiente', 'subido', 'rechazado'];
+function vsReqCounts(reqs, todayIso){
+  let open = 0, overdue = 0;
+  (reqs || []).forEach(r => { if(VS_REQ_OPEN.includes(r.status || 'pendiente')){ open++; if(r.due_on && r.due_on < todayIso) overdue++; } });
+  return { open, overdue };
+}
 // ===== FIN VIDASALUD-CORE =====
+
+// ===== CI-SHARED-START =====
+// Información de aseguradoras: enlaces, teléfonos y correos de cada compañía. Es el MISMO bloque en el CRM principal y en Vida y Salud.
+// Todo el personal activo lo lee; solo las administradoras lo editan. Necesita: sb, currentProfile, isAdminUser().
+// NUNCA se guardan contraseñas aquí (solo enlaces, teléfonos y correos).
+const CI = { companies: null, info: {}, loaded: false, q: '', showPc: false, editing: null, host: null, msg: null, missing: false };
+const CI_SECRET_RE = /contrase[ñn]a|password|passcode|\bpwd\b|\bclave\s*[:=]/i;
+function ciEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function ciNorm(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function ciIsAdmin(){ try{ return !!isAdminUser(); }catch(e){ return false; } }
+function ciMissingErr(e){ return /does not exist|schema cache|42P01|42883|PGRST205|PGRST202|PGRST200/i.test(String((e && (e.message || e.code)) || e)); }
+function ciSay(type, text){ try{ if(CI.msg) CI.msg(type, text); }catch(e){} }
+function ciDigits(s){ const d = String(s || '').replace(/\D/g, ''); return d.length === 11 && d[0] === '1' ? d.slice(1) : d; }
+function ciFmtPhone(p){ const d = ciDigits(p); return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : String(p || ''); }
+// ---- funciones puras (se prueban con node) ----
+function ciCleanUrl(u){ const t = String(u || '').trim(); if(!t) return { value: null }; if(!/^https:\/\/[^\s<>"']+$/i.test(t)) return { error: 'El enlace debe empezar con https:// y no llevar espacios.' }; return { value: t.slice(0, 600) }; }
+function ciCleanPhone(p){ const t = String(p || '').trim(); if(!t) return { value: null }; const d = ciDigits(t); if(d.length !== 10) return { error: 'El teléfono debe tener 10 dígitos (ej. 800-555-1234).' }; return { value: ciFmtPhone(d) }; }
+function ciCleanEmail(e){ const t = String(e || '').trim().toLowerCase(); if(!t) return { value: null }; if(!/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(t)) return { error: 'El correo no es válido.' }; return { value: t.slice(0, 200) }; }
+// «Nombre | https://…» una por línea
+function ciParseLinks(text){
+  const out = [], errors = [];
+  String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 30).forEach(line => {
+    const parts = line.split('|').map(x => x.trim());
+    const url = parts.length > 1 ? parts.slice(1).join('|').trim() : parts[0], label = parts.length > 1 ? parts[0] : '';
+    const c = ciCleanUrl(url); if(c.error || !c.value){ errors.push('«' + line.slice(0, 40) + '»: ' + (c.error || 'falta el enlace')); return; }
+    out.push({ label: (label || c.value.replace(/^https:\/\//i, '').split('/')[0]).slice(0, 80), url: c.value });
+  });
+  return { list: out, errors };
+}
+// «Nombre | teléfono o correo | nota» una por línea
+function ciParseContacts(text){
+  const out = [], errors = [];
+  String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 30).forEach(line => {
+    const p = line.split('|').map(x => x.trim());
+    if(p.length < 2 || !p[0] || !p[1]){ errors.push('«' + line.slice(0, 40) + '»: usa «Nombre | teléfono o correo | nota (opcional)»'); return; }
+    const v = p[1]; const isMail = v.indexOf('@') >= 0;
+    const c = isMail ? ciCleanEmail(v) : ciCleanPhone(v);
+    if(c.error || !c.value){ errors.push('«' + line.slice(0, 40) + '»: ' + (c.error || 'falta el dato')); return; }
+    out.push({ name: p[0].slice(0, 80), value: c.value, note: (p.slice(2).join(' | ') || '').slice(0, 200) });
+  });
+  return { list: out, errors };
+}
+function ciLinksToText(list){ return (Array.isArray(list) ? list : []).map(x => (x.label ? x.label + ' | ' : '') + x.url).join('\n'); }
+function ciContactsToText(list){ return (Array.isArray(list) ? list : []).map(x => [x.name, x.value, x.note].filter(v => v !== undefined && v !== null && v !== '').join(' | ')).join('\n'); }
+function ciHasSecret(texts){ return texts.some(t => CI_SECRET_RE.test(String(t || ''))); }
+// Arma la fila a guardar a partir de lo escrito en el formulario (devuelve {row} o {errors})
+function ciBuildRow(f){
+  const errors = [], row = {};
+  [['website_url', 'Sitio web'], ['client_portal_url', 'Portal del cliente'], ['agent_portal_url', 'Portal del agente'], ['payment_url', 'Enlace para pagar']].forEach(([k, l]) => { const c = ciCleanUrl(f[k]); if(c.error) errors.push(l + ': ' + c.error); else row[k] = c.value; });
+  [['phone_main', 'Teléfono de servicio'], ['phone_claims', 'Teléfono de reclamos']].forEach(([k, l]) => { const c = ciCleanPhone(f[k]); if(c.error) errors.push(l + ': ' + c.error); else row[k] = c.value; });
+  [['email_clients', 'Correo de servicio'], ['email_claims', 'Correo de reclamos']].forEach(([k, l]) => { const c = ciCleanEmail(f[k]); if(c.error) errors.push(l + ': ' + c.error); else row[k] = c.value; });
+  const L = ciParseLinks(f.extra_links), C = ciParseContacts(f.extra_contacts);
+  errors.push(...L.errors, ...C.errors); row.extra_links = L.list; row.extra_contacts = C.list;
+  row.notes = String(f.notes || '').trim().slice(0, 4000) || null;
+  if(ciHasSecret([f.notes, f.extra_links, f.extra_contacts])) errors.push('Aquí no se guardan contraseñas. Quita esa información (usa tu administrador de contraseñas).');
+  return errors.length ? { errors } : { row };
+}
+// Filtra y ordena la lista de compañías
+function ciFilter(companies, info, q, showPc){
+  const n = ciNorm(q);
+  return (companies || []).filter(c => c && c.name && c.active !== false && (showPc || c.is_lh || (!c.is_lh && !c.is_pc)))
+    .filter(c => { if(!n) return true; const i = info[c.id] || {}; return ciNorm([c.name, i.phone_main, i.phone_claims, i.email_clients, i.email_claims, i.notes, ciLinksToText(i.extra_links), ciContactsToText(i.extra_contacts)].join(' ')).includes(n); })
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { sensitivity: 'base' }));
+}
+// ---- datos ----
+async function ciLoad(force){
+  if(CI.loaded && !force) return;
+  CI.missing = false;
+  const d = await sb.rpc('list_company_directory');
+  if(d.error){ if(ciMissingErr(d.error)){ CI.missing = true; CI.companies = []; CI.info = {}; CI.loaded = true; return; } throw d.error; }
+  CI.companies = d.data || [];
+  const r = await sb.from('company_info').select('*');
+  if(r.error){ if(ciMissingErr(r.error)){ CI.missing = true; CI.info = {}; CI.loaded = true; return; } throw r.error; }
+  CI.info = {}; (r.data || []).forEach(x => { CI.info[x.company_id] = x; });
+  CI.loaded = true;
+}
+function ciFindCompany(re){ return (CI.companies || []).find(c => c && re.test(String(c.name || ''))) || null; }
+// ---- pantalla ----
+function ciLinkBtn(url, label){ const c = ciCleanUrl(url); return c.value ? '<a class="ci-btn" href="' + ciEsc(c.value) + '" target="_blank" rel="noopener noreferrer">' + ciEsc(label) + ' ↗</a>' : ''; }
+function ciCard(c){
+  const i = CI.info[c.id] || null, has = !!i;
+  const tel = (p, l) => p ? '<div class="ci-line"><span>' + l + '</span> <a href="tel:' + ciEsc(ciDigits(p)) + '">' + ciEsc(ciFmtPhone(p)) + '</a></div>' : '';
+  const mail = (m, l) => m ? '<div class="ci-line"><span>' + l + '</span> <a href="mailto:' + ciEsc(m) + '">' + ciEsc(m) + '</a></div>' : '';
+  const extras = has ? (i.extra_links || []).map(x => ciLinkBtn(x.url, x.label || 'Enlace')).join('') : '';
+  const contacts = has ? (i.extra_contacts || []).map(x => '<div class="ci-line"><span>' + ciEsc(x.name) + '</span> ' + (String(x.value).indexOf('@') >= 0 ? '<a href="mailto:' + ciEsc(x.value) + '">' + ciEsc(x.value) + '</a>' : '<a href="tel:' + ciEsc(ciDigits(x.value)) + '">' + ciEsc(ciFmtPhone(x.value)) + '</a>') + (x.note ? ' <em>' + ciEsc(x.note) + '</em>' : '') + '</div>').join('') : '';
+  const kind = c.is_lh && c.is_pc ? 'Vida y Salud · P&C' : c.is_lh ? 'Vida y Salud' : c.is_pc ? 'Property & Casualty' : '';
+  const buttons = has ? ciLinkBtn(i.agent_portal_url, 'Portal del agente') + ciLinkBtn(i.client_portal_url, 'Portal del cliente') + ciLinkBtn(i.payment_url, 'Pagar prima') + ciLinkBtn(i.website_url, 'Sitio web') + extras : '';
+  return '<div class="ci-card" data-company="' + ciEsc(c.id) + '"><div class="ci-head"><h4>' + ciEsc(c.name) + '</h4>' + (kind ? '<span class="ci-kind">' + ciEsc(kind) + '</span>' : '') + '</div>'
+    + (has ? (buttons ? '<div class="ci-btns">' + buttons + '</div>' : '') + tel(i.phone_main, 'Servicio') + tel(i.phone_claims, 'Reclamos') + mail(i.email_clients, 'Correo') + mail(i.email_claims, 'Reclamos') + contacts + (i.notes ? '<p class="ci-notes">' + ciEsc(i.notes) + '</p>' : '')
+      : '<p class="ci-empty">Todavía no hay información de esta compañía.</p>')
+    + (ciIsAdmin() ? '<div class="ci-foot"><button type="button" class="btn-ghost ci-mini" onclick="ciEdit(\'' + ciEsc(c.id) + '\')">' + (has ? 'Editar' : 'Agregar información') + '</button></div>' : '') + '</div>';
+}
+function ciField(id, label, val, ph){ return '<div><label for="' + id + '">' + label + '</label><input type="text" id="' + id + '" value="' + ciEsc(val || '') + '" placeholder="' + ciEsc(ph || '') + '" maxlength="600"></div>'; }
+function ciEditForm(c){
+  const i = CI.info[c.id] || {};
+  return '<div class="ci-card ci-edit" id="ci-edit"><h4 style="margin:0 0 6px;">' + ciEsc(c.name) + '</h4><p class="ci-sub">Pon solo lo que tengas. Los enlaces deben empezar con https://. <b>Aquí no guardes contraseñas.</b></p>'
+    + '<div class="ci-grid">' + ciField('ci-f-agent', 'Portal del agente (donde entras tú)', i.agent_portal_url, 'https://…') + ciField('ci-f-client', 'Portal del cliente', i.client_portal_url, 'https://…')
+    + ciField('ci-f-pay', 'Enlace para pagar la prima', i.payment_url, 'https://…') + ciField('ci-f-web', 'Sitio web', i.website_url, 'https://…')
+    + ciField('ci-f-ph1', 'Teléfono de servicio', i.phone_main, '800-555-1234') + ciField('ci-f-ph2', 'Teléfono de reclamos', i.phone_claims, '800-555-1234')
+    + ciField('ci-f-em1', 'Correo de servicio', i.email_clients, 'servicio@…') + ciField('ci-f-em2', 'Correo de reclamos', i.email_claims, 'reclamos@…') + '</div>'
+    + '<label for="ci-f-links" style="margin-top:10px;">Otros enlaces (uno por línea: <i>Nombre | https://…</i>)</label><textarea id="ci-f-links" rows="3" maxlength="3000">' + ciEsc(ciLinksToText(i.extra_links)) + '</textarea>'
+    + '<label for="ci-f-contacts" style="margin-top:10px;">Otros contactos (uno por línea: <i>Nombre | teléfono o correo | nota</i>)</label><textarea id="ci-f-contacts" rows="3" maxlength="3000">' + ciEsc(ciContactsToText(i.extra_contacts)) + '</textarea>'
+    + '<label for="ci-f-notes" style="margin-top:10px;">Notas (horarios, número de agente, cómo pedir ayuda…)</label><textarea id="ci-f-notes" rows="3" maxlength="4000">' + ciEsc(i.notes || '') + '</textarea>'
+    + '<div class="ci-foot"><button type="button" class="btn-primary ci-mini" onclick="ciSave(\'' + ciEsc(c.id) + '\')">Guardar</button> <button type="button" class="btn-ghost ci-mini" onclick="ciCancel()">Cancelar</button></div></div>';
+}
+function ciPaint(){
+  const host = document.getElementById(CI.host); if(!host) return;
+  if(CI.missing){ host.innerHTML = '<div class="ci-wrap"><h3 style="margin:0 0 6px;">Información de aseguradoras</h3><div class="ci-alert">Falta correr <b>migracion_info_aseguradoras.sql</b> en Supabase (SQL Editor). Después recarga la página.</div></div>'; return; }
+  const list = ciFilter(CI.companies, CI.info, CI.q, CI.showPc);
+  const editing = CI.editing ? (CI.companies || []).find(x => x.id === CI.editing) : null;
+  host.innerHTML = '<div class="ci-wrap"><style>' + CI_CSS + '</style><h3 style="margin:0;">Información de aseguradoras</h3><p class="ci-sub">Portales, teléfonos y correos de cada compañía, para entrar o llamar sin buscar.' + (ciIsAdmin() ? ' Tú puedes editarlos.' : ' Solo las administradoras los editan.') + '</p>'
+    + '<div class="ci-bar"><input type="search" id="ci-q" placeholder="Buscar compañía, teléfono, correo…" value="' + ciEsc(CI.q) + '" oninput="ciSearch(this.value)">'
+    + '<label class="ci-chk"><input type="checkbox" id="ci-pc"' + (CI.showPc ? ' checked' : '') + ' onchange="ciTogglePc(this.checked)"> Mostrar también compañías de seguros generales (P&amp;C)</label></div>'
+    + (editing ? ciEditForm(editing) : '')
+    + '<div class="ci-count">' + list.length + ' compañía' + (list.length === 1 ? '' : 's') + '</div>'
+    + (list.length ? '<div class="ci-grid-cards">' + list.map(ciCard).join('') + '</div>' : '<p class="ci-empty">No hay compañías con ese filtro.' + (CI.showPc ? '' : ' Si buscas una de seguros generales, marca la casilla de arriba.') + '</p>') + '</div>';
+}
+const CI_CSS = '.ci-wrap{max-width:1200px}.ci-sub{color:#7A6672;font-size:13.5px;margin:4px 0 12px}.ci-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.ci-bar input[type=search]{flex:1;min-width:240px;padding:11px 14px;border:1.5px solid #E3D3DC;border-radius:12px;font-size:15px;background:#fff}'
+  + '.ci-chk{font-size:13px;display:flex;gap:6px;align-items:center;font-weight:500}.ci-count{font-size:12.5px;color:#7A6672;margin:6px 0}.ci-grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}'
+  + '.ci-card{border:1.5px solid #E7D9E1;border-radius:14px;padding:16px;background:#fff}.ci-edit{border-color:#8A2A5B;margin:12px 0}.ci-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.ci-head h4{margin:0;font-size:16.5px}'
+  + '.ci-kind{font-size:11px;font-weight:800;border:1px solid #D8B7C8;color:#6B1D45;border-radius:100px;padding:2px 9px;white-space:nowrap}.ci-btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}'
+  + '.ci-btn{display:inline-block;background:#6B1D45;color:#fff!important;text-decoration:none;font-weight:700;font-size:13.5px;padding:8px 13px;border-radius:10px}.ci-btn:hover{background:#4A1230}'
+  + '.ci-line{font-size:14px;margin:4px 0}.ci-line span{display:inline-block;min-width:78px;color:#7A6672;font-size:12.5px}.ci-line a{color:#6B1D45;font-weight:600;text-decoration:none}.ci-line em{color:#7A6672;font-size:12.5px}'
+  + '.ci-notes{font-size:13px;background:#FAF4F7;border-radius:10px;padding:9px 11px;margin:10px 0 0;white-space:pre-wrap}.ci-empty{color:#7A6672;font-size:13.5px}.ci-foot{margin-top:12px;display:flex;gap:8px}.ci-mini{width:auto;padding:7px 14px;margin:0;font-size:13px}'
+  + '.ci-alert{background:#FFF5F5;border:1px solid #E39C9C;color:#9B2222;border-radius:10px;padding:10px 14px;font-size:14px}.ci-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}'
+  + '.ci-edit label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}.ci-edit input[type=text],.ci-edit textarea{width:100%;padding:8px 10px;border:1.5px solid #E3D3DC;border-radius:9px;font-size:14px;font-family:inherit;background:#fff}';
+async function ciOpen(hostId, msgFn, opts){
+  CI.host = hostId; CI.msg = msgFn || null; CI.editing = null;
+  if(opts && typeof opts.showPc === 'boolean') CI.showPc = opts.showPc;
+  if(opts && typeof opts.q === 'string') CI.q = opts.q;
+  const host = document.getElementById(hostId); if(host) host.innerHTML = '<p class="ci-sub">Cargando…</p>';
+  try{ await ciLoad(true); ciPaint(); }
+  catch(e){ if(host) host.innerHTML = ''; ciSay('error', 'No se pudo cargar: ' + ((e && e.message) || e)); }
+}
+function ciSearch(v){ CI.q = v; const pos = (document.getElementById('ci-q') || {}).selectionStart; ciPaint(); const el = document.getElementById('ci-q'); if(el){ el.focus(); try{ el.setSelectionRange(pos, pos); }catch(e){} } }
+function ciTogglePc(on){ CI.showPc = !!on; ciPaint(); }
+function ciEdit(id){ if(!ciIsAdmin()) return; CI.editing = id; ciPaint(); const el = document.getElementById('ci-edit'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function ciCancel(){ CI.editing = null; ciPaint(); }
+async function ciSave(companyId){
+  if(!ciIsAdmin()) return;
+  const v = id => (document.getElementById(id) || { value: '' }).value;
+  const built = ciBuildRow({ agent_portal_url: v('ci-f-agent'), client_portal_url: v('ci-f-client'), payment_url: v('ci-f-pay'), website_url: v('ci-f-web'), phone_main: v('ci-f-ph1'), phone_claims: v('ci-f-ph2'),
+    email_clients: v('ci-f-em1'), email_claims: v('ci-f-em2'), extra_links: v('ci-f-links'), extra_contacts: v('ci-f-contacts'), notes: v('ci-f-notes') });
+  if(built.errors){ ciSay('error', built.errors.join(' ')); return; }
+  const r = await sb.from('company_info').upsert(Object.assign({ company_id: companyId }, built.row), { onConflict: 'company_id' }).select('*').single();
+  if(r.error){ ciSay('error', 'No se pudo guardar: ' + r.error.message); return; }
+  CI.info[companyId] = r.data; CI.editing = null; ciPaint(); ciSay('success', 'Información guardada.');
+  try{ if(typeof ciOnSaved === 'function') ciOnSaved(companyId); }catch(e){}
+}
+// Enlace del portal del agente de una compañía (para los botones rápidos). Devuelve la dirección o null.
+async function ciAgentPortalFor(re){
+  await ciLoad(false);
+  const c = ciFindCompany(re); if(!c) return { company: null, url: null };
+  const i = CI.info[c.id]; const u = i ? ciCleanUrl(i.agent_portal_url).value : null;
+  return { company: c, url: u || null };
+}
+// ===== CI-SHARED-END =====
 
 // ===== VIDASALUD-UI =====
 // Pestaña «Vida y Salud» (estilo AMY360 + avisos de HealthSherpa). Sin la parte de reclutamiento.
@@ -873,13 +1110,11 @@ const VS = {
   portals: null, logins: null, scripts: null, editPortal: null, editScript: null, scriptCat: '', prospects: null
 };
 const VS_NAV = [
-  ['VENTAS', [['dashboard', '📊 Dashboard'], ['ventas', '📄 Ventas / aplicaciones'], ['leads', '🧲 Leads'], ['medicare', '💙 Prospectos Medicare'], ['conciliar', '🔁 Conciliar miembros']]],
-  ['CLIENTES Y SERVICIO', [['portales', '🌐 Portales / enlaces'], ['credenciales', '🔑 Mis credenciales']]],
-  ['CONTENIDO', [['guiones', '📝 Guiones que venden']]],
-  ['COTIZADORES', [['cotizar', '🩺 Mercado de salud']]]
+  ['MI TRABAJO', [['dashboard', '🏠 Inicio'], ['ventas', '📄 Clientes y pólizas'], ['leads', '🧲 Leads'], ['medicare', '💙 Prospectos Medicare']]],
+  ['CONSULTA', [['aseguradoras', '🏢 Información de aseguradoras'], ['guiones', '📝 Guiones que venden']]]
 ];
 const VS_LEAD_STAGES = ['lead', 'datos', 'cotizado', 'perdida'];
-const VS_SALE_STAGES = ['solicitud', 'pendientes', 'activa', 'cancelada'];
+const VS_SALE_STAGES = ['solicitud', 'aprobada', 'entrega', 'pendientes', 'activa', 'cancelada'];
 const VS_DOC_STATES = [['no_aplica', 'No aplica'], ['pendiente', 'Pendiente'], ['enviado', 'Enviado'], ['aceptado', 'Aceptado'], ['rechazado', 'Rechazado']];
 const VS_DOC_COLORS = { subido: '#1F4E9E', enviado: '#0E6E8C', aceptado: '#13633F', rechazado: '#9B2222', pendiente: '#B4540A', no_aplica: '#6B7280' };
 
@@ -926,7 +1161,10 @@ async function vsOpen(){
 }
 function vsRenderViews(){
   const el = document.getElementById('vs-views'); if(!el) return;
-  el.innerHTML = VS_NAV.map(([g, items]) => '<div class="vs-navgroup"><div class="vs-navtitle">' + vsEsc(g) + '</div>'
+  const quick = '<div class="vs-quick"><div class="vs-navtitle" style="padding-top:2px;">ACCESOS RÁPIDOS</div>'
+    + '<button type="button" class="vs-quickbtn hs" onclick="vsQuick(\'healthsherpa\')"><span>HealthSherpa</span><small>entrar ↗</small></button>'
+    + '<button type="button" class="vs-quickbtn hsp" onclick="vsQuick(\'healthspring\')"><span>HealthSpring</span><small>entrar ↗</small></button></div>';
+  el.innerHTML = quick + VS_NAV.map(([g, items]) => '<div class="vs-navgroup"><div class="vs-navtitle">' + vsEsc(g) + '</div>'
     + items.map(v => '<button type="button" class="vs-navbtn' + (v[0] === VS.view ? ' on' : '') + '" data-view="' + v[0] + '" onclick="vsShow(\'' + v[0] + '\')">' + vsEsc(v[1]) + '</button>').join('') + '</div>').join('');
 }
 function vsShow(view){ VS.pending = vsShowInner(view); return VS.pending; }
@@ -936,9 +1174,9 @@ async function vsShowInner(view){
   const body = document.getElementById('vs-body'); if(!body) return;
   body.innerHTML = '<p class="sub">Cargando…</p>';
   try{
-    if(['dashboard', 'ventas', 'leads', 'medicare', 'conciliar'].includes(view) || !VS.loaded) await vsLoad();
+    if(['dashboard', 'ventas', 'leads', 'medicare', 'conciliar'].includes(view) || (!VS.loaded && view !== 'aseguradoras')) await vsLoad();
     const r = { dashboard: vsRenderDashboard, ventas: vsRenderList, leads: vsRenderList, medicare: vsRenderMedicare, conciliar: vsRenderConciliar,
-      portales: vsRenderPortals, credenciales: vsRenderLogins, guiones: vsRenderScripts, cotizar: vsRenderCotizar }[view] || vsRenderDashboard;
+      portales: vsRenderPortals, credenciales: vsRenderLogins, guiones: vsRenderScripts, cotizar: vsRenderCotizar, aseguradoras: vsRenderCarriers }[view] || vsRenderDashboard;
     await r();
   }catch(e){
     body.innerHTML = '';
@@ -950,6 +1188,7 @@ async function vsLoad(){
   const r = await sb.from('lh_cases').select('*, client:client_id(id, full_name, phone, email, date_of_birth)').order('updated_at', { ascending: false }).limit(3000);
   if(r.error) throw r.error;
   VS.cases = r.data || []; VS.loaded = true;
+  await vsLoadReqCounts();
   await vsLoadLhCompanies();
   if(vsIsAdmin() && !VS.agents.length){
     const a = await sb.from('profiles').select('id, full_name, producer_code, role, license_lines').order('full_name', { ascending: true });
@@ -980,7 +1219,7 @@ function vsDonut(counts, total){
   const segs = total ? VS_CATS.filter(k => counts[k[0]] > 0).map(k => {
     const len = counts[k[0]] / total * C; const s = '<circle r="' + R + '" cx="100" cy="100" fill="none" stroke="' + k[2] + '" stroke-width="34" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 100 100)"><title>' + vsEsc(k[1] + ': ' + counts[k[0]]) + '</title></circle>'; off += len; return s;
   }).join('') : '<circle r="' + R + '" cx="100" cy="100" fill="none" stroke="#E5E7EB" stroke-width="34"></circle>';
-  return '<svg viewBox="0 0 200 200" width="190" height="190" role="img" aria-label="Ventas por producto">' + segs + '<circle r="44" cx="100" cy="100" fill="#EEF3FC"></circle><text x="100" y="110" text-anchor="middle" font-family="Poppins,sans-serif" font-size="30" font-weight="800" fill="#1F4E9E">' + total + '</text></svg>';
+  return '<svg viewBox="0 0 200 200" width="190" height="190" role="img" aria-label="Ventas por producto">' + segs + '<circle r="44" cx="100" cy="100" fill="#F7EEF3"></circle><text x="100" y="110" text-anchor="middle" font-family="Poppins,sans-serif" font-size="30" font-weight="800" fill="#6B1D45">' + total + '</text></svg>';
 }
 function vsBars(months){
   const W = 760, H = 230, L = 34, B = 26, T = 10, cw = (W - L - 10) / 12;
@@ -1004,7 +1243,7 @@ function vsRenderDashboard(){
   const cats = VS_CATS.filter(k => k[0] !== 'otro' || counts.otro > 0);
   const alerts = vsAlerts(VS.cases, today);
   const pend = VS.cases.filter(c => c.stage === 'activa').reduce((s, c) => s + vsCommissionPending(c), 0);
-  let h = '<div class="vs-dash-head"><div><h3 style="margin:0;">Dashboard</h3><p class="sub" style="margin:2px 0 0;">Consulta el crecimiento de tu negocio de Vida y Salud.</p></div>'
+  let h = '<div class="vs-dash-head"><div><h3 style="margin:0;">Inicio</h3><p class="sub" style="margin:2px 0 0;">Consulta el crecimiento de tu negocio de Vida y Salud.</p></div>'
     + '<div><label for="vs-year">Año</label><select id="vs-year" onchange="VS.year=+this.value; vsRenderDashboard()">' + years.map(y => '<option' + (y === +VS.year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></div></div>';
   h += '<div class="dash-card"><div class="vs-dash-top"><div class="vs-cats">' + cats.map(k => '<button type="button" class="vs-cat" onclick="vsGoList(\'ventas\', {cat:\'' + k[0] + '\'})"><span class="dot" style="background:' + k[2] + '"></span><span class="nm">' + vsEsc(k[1]) + '</span><span class="n">' + counts[k[0]] + '</span></button>').join('') + '</div>'
     + '<div class="vs-donut">' + vsDonut(counts, total) + '<div class="sub" style="text-align:center; margin:4px 0 0;">Ventas ' + VS.year + '</div></div></div>'
@@ -1023,6 +1262,7 @@ function vsRenderDashboard(){
     + (ry ? '<div class="vs-kpi warn"><div class="n">' + VS.cases.filter(c => vsNeedsRenewal(c, today)).length + '</div><div class="l">Salud por renovar para ' + ry + '</div></div>' : '')
     + '<div class="vs-kpi"><div class="n">' + vsMoney(pend) + '</div><div class="l">Comisión pendiente de cobrar</div></div></div>';
   if(ry) h += '<div class="vs-info">📅 Open Enrollment del Mercado: del 1 de noviembre al 15 de enero.' + (aep ? ' Medicare: periodo anual de inscripción hasta el 7 de diciembre.' : '') + '</div>';
+  h = h.replace('<div class="dash-card"><div class="vs-dash-top">', '<div class="dash-card vs-search"><input type="search" id="vs-ds" placeholder="🔍 Buscar cliente, teléfono, póliza o ID de HealthSherpa (busca también en todos los clientes del CRM)" oninput="vsDashSearch(this.value)" autocomplete="off"><div id="vs-ds-res"></div></div><div class="dash-card"><div class="vs-dash-top">');
   document.getElementById('vs-body').innerHTML = h;
 }
 function vsGoList(view, f){
@@ -1065,7 +1305,7 @@ function vsFilter(){
 }
 function vsPendingChips(c, today){
   const out = [];
-  vsAlerts([c], today).forEach(a => { if(a.list.length) out.push(vsChip({ sep: 'SEP', dmi: 'DMI', binder: 'pago inicial', consent: 'consentimiento', auth: 'autorización', follow: 'seguimiento' }[a.key] || a.key, a.key === 'follow' ? '#9B2222' : '#B4540A')); });
+  vsAlerts([c], today).forEach(a => { if(a.list.length) out.push(vsChip({ sep: 'SEP', dmi: 'DMI', binder: 'pago inicial', consent: 'consentimiento', auth: 'autorización', req: 'requerimiento', follow: 'seguimiento' }[a.key] || a.key, a.key === 'follow' ? '#9B2222' : '#B4540A')); });
   if(vsNeedsRenewal(c, today)) out.push(vsChip('renovar', '#9B2222'));
   return out.join(' ') || '<span class="sub">—</span>';
 }
@@ -1430,7 +1670,7 @@ async function vsSelect(id){
   ]);
   if(VS.sel !== id) return;
   VS.members = m.data || []; VS.docs = d.data || []; VS.acts = a.data || [];
-  vsPaintDetail();
+  vsReqRecount(); vsPaintDetail();
   const el = document.getElementById('vs-detail'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function vsCloseDetail(){ VS.sel = null; vsPaintDetail(); vsPaintRows(); }
@@ -1461,8 +1701,8 @@ function vsPaintDetail(){
   vsAlerts([c], today).forEach(a => { if(a.list.length) h += '<div class="vs-alert">⚠️ ' + vsEsc(a.label) + (a.key === 'dmi' && c.docs_due_on ? ' — fecha límite ' + vsEsc(vsFmtDate(c.docs_due_on)) : a.key === 'sep' && c.sep_due_on ? ' — fecha límite ' + vsEsc(vsFmtDate(c.sep_due_on)) : a.key === 'binder' && c.binder_due_on ? ' — vence ' + vsEsc(vsFmtDate(c.binder_due_on)) : a.key === 'follow' ? ' (desde el ' + vsEsc(vsFmtDate(c.next_followup_on)) + ')' : '') + '.</div>'; });
   if(vsNeedsRenewal(c, today)) h += '<div class="vs-alert">🔁 Esta póliza de salud es del ' + vsEsc(c.plan_year || 'año pasado') + ': hay que renovarla para ' + vsRenewalYear(today) + ' antes del 15 de enero.</div>';
   if(c.hs_status || c.hs_followup_status) h += '<div class="vs-info">HealthSherpa' + (c.hs_synced_at ? ' (importado ' + vsEsc(vsWhen(c.hs_synced_at)) + ')' : '') + ': ' + vsEsc([c.hs_status && 'estatus «' + c.hs_status + '»', c.hs_followup_status && 'documentos «' + c.hs_followup_status + '»'].filter(Boolean).join(' · ')) + '</div>';
-  // Etapas
-  h += '<div class="vs-stages">' + VS_STAGES.map(s => '<button type="button" class="vs-stage' + (c.stage === s[0] ? ' on' : '') + '" style="' + (c.stage === s[0] ? 'background:' + s[2] + '; border-color:' + s[2] + ';' : '') + '" onclick="vsSetStage(\'' + s[0] + '\')">' + vsEsc(s[1]) + '</button>').join('') + '</div>';
+  // Flujo de la póliza
+  h += vsFlowHtml(c);
   // Póliza (todas las líneas)
   h += '<h5 class="vs-h5">Póliza</h5><div class="vs-grid">'
     + '<div><label>Línea</label><select id="vs-d-line" onchange="document.getElementById(\'vs-d-type\').innerHTML=vsTypeOptions(this.value,\'\')">' + Object.keys(VS_LINES).map(x => '<option value="' + x + '"' + (c.product_line === x ? ' selected' : '') + '>' + vsEsc(VS_LINES[x].label) + '</option>').join('') + '</select></div>'
@@ -1471,11 +1711,15 @@ function vsPaintDetail(){
     + inp('vs-d-plan', 'Plan', c.plan_name, 'maxlength="200"')
     + inp('vs-d-policy', isMed || isAca ? 'ID de miembro / póliza' : 'Número de póliza', c.policy_number, 'maxlength="80"')
     + (isAca ? inp('vs-d-year', 'Año del plan', c.plan_year, 'inputmode="numeric" maxlength="4"') : '')
-    + dateInp('vs-d-eff', 'Fecha efectiva', c.effective_date)
+    + dateInp('vs-d-appsent', 'Solicitud enviada el', c.application_sent_on) + dateInp('vs-d-approved', 'Aprobada el', c.approved_on) + dateInp('vs-d-delivery', 'Firma de delivery el', c.delivery_signed_on)
+    + dateInp('vs-d-eff', 'Fecha efectiva (póliza activa)', c.effective_date)
     + dateInp('vs-d-end', isVida ? 'Fin del término' : 'Fecha de fin / renovación', c.end_date)
     + money('vs-d-prem', 'Prima mensual ($)', c.premium_monthly)
     + (isAca ? money('vs-d-sub', 'Subsidio mensual / APTC ($)', c.subsidy_monthly) : '')
-    + (isVida ? money('vs-d-face', 'Suma asegurada ($)', c.face_amount) : '')
+    + (isVida ? money('vs-d-face', 'Suma asegurada ($)', c.face_amount) + inp('vs-d-term', 'Término (años)', c.term_years, 'inputmode="numeric" maxlength="2"') : '')
+    + inp('vs-d-payday', 'Día del mes en que paga (1–31)', c.payment_day, 'inputmode="numeric" maxlength="2"')
+    + '<div style="grid-column:1/-1;"><label for="vs-d-cov">Qué cubre (beneficios, límites, deducibles)</label><textarea id="vs-d-cov" rows="2" maxlength="4000">' + vsEsc(c.coverage_notes) + '</textarea></div>'
+    + '<div style="grid-column:1/-1;"><label for="vs-d-psum">Resumen del plan</label><textarea id="vs-d-psum" rows="2" maxlength="4000">' + vsEsc(c.plan_summary) + '</textarea></div>'
     + '</div>' + (net !== null && isAca ? '<p class="sub" style="margin-top:8px;">Prima neta que paga el cliente: <b>' + vsMoney(net) + '</b> al mes.</p>' : '');
   // Salud del Mercado: lo que muestra HealthSherpa
   if(isAca){
@@ -1505,7 +1749,8 @@ function vsPaintDetail(){
     + '<div class="vs-row-flex" style="margin-top:10px;"><button type="button" class="btn-primary vs-mini" onclick="vsSaveCase()">Guardar cambios</button>'
     + (vsIsAdmin() ? '<button type="button" class="btn-ghost vs-mini" style="color:#9B2222;" onclick="vsDeleteCase()">Eliminar caso</button>' : '') + '</div>';
   if(isAca) h += '<div class="vs-sec"><h5>👨‍👩‍👧 Hogar / personas en la póliza</h5>' + vsMembersHtml(c) + '</div>';
-  h += '<div class="vs-sec"><h5>📄 Documentos del cliente</h5>' + vsDocsHtml(c) + '</div>';
+  h += '<div class="vs-sec"><h5>📄 Documentos del cliente</h5><p class="sub" style="margin:0 0 8px;">Lo que el cliente te entrega: identificación, ingresos, solicitud firmada…</p>' + vsDocsHtml(c) + '</div>';
+  h += '<div class="vs-sec"><h5>📌 Requerimientos de la aseguradora</h5>' + vsReqsHtml(c) + '</div>';
   h += '<div class="vs-sec"><h5>📞 Seguimiento</h5>'
     + '<div class="vs-row-flex"><select id="vs-l-kind" style="width:auto;"><option value="llamada">Llamada</option><option value="mensaje">Mensaje</option><option value="nota">Nota</option></select>'
     + '<input type="text" id="vs-l-body" maxlength="1000" placeholder="¿Qué se habló o qué hiciste?" style="flex:1; min-width:200px;">'
@@ -1534,10 +1779,11 @@ function vsMembersHtml(c){
     + '<p class="sub" style="margin-top:6px;">Por seguridad el CRM no guarda el Seguro Social completo, solo los últimos 4 dígitos.</p>';
 }
 function vsDocsHtml(c){
-  const req = VS_REQUIRED[c.product_line] || [], have = new Set(VS.docs.map(d => d.category));
+  const docs = VS.docs.filter(d => (d.kind || 'documento') === 'documento');
+  const req = VS_REQUIRED[c.product_line] || [], have = new Set(docs.map(d => d.category));
   let h = req.length ? '<div class="vs-check">' + req.map(r => have.has(r) ? '<span style="color:#13633F; border-color:#9FD3B5; background:#F2FBF5;">✓ ' + vsEsc(r) + '</span>' : '<span style="color:#9B2222; border-color:#E39C9C; background:#FFF5F5;">Falta: ' + vsEsc(r) + '</span>').join('') + '</div>' : '';
   const st = d => '<select class="vs-docst" style="width:auto; padding:4px 8px; font-size:12.5px; color:' + (VS_DOC_COLORS[d.status || 'subido'] || '#333') + ';" onchange="vsDocStatus(\'' + vsEsc(d.id) + '\', this.value)">' + [['subido', 'Subido'], ['enviado', 'Enviado'], ['aceptado', 'Aceptado ✓'], ['rechazado', 'Rechazado']].map(o => '<option value="' + o[0] + '"' + ((d.status || 'subido') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
-  h += VS.docs.length ? '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Tipo</th><th>Archivo</th><th>Estado</th><th>Subido</th><th></th></tr></thead><tbody>' + VS.docs.map(d => '<tr><td>' + vsEsc(d.category) + '</td><td>' + vsEsc(d.file_name) + '</td><td>' + st(d) + '</td><td>' + vsEsc(vsWhen(d.uploaded_at)) + '</td><td class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsViewDoc(\'' + vsEsc(d.id) + '\')">Ver</button><button type="button" class="btn-ghost vs-mini" onclick="vsDelDoc(\'' + vsEsc(d.id) + '\')">Borrar</button></td></tr>').join('') + '</tbody></table></div>' : '<p class="sub">No hay documentos todavía.</p>';
+  h += docs.length ? '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Tipo</th><th>Archivo</th><th>Estado</th><th>Subido</th><th></th></tr></thead><tbody>' + docs.map(d => '<tr><td>' + vsEsc(d.category) + '</td><td>' + vsEsc(d.file_name) + '</td><td>' + st(d) + '</td><td>' + vsEsc(vsWhen(d.uploaded_at)) + '</td><td class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsViewDoc(\'' + vsEsc(d.id) + '\')">Ver</button><button type="button" class="btn-ghost vs-mini" style="color:#9B2222;" onclick="vsDelDoc(\'' + vsEsc(d.id) + '\')">Borrar</button></td></tr>').join('') + '</tbody></table></div>' : '<p class="sub">Todavía no hay documentos.</p>';
   h += '<div class="vs-row-flex" style="margin-top:10px;"><select id="vs-doc-cat" style="width:auto;">' + (VS_DOCS[c.product_line] || ['Otro']).map(x => '<option>' + vsEsc(x) + '</option>').join('') + '</select>'
     + '<input type="file" id="vs-doc-file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.doc,.docx" multiple style="flex:1; min-width:200px;"><button type="button" class="btn-primary vs-mini" onclick="vsUploadDocs()">Subir</button></div>'
     + '<p class="sub" style="margin-top:6px;">PDF o fotos, hasta 15 MB cada uno. Se guardan privados (solo el CRM los puede abrir).</p>';
@@ -1575,6 +1821,7 @@ async function vsSetStage(stage){
     if(why.trim().length < 3){ vsMsg('error', 'Escribe el motivo (al menos 3 letras).'); return; }
     patch.lost_reason = why.trim().slice(0, 300);
   }
+  Object.assign(patch, vsStageDatePatch(c, stage, vsToday()));
   await vsUpdate(patch, 'Etapa cambiada a «' + vsStageLabel(stage) + '».');
 }
 async function vsUpdate(patch, okText){
@@ -1583,7 +1830,7 @@ async function vsUpdate(patch, okText){
   try{
     const r = await sb.from('lh_cases').update(patch).eq('id', c.id).select('*, client:client_id(id, full_name, phone, email, date_of_birth)').single();
     if(r.error) throw r.error;
-    const i = VS.cases.findIndex(x => x.id === c.id); if(i >= 0) VS.cases[i] = r.data;
+    const i = VS.cases.findIndex(x => x.id === c.id); if(i >= 0){ r.data._req_open = c._req_open; r.data._req_overdue = c._req_overdue; VS.cases[i] = r.data; }
     const a = await sb.from('lh_activity').select('*').eq('case_id', c.id).order('created_at', { ascending: false }).limit(200); if(!a.error) VS.acts = a.data || [];
     VS.busy = false; vsPaintDetail(); vsPaintRows(); loadVidaSalud(); if(okText) vsMsg('success', okText);
     return true;
@@ -1596,11 +1843,13 @@ async function vsUpdate(patch, okText){
 async function vsSaveCase(){
   const c = vsCur(); if(!c) return;
   const errs = []; const p = {};
-  const dates = [['vs-d-eff', 'effective_date', 'fecha efectiva'], ['vs-d-end', 'end_date', 'fecha de fin'], ['vs-d-docsdue', 'docs_due_on', 'fecha límite de documentos'], ['vs-d-follow', 'next_followup_on', 'próximo seguimiento']];
+  const dates = [['vs-d-eff', 'effective_date', 'fecha efectiva'], ['vs-d-end', 'end_date', 'fecha de fin'], ['vs-d-docsdue', 'docs_due_on', 'fecha límite de documentos'], ['vs-d-follow', 'next_followup_on', 'próximo seguimiento'], ['vs-d-appsent', 'application_sent_on', 'fecha de solicitud enviada'], ['vs-d-approved', 'approved_on', 'fecha de aprobación'], ['vs-d-delivery', 'delivery_signed_on', 'fecha de la firma de delivery']];
   dates.forEach(([id, k, l]) => { const el = document.getElementById(id); if(!el) return; const t = el.value.trim(); if(!t){ p[k] = null; return; } const iso = vsToISO(t); if(!iso) errs.push('La ' + l + ' no es válida (MM/DD/AAAA).'); else p[k] = iso; });
   const moneys = [['vs-d-prem', 'premium_monthly', 'prima'], ['vs-d-sub', 'subsidy_monthly', 'subsidio'], ['vs-d-face', 'face_amount', 'suma asegurada'], ['vs-d-inc', 'annual_income', 'ingreso'], ['vs-d-cexp', 'commission_expected', 'comisión esperada'], ['vs-d-crec', 'commission_received', 'comisión recibida']];
   moneys.forEach(([id, k, l]) => { const v = vsNum(id); if(v === undefined) return; if(Number.isNaN(v)) errs.push('La ' + l + ' debe ser un número (sin letras).'); else p[k] = v; });
   const yearEl = document.getElementById('vs-d-year'); if(yearEl){ const y = yearEl.value.trim(); if(!y) p.plan_year = null; else if(!/^\d{4}$/.test(y) || +y < 2014 || +y > 2100) errs.push('El año del plan debe ser de 4 números (ej. 2027).'); else p.plan_year = +y; }
+  const pdEl = document.getElementById('vs-d-payday'); if(pdEl){ const n = pdEl.value.trim(); if(!n) p.payment_day = null; else if(!/^\d{1,2}$/.test(n) || +n < 1 || +n > 31) errs.push('El día de pago es un número del 1 al 31.'); else p.payment_day = +n; }
+  const tmEl = document.getElementById('vs-d-term'); if(tmEl){ const n = tmEl.value.trim(); if(!n) p.term_years = null; else if(!/^\d{1,2}$/.test(n) || +n < 1 || +n > 99) errs.push('El término son años (1 a 99).'); else p.term_years = +n; }
   const hhEl = document.getElementById('vs-d-hh'); if(hhEl){ const n = hhEl.value.trim(); if(!n) p.household_size = null; else if(!/^\d{1,2}$/.test(n) || +n < 1 || +n > 20) errs.push('Personas en el hogar: un número del 1 al 20.'); else p.household_size = +n; }
   const urlEl = document.getElementById('vs-d-hsurl'); if(urlEl){ const u = urlEl.value.trim(); if(!u) p.healthsherpa_url = null; else if(!/^https:\/\/\S+$/i.test(u)) errs.push('El enlace de HealthSherpa debe empezar con https://'); else p.healthsherpa_url = u; }
   const txt = (id, k) => { const el = document.getElementById(id); if(el) p[k] = el.value.trim() || null; };
@@ -1609,7 +1858,7 @@ async function vsSaveCase(){
   pick('vs-d-consent', 'consent_status'); pick('vs-d-dmi', 'dmi_status'); pick('vs-d-sep', 'sep_status'); pick('vs-d-binder', 'binder_status');
   const au = document.getElementById('vs-d-auth'); if(au) p.renewal_auth_year = au.value ? +au.value : null;
   if(p.consent_status === 'firmado' && !p.consent_signed_on && document.getElementById('vs-d-consenton')) p.consent_signed_on = vsToday();
-  txt('vs-d-carrier', 'carrier'); txt('vs-d-plan', 'plan_name'); txt('vs-d-policy', 'policy_number'); txt('vs-d-hsid', 'healthsherpa_id'); txt('vs-d-ffm', 'ffm_app_id'); txt('vs-d-lost', 'lost_reason'); txt('vs-d-notes', 'notes');
+  txt('vs-d-carrier', 'carrier'); txt('vs-d-plan', 'plan_name'); txt('vs-d-policy', 'policy_number'); txt('vs-d-hsid', 'healthsherpa_id'); txt('vs-d-ffm', 'ffm_app_id'); txt('vs-d-lost', 'lost_reason'); txt('vs-d-notes', 'notes'); txt('vs-d-cov', 'coverage_notes'); txt('vs-d-psum', 'plan_summary');
   p.product_line = vsVal('vs-d-line') || c.product_line; p.product_type = vsVal('vs-d-type') || null;
   if(vsIsAdmin() && document.getElementById('vs-d-agent')) p.agent_id = vsVal('vs-d-agent') || c.agent_id;
   if(p.effective_date && p.end_date && p.end_date < p.effective_date) errs.push('La fecha de fin no puede ser antes de la fecha efectiva.');
@@ -1661,7 +1910,7 @@ async function vsUploadDocs(){
     const path = c.client_id + '/vida-salud/' + c.id + '/' + Date.now() + '_' + safe;
     const up = await sb.storage.from('client-documents').upload(path, f);
     if(up.error){ fails.push(f.name + ': ' + up.error.message); continue; }
-    const ins = await sb.from('lh_documents').insert({ case_id: c.id, client_id: c.client_id, category: cat, file_name: f.name.slice(0, 255), storage_path: path, size_bytes: f.size, uploaded_by: vsUid() }).select('*').single();
+    const ins = await sb.from('lh_documents').insert({ case_id: c.id, client_id: c.client_id, category: cat, file_name: f.name.slice(0, 255), storage_path: path, size_bytes: f.size, kind: 'documento', uploaded_by: vsUid() }).select('*').single();
     if(ins.error){ try{ await sb.storage.from('client-documents').remove([path]); }catch(e){} fails.push(f.name + ': ' + ins.error.message); continue; }
     VS.docs.unshift(ins.data); ok++;
   }
@@ -1670,7 +1919,7 @@ async function vsUploadDocs(){
   if(fails.length) vsMsg('error', 'No se subieron: ' + fails.join(' · ')); else vsMsg('success', ok === 1 ? 'Documento subido.' : ok + ' documentos subidos.');
 }
 async function vsViewDoc(id){
-  const d = VS.docs.find(x => x.id === id); if(!d) return;
+  const d = VS.docs.find(x => x.id === id); if(!d || !d.storage_path) return;
   const w = window.open('', '_blank');
   const r = await sb.storage.from('client-documents').createSignedUrl(d.storage_path, 300);
   if(r.error || !r.data){ if(w) w.close(); vsMsg('error', 'No se pudo abrir: ' + ((r.error && r.error.message) || 'sin acceso')); return; }
@@ -1680,15 +1929,15 @@ async function vsDocStatus(id, status){
   const d = VS.docs.find(x => x.id === id); if(!d) return;
   const r = await sb.from('lh_documents').update({ status }).eq('id', id).select('id');
   if(r.error || !(r.data || []).length){ vsMsg('error', 'No se pudo cambiar el estado' + (r.error ? ': ' + r.error.message : '.')); vsPaintDetail(); return; }
-  d.status = status; await vsLog('documento', '«' + d.file_name + '» (' + d.category + '): ' + status); vsPaintDetail(); vsMsg('success', 'Estado del documento: ' + status + '.');
+  d.status = status; await vsLog('documento', (d.file_name ? '«' + d.file_name + '» (' + d.category + ')' : d.category) + ': ' + status); vsReqRecount(); vsPaintDetail(); vsPaintRows(); vsMsg('success', 'Estado actualizado: ' + ((VS_REQ_STATES.find(o => o[0] === status) || [0, status])[1]) + '.');
 }
 async function vsDelDoc(id){
   const d = VS.docs.find(x => x.id === id); if(!d) return;
-  if(!window.confirm('¿Borrar «' + d.file_name + '»?')) return;
+  if(!window.confirm('¿Borrar «' + (d.file_name || d.category) + '»?')) return;
   const r = await sb.from('lh_documents').delete().eq('id', id).select('id');
   if(r.error || !(r.data || []).length){ vsMsg('error', r.error ? 'No se pudo borrar: ' + r.error.message : 'Solo quien lo subió o una administradora puede borrarlo.'); return; }
-  try{ await sb.storage.from('client-documents').remove([d.storage_path]); }catch(e){}
-  VS.docs = VS.docs.filter(x => x.id !== id); vsPaintDetail(); vsMsg('success', 'Documento borrado.');
+  try{ if(d.storage_path) await sb.storage.from('client-documents').remove([d.storage_path]); }catch(e){}
+  VS.docs = VS.docs.filter(x => x.id !== id); vsReqRecount(); vsPaintDetail(); vsPaintRows(); vsMsg('success', d.kind === 'requerimiento' ? 'Requerimiento borrado.' : 'Documento borrado.');
 }
 
 // ---------- Bitácora ----------
@@ -1821,6 +2070,135 @@ async function vsImpApply(){
   await vsLoad(); vsRenderConciliar();
   vsMsg(errors.length ? 'error' : 'success', 'Listo: ' + updated + ' actualizados, ' + created + ' nuevos.' + (errors.length ? ' Con problema: ' + errors.slice(0, 5).join(' · ') + (errors.length > 5 ? ' (y ' + (errors.length - 5) + ' más)' : '') : ''));
 }
+// ---------- Flujo de la póliza (pasos con fechas) ----------
+function vsFlowHtml(c){
+  const today = vsToday(), pos = vsFlowPos(c), closed = VS_CLOSED.includes(c.stage);
+  const steps = VS_FLOW.map((s, i) => {
+    const done = !closed && (pos > i || (i === 3 && c.stage === 'activa')), cur = !closed && pos === i && !done;
+    const date = c[s[2]], days = cur ? vsDaysInStep(c, today) : null;
+    return '<button type="button" class="vs-step' + (done ? ' done' : '') + (cur ? ' cur' : '') + '" onclick="vsSetStage(\'' + s[0] + '\')" title="Pasar la póliza a «' + vsEsc(s[1]) + '»">'
+      + '<span class="dot">' + (done ? '✓' : (i + 1)) + '</span><span class="lab">' + vsEsc(s[1]) + '</span>'
+      + '<span class="dt">' + (date ? vsEsc(vsFmtDate(date)) : (done || cur ? 'sin fecha' : '')) + '</span>'
+      + (days !== null ? '<span class="dd">' + (days === 0 ? 'hoy' : 'hace ' + days + ' día' + (days === 1 ? '' : 's')) + '</span>' : '') + '</button>';
+  });
+  let h = '<div class="vs-flow">' + steps.join('<span class="vs-bar"></span>') + '</div>';
+  const side = ['lead', 'datos', 'cotizado', 'pendientes', 'cancelada', 'perdida'];
+  h += '<div class="vs-stages">' + side.map(k => { const s = VS_STAGES.find(x => x[0] === k); return '<button type="button" class="vs-stage' + (c.stage === k ? ' on' : '') + '" style="' + (c.stage === k ? 'background:' + s[2] + '; border-color:' + s[2] + ';' : '') + '" onclick="vsSetStage(\'' + k + '\')">' + vsEsc(s[1]) + '</button>'; }).join('') + '</div>';
+  return h;
+}
+
+// ---------- Requerimientos de la aseguradora ----------
+const VS_REQ_PRESETS = ['Examen médico / paramédico', 'Entrevista telefónica', 'Verificación de ingresos', 'Firma pendiente de la solicitud', 'Carta de explicación', 'Prueba de residencia', 'Estado de cuenta del banco', 'Otro (lo escribo)'];
+const VS_REQ_STATES = [['pendiente', 'Pendiente'], ['subido', 'Listo para enviar'], ['enviado', 'Enviado a la aseguradora'], ['aceptado', 'Aceptado ✓'], ['rechazado', 'Rechazado: hay que repetirlo']];
+function vsReqs(){ return VS.docs.filter(d => d.kind === 'requerimiento'); }
+function vsReqRecount(){
+  const c = vsCur(); if(!c) return;
+  const n = vsReqCounts(vsReqs(), vsToday()); c._req_open = n.open; c._req_overdue = n.overdue;
+}
+function vsReqsHtml(c){
+  const today = vsToday(), list = vsReqs().slice().sort((a, b) => String(a.due_on || '9999').localeCompare(String(b.due_on || '9999')));
+  const st = d => '<select style="width:auto; padding:4px 8px; font-size:12.5px; color:' + (VS_DOC_COLORS[d.status] || '#333') + ';" onchange="vsDocStatus(\'' + vsEsc(d.id) + '\', this.value)">' + VS_REQ_STATES.map(o => '<option value="' + o[0] + '"' + ((d.status || 'pendiente') === o[0] ? ' selected' : '') + '>' + vsEsc(o[1]) + '</option>').join('') + '</select>';
+  let h = '<p class="sub" style="margin:0 0 8px;">Lo que la aseguradora te pide para aprobar o activar la póliza. Anótalo apenas lo pidan; lo que siga pendiente o vencido aparece en el Inicio.</p>';
+  h += list.length ? '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Requerimiento</th><th>Vence</th><th>Estado</th><th>Archivo</th><th></th></tr></thead><tbody>' + list.map(d => {
+    const late = d.due_on && d.due_on < today && VS_REQ_OPEN.includes(d.status || 'pendiente');
+    return '<tr><td><b>' + vsEsc(d.category) + '</b>' + (d.note ? '<div class="sub" style="margin:0;">' + vsEsc(d.note) + '</div>' : '') + '</td>'
+      + '<td>' + (d.due_on ? (late ? '<b style="color:#9B2222;">' + vsEsc(vsFmtDate(d.due_on)) + ' · vencido</b>' : vsEsc(vsFmtDate(d.due_on))) : '—') + '</td><td>' + st(d) + '</td>'
+      + '<td>' + (d.storage_path ? vsEsc(d.file_name || 'archivo') : '<span class="sub">sin archivo</span>') + '</td>'
+      + '<td class="vs-row-flex">' + (d.storage_path ? '<button type="button" class="btn-ghost vs-mini" onclick="vsViewDoc(\'' + vsEsc(d.id) + '\')">Ver</button>'
+        : '<label class="btn-ghost vs-mini" style="cursor:pointer; margin:0;">Adjuntar<input type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.doc,.docx" style="display:none;" onchange="vsReqAttach(\'' + vsEsc(d.id) + '\', this)"></label>')
+      + '<button type="button" class="btn-ghost vs-mini" style="color:#9B2222;" onclick="vsDelDoc(\'' + vsEsc(d.id) + '\')">Borrar</button></td></tr>';
+  }).join('') + '</tbody></table></div>' : '<p class="sub">Todavía no hay requerimientos anotados.</p>';
+  h += '<div class="vs-grid" style="margin-top:10px;"><div><label for="vs-rq-kind">Qué pidió la aseguradora</label><select id="vs-rq-kind" onchange="document.getElementById(\'vs-rq-other\').style.display = this.value === \'' + VS_REQ_PRESETS[VS_REQ_PRESETS.length - 1] + '\' ? \'\' : \'none\'">' + VS_REQ_PRESETS.map(x => '<option>' + vsEsc(x) + '</option>').join('') + '</select>'
+    + '<input type="text" id="vs-rq-other" maxlength="120" placeholder="Escribe qué pidieron" style="display:none; margin-top:6px;"></div>'
+    + '<div><label for="vs-rq-due">Fecha límite (MM/DD/AAAA)</label><input type="text" id="vs-rq-due" maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)"></div>'
+    + '<div><label for="vs-rq-note">Detalle (opcional)</label><input type="text" id="vs-rq-note" maxlength="300" placeholder="ej. lo hace un paramédico en su casa"></div></div>'
+    + '<div class="vs-row-flex" style="margin-top:8px;"><button type="button" class="btn-primary vs-mini" onclick="vsReqAdd()">+ Agregar requerimiento</button></div>';
+  return h;
+}
+async function vsReqAdd(){
+  const c = vsCur(); if(!c || VS.busy) return;
+  let cat = vsVal('vs-rq-kind'); if(cat === VS_REQ_PRESETS[VS_REQ_PRESETS.length - 1]) cat = vsVal('vs-rq-other');
+  if(cat.length < 3){ vsMsg('error', 'Escribe qué pidió la aseguradora.'); return; }
+  const dueT = vsVal('vs-rq-due'), due = dueT ? vsToISO(dueT) : null; if(dueT && !due){ vsMsg('error', 'La fecha límite no es válida (MM/DD/AAAA).'); return; }
+  VS.busy = true;
+  const r = await sb.from('lh_documents').insert({ case_id: c.id, client_id: c.client_id, category: cat.slice(0, 160), kind: 'requerimiento', status: 'pendiente', due_on: due, note: vsVal('vs-rq-note').slice(0, 300) || null, uploaded_by: vsUid() }).select('*').single();
+  VS.busy = false;
+  if(r.error){ vsMsg('error', 'No se pudo agregar: ' + r.error.message); return; }
+  VS.docs.unshift(r.data); vsReqRecount(); await vsLog('documento', 'Requerimiento de la aseguradora: ' + cat + (due ? ' (vence ' + vsFmtDate(due) + ')' : '')); vsPaintDetail(); vsPaintRows(); vsMsg('success', 'Requerimiento agregado.');
+}
+async function vsReqAttach(id, input){
+  const c = vsCur(), d = VS.docs.find(x => x.id === id); const f = input && input.files && input.files[0]; if(!c || !d || !f || VS.busy) return;
+  if(f.size > 15 * 1024 * 1024){ vsMsg('error', '«' + f.name + '» pesa más de 15 MB.'); return; }
+  VS.busy = true; vsMsg('', 'Subiendo…');
+  const path = c.client_id + '/vida-salud/' + c.id + '/' + Date.now() + '_' + f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120);
+  const up = await sb.storage.from('client-documents').upload(path, f);
+  if(up.error){ VS.busy = false; vsMsg('error', 'No se pudo subir: ' + up.error.message); return; }
+  const r = await sb.from('lh_documents').update({ file_name: f.name.slice(0, 255), storage_path: path, size_bytes: f.size, status: d.status === 'pendiente' ? 'subido' : d.status }).eq('id', id).select('*').single();
+  VS.busy = false;
+  if(r.error){ try{ await sb.storage.from('client-documents').remove([path]); }catch(e){} vsMsg('error', 'No se pudo adjuntar: ' + r.error.message); return; }
+  Object.assign(d, r.data); vsReqRecount(); await vsLog('documento', 'Adjuntó «' + f.name + '» a: ' + d.category); vsPaintDetail(); vsPaintRows(); vsMsg('success', 'Archivo adjuntado.');
+}
+// Cuántos requerimientos abiertos tiene cada caso (para el aviso del Inicio y las etiquetas de la lista)
+async function vsLoadReqCounts(){
+  try{
+    const r = await sb.from('lh_documents').select('case_id, status, due_on').eq('kind', 'requerimiento').in('status', VS_REQ_OPEN).limit(5000);
+    const by = {}; (r.data || []).forEach(x => { (by[x.case_id] = by[x.case_id] || []).push(x); });
+    const today = vsToday();
+    VS.cases.forEach(c => { const n = vsReqCounts(by[c.id] || [], today); c._req_open = n.open; c._req_overdue = n.overdue; });
+  }catch(e){ /* sin requerimientos todavía */ }
+}
+
+// ---------- Buscador del Inicio (casos de Vida y Salud + todos los clientes del CRM) ----------
+let vsDsTimer = null;
+function vsDashSearch(q){
+  clearTimeout(vsDsTimer);
+  vsDsTimer = setTimeout(async () => {
+    const box = document.getElementById('vs-ds-res'); if(!box) return;
+    q = String(q || '').trim(); if(q.length < 2){ box.innerHTML = ''; return; }
+    const n = vsNorm(q), d = vsDigits(q);
+    const mine = VS.cases.filter(c => [c.client && c.client.full_name, c.carrier, c.plan_name, c.policy_number, c.ffm_app_id, c.healthsherpa_id, c.client && c.client.email].some(x => vsNorm(x).includes(n)) || (d.length >= 3 && c.client && vsDigits(c.client.phone).includes(d))).slice(0, 12);
+    const seen = new Set(mine.map(c => c.client_id));
+    const safe = q.replace(/[%,()*]/g, ' ').trim(), ors = ['full_name.ilike.%' + safe + '%', 'email.ilike.%' + safe + '%'];
+    if(d.length >= 3) ors.push('phone.ilike.%' + d.slice(-4) + '%');
+    let others = [], err = null;
+    try{
+      const r = await sb.from('clients').select('id, full_name, phone, email').or(ors.join(',')).limit(25);
+      if(r.error) err = r.error.message; else others = (r.data || []).filter(c => !seen.has(c.id) && (d.length < 3 || vsDigits(c.phone).includes(d) || vsNorm(c.full_name).includes(n) || String(c.email || '').toLowerCase().includes(q.toLowerCase()))).slice(0, 10);
+    }catch(e){ err = (e && e.message) || String(e); }
+    VS.dsClients = others;
+    box.innerHTML = '<div class="vs-rbox">'
+      + (mine.length ? '<div class="vs-rsec">En Vida y Salud</div><div class="vs-results" style="border:0; border-radius:0; max-height:none;">' + mine.map(c => '<button type="button" onclick="vsOpenCase(\'' + vsEsc(c.id) + '\')"><b>' + vsEsc((c.client && c.client.full_name) || 'Cliente') + '</b> <span class="sub">' + vsEsc([(VS_LINES[c.product_line] || {}).short, c.carrier, vsStageLabel(c.stage), c.client && vsFmtPhone(c.client.phone)].filter(Boolean).join(' · ')) + '</span></button>').join('') + '</div>' : '')
+      + (others.length ? '<div class="vs-rsec">Otros clientes del CRM (sin caso de Vida y Salud)</div>' + others.map((c, i) => '<div class="vs-rrow"><span><b>' + vsEsc(c.full_name) + '</b> <span class="sub">' + vsEsc([vsFmtPhone(c.phone), c.email].filter(Boolean).join(' · ')) + '</span></span><span class="vs-row-flex"><button type="button" class="btn-primary vs-mini" onclick="vsDsNewCase(' + i + ')">Crear caso</button><a class="btn-ghost vs-mini" style="text-decoration:none; display:inline-block;" href="index.html?cliente=' + encodeURIComponent(c.id) + '&ficha=1">Ver ficha</a></span></div>').join('') : '')
+      + (!mine.length && !others.length ? '<div class="vs-rrow"><span class="sub">' + (err ? 'No se pudo buscar en el CRM: ' + vsEsc(err) : 'No encontré a nadie con «' + vsEsc(q) + '».') + '</span></div>' : '') + '</div>';
+  }, 250);
+}
+async function vsDsNewCase(i){ const c = (VS.dsClients || [])[i]; if(c) await vsNewCaseFromLead(c.id, 'aca'); }
+
+// ---------- Botones rápidos (HealthSherpa / HealthSpring) ----------
+const VS_QUICK = {
+  healthsherpa: { re: /healthsherpa/i, label: 'HealthSherpa', fallback: 'https://www.healthsherpa.com/' },
+  healthspring: { re: /healthspring/i, label: 'HealthSpring', fallback: null }
+};
+async function vsQuickUrl(kind){
+  const q = VS_QUICK[kind]; if(!q) return null;
+  VS.quick = VS.quick || {};
+  if(VS.quick[kind] !== undefined) return VS.quick[kind];
+  let url = null;
+  try{ url = (await ciAgentPortalFor(q.re)).url; }catch(e){}
+  if(!url && kind === 'healthsherpa'){ try{ const p = await sb.from('lh_portals').select('url').ilike('name', '%healthsherpa%').eq('active', true).limit(1); url = p.data && p.data[0] ? ciCleanUrl(p.data[0].url).value : null; }catch(e){} }
+  VS.quick[kind] = url || q.fallback; return VS.quick[kind];
+}
+async function vsQuick(kind){
+  const q = VS_QUICK[kind]; if(!q) return;
+  const w = window.open('', '_blank');           // se abre al tocar para que el navegador no lo bloquee
+  const url = await vsQuickUrl(kind);
+  if(url){ if(w){ w.opener = null; w.location = url; } else window.open(url, '_blank', 'noopener'); return; }
+  if(w) w.close();
+  if(vsIsAdmin()){ CI.q = q.label; await vsShow('aseguradoras'); vsMsg('error', 'Falta el enlace de ' + q.label + '. Toca «' + (CI.info && (ciFindCompany(q.re) || {}).id && CI.info[(ciFindCompany(q.re) || {}).id] ? 'Editar' : 'Agregar información') + '» en su tarjeta y llena «Portal del agente» (si ' + q.label + ' no aparece en la lista, agrégala primero en Compañías del CRM).'); }
+  else vsMsg('error', 'Todavía no está el enlace de ' + q.label + '. Pídele a la administradora que lo ponga en «Información de aseguradoras».');
+}
+function ciOnSaved(){ VS.quick = {}; }
+async function vsRenderCarriers(){ await ciOpen('vs-body', vsMsg, { showPc: false }); }
 // ===== FIN VIDASALUD-UI =====
 // ===== VIDASALUD-END =====
 </script>
@@ -1846,8 +2224,16 @@ function mmddyyyyToISO(str){
   if(yr < 1900 || yr > 2200 || mo < 1 || mo > 12 || da < 1 || da > new Date(yr, mo, 0).getDate()) return null;
   return m[3] + '-' + m[1] + '-' + m[2];
 }
-// «Ver cliente»: el perfil vive en el CRM.
-function goToClientFromUnderwriting(clientId){ location.href = 'index.html?cliente=' + encodeURIComponent(clientId); }
+// Campos de fecha con máscara MM/DD/AAAA (igual que en el CRM)
+function maskDateInput(el){
+  let digits = el.value.replace(/\D/g, '').slice(0, 8);
+  let out = digits;
+  if(digits.length > 4) out = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+  else if(digits.length > 2) out = digits.slice(0, 2) + '/' + digits.slice(2);
+  el.value = out;
+}
+// «Ver ficha del cliente»: el perfil completo vive en el CRM (ficha=1 le dice al CRM que NO te regrese aquí).
+function goToClientFromUnderwriting(clientId){ location.href = 'index.html?cliente=' + encodeURIComponent(clientId) + '&ficha=1'; }
 // El módulo llama switchTab('vidasalud') para «abrirse»: aquí ya estamos dentro.
 function switchTab(tab){ if(tab === 'vidasalud'){ VS.pending = vsOpen(); } }
 
