@@ -503,7 +503,7 @@ const VS_LINES = {
 const VS_TYPES = {
   aca: ['Bronce', 'Plata', 'Oro', 'Platino', 'Catastrófico', 'Dental del Mercado', 'Otro'],
   vida: ['Término (Term)', 'Vida entera (Whole life)', 'IUL / Universal', 'Gastos finales (Final expense)', 'Protección de hipoteca', 'Otro'],
-  suplementario: ['Dental', 'Visión', 'Accidente', 'Corazón / derrame', 'Cáncer', 'Hospitalización', 'Discapacidad', 'Otro'],
+  suplementario: ['Dental', 'Accidente', 'Hospitalización', 'Ataque al corazón (Heart attack)', 'Visión', 'Cáncer', 'Discapacidad', 'Otro'],
   medicare: ['Medicare Advantage (Parte C)', 'Suplemento (Medigap)', 'Parte D (medicinas)', 'D-SNP', 'Otro']
 };
 const VS_STAGES = [
@@ -945,7 +945,7 @@ function vsReqCounts(reqs, todayIso){
 // Información de aseguradoras: enlaces, teléfonos y correos de cada compañía. Es el MISMO bloque en el CRM principal y en Vida y Salud.
 // Todo el personal activo lo lee; solo las administradoras lo editan. Necesita: sb, currentProfile, isAdminUser().
 // NUNCA se guardan contraseñas aquí (solo enlaces, teléfonos y correos).
-const CI = { companies: null, info: {}, loaded: false, q: '', showPc: false, editing: null, host: null, msg: null, missing: false };
+const CI = { companies: null, info: {}, loaded: false, q: '', group: 'pc', editing: null, host: null, msg: null, missing: false };
 const CI_SECRET_RE = /contrase[ñn]a|password|passcode|\bpwd\b|\bclave\s*[:=]/i;
 function ciEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function ciNorm(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
@@ -998,9 +998,10 @@ function ciBuildRow(f){
   return errors.length ? { errors } : { row };
 }
 // Filtra y ordena la lista de compañías
-function ciFilter(companies, info, q, showPc){
+// group: 'pc' = seguros generales (Property & Casualty) · 'lh' = Vida y Salud. Una compañía de los dos ramos aparece en ambas listas.
+function ciFilter(companies, info, q, group){
   const n = ciNorm(q);
-  return (companies || []).filter(c => c && c.name && c.active !== false && (showPc || c.is_lh || (!c.is_lh && !c.is_pc)))
+  return (companies || []).filter(c => c && c.name && c.active !== false && (group === 'lh' ? c.is_lh === true : (c.is_pc === true || (!c.is_lh && !c.is_pc))))
     .filter(c => { if(!n) return true; const i = info[c.id] || {}; return ciNorm([c.name, i.phone_main, i.phone_claims, i.email_clients, i.email_claims, i.notes, ciLinksToText(i.extra_links), ciContactsToText(i.extra_contacts)].join(' ')).includes(n); })
     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { sensitivity: 'base' }));
 }
@@ -1048,14 +1049,14 @@ function ciEditForm(c){
 function ciPaint(){
   const host = document.getElementById(CI.host); if(!host) return;
   if(CI.missing){ host.innerHTML = '<div class="ci-wrap"><h3 style="margin:0 0 6px;">Información de aseguradoras</h3><div class="ci-alert">Falta correr <b>migracion_info_aseguradoras.sql</b> en Supabase (SQL Editor). Después recarga la página.</div></div>'; return; }
-  const list = ciFilter(CI.companies, CI.info, CI.q, CI.showPc);
+  const list = ciFilter(CI.companies, CI.info, CI.q, CI.group);
   const editing = CI.editing ? (CI.companies || []).find(x => x.id === CI.editing) : null;
-  host.innerHTML = '<div class="ci-wrap"><style>' + CI_CSS + '</style><h3 style="margin:0;">Información de aseguradoras</h3><p class="ci-sub">Portales, teléfonos y correos de cada compañía, para entrar o llamar sin buscar.' + (ciIsAdmin() ? ' Tú puedes editarlos.' : ' Solo las administradoras los editan.') + '</p>'
+  host.innerHTML = '<div class="ci-wrap"><style>' + CI_CSS + '</style><h3 style="margin:0;">Información de aseguradoras · ' + (CI.group === 'lh' ? 'Vida y Salud' : 'Seguros generales (P&amp;C)') + '</h3><p class="ci-sub">Portales, teléfonos y correos de cada compañía, para entrar o llamar sin buscar.' + (ciIsAdmin() ? ' Tú puedes editarlos.' : ' Solo las administradoras los editan.') + '</p>'
     + '<div class="ci-bar"><input type="search" id="ci-q" placeholder="Buscar compañía, teléfono, correo…" value="' + ciEsc(CI.q) + '" oninput="ciSearch(this.value)">'
-    + '<label class="ci-chk"><input type="checkbox" id="ci-pc"' + (CI.showPc ? ' checked' : '') + ' onchange="ciTogglePc(this.checked)"> Mostrar también compañías de seguros generales (P&amp;C)</label></div>'
+    + '</div>'
     + (editing ? ciEditForm(editing) : '')
     + '<div class="ci-count">' + list.length + ' compañía' + (list.length === 1 ? '' : 's') + '</div>'
-    + (list.length ? '<div class="ci-grid-cards">' + list.map(ciCard).join('') + '</div>' : '<p class="ci-empty">No hay compañías con ese filtro.' + (CI.showPc ? '' : ' Si buscas una de seguros generales, marca la casilla de arriba.') + '</p>') + '</div>';
+    + (list.length ? '<div class="ci-grid-cards">' + list.map(ciCard).join('') + '</div>' : '<p class="ci-empty">No hay compañías con ese filtro.' + (ciIsAdmin() ? ' Revisa en Compañías (menú de administración) que cada una tenga marcado su ramo.' : '') + '</p>') + '</div>';
 }
 const CI_CSS = '.ci-wrap{max-width:1200px}.ci-sub{color:#7A6672;font-size:13.5px;margin:4px 0 12px}.ci-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.ci-bar input[type=search]{flex:1;min-width:240px;padding:11px 14px;border:1.5px solid #E3D3DC;border-radius:12px;font-size:15px;background:#fff}'
   + '.ci-chk{font-size:13px;display:flex;gap:6px;align-items:center;font-weight:500}.ci-count{font-size:12.5px;color:#7A6672;margin:6px 0}.ci-grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}'
@@ -1068,14 +1069,13 @@ const CI_CSS = '.ci-wrap{max-width:1200px}.ci-sub{color:#7A6672;font-size:13.5px
   + '.ci-edit label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}.ci-edit input[type=text],.ci-edit textarea{width:100%;padding:8px 10px;border:1.5px solid #E3D3DC;border-radius:9px;font-size:14px;font-family:inherit;background:#fff}';
 async function ciOpen(hostId, msgFn, opts){
   CI.host = hostId; CI.msg = msgFn || null; CI.editing = null;
-  if(opts && typeof opts.showPc === 'boolean') CI.showPc = opts.showPc;
+  if(opts && (opts.group === 'pc' || opts.group === 'lh')) CI.group = opts.group;
   if(opts && typeof opts.q === 'string') CI.q = opts.q;
   const host = document.getElementById(hostId); if(host) host.innerHTML = '<p class="ci-sub">Cargando…</p>';
   try{ await ciLoad(true); ciPaint(); }
   catch(e){ if(host) host.innerHTML = ''; ciSay('error', 'No se pudo cargar: ' + ((e && e.message) || e)); }
 }
 function ciSearch(v){ CI.q = v; const pos = (document.getElementById('ci-q') || {}).selectionStart; ciPaint(); const el = document.getElementById('ci-q'); if(el){ el.focus(); try{ el.setSelectionRange(pos, pos); }catch(e){} } }
-function ciTogglePc(on){ CI.showPc = !!on; ciPaint(); }
 function ciEdit(id){ if(!ciIsAdmin()) return; CI.editing = id; ciPaint(); const el = document.getElementById('ci-edit'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function ciCancel(){ CI.editing = null; ciPaint(); }
 async function ciSave(companyId){
@@ -1110,8 +1110,8 @@ const VS = {
   portals: null, logins: null, scripts: null, editPortal: null, editScript: null, scriptCat: '', prospects: null
 };
 const VS_NAV = [
-  ['MI TRABAJO', [['dashboard', '🏠 Inicio'], ['ventas', '📄 Clientes y pólizas'], ['leads', '🧲 Leads'], ['medicare', '💙 Prospectos Medicare']]],
-  ['CONSULTA', [['aseguradoras', '🏢 Información de aseguradoras'], ['guiones', '📝 Guiones que venden']]]
+  ['MI TRABAJO', [['dashboard', '🏠 Inicio'], ['ventas', '📄 Clientes y pólizas'], ['leads', '🧲 Leads']]],
+  ['CONSULTA', [['aseguradoras', '🏢 Información de aseguradoras']]]
 ];
 const VS_LEAD_STAGES = ['lead', 'datos', 'cotizado', 'perdida'];
 const VS_SALE_STAGES = ['solicitud', 'aprobada', 'entrega', 'pendientes', 'activa', 'cancelada'];
@@ -1512,7 +1512,7 @@ async function vsRenderCotizar(){
   const url = await vsMyHsUrl();
   let h = '<div class="dash-card"><h3 style="margin:0;">🩺 Mercado de salud</h3><p class="sub" style="margin:4px 0 0;">Para cotizar planes del Mercado y Medicare.</p></div>';
   h += '<div class="vs-portals">'
-    + '<div class="dash-card vs-portal"><div class="t">Cotizar en HealthSherpa</div><p class="sub">Entra a tu cuenta de agente para cotizar y aplicar.</p><a class="btn-primary vs-mini" style="text-decoration:none; display:inline-block;" href="https://www.healthsherpa.com" target="_blank" rel="noopener">Abrir HealthSherpa ↗</a></div>'
+    + '<div class="dash-card vs-portal"><div class="t">Cotizar en HealthSherpa</div><p class="sub">Entra a tu cuenta de agente para cotizar y aplicar.</p><a class="btn-primary vs-mini" style="text-decoration:none; display:inline-block;" href="https://www.healthsherpa.com/agents/new" target="_blank" rel="noopener">Abrir HealthSherpa ↗</a></div>'
     + '<div class="dash-card vs-portal"><div class="t">Tu enlace para clientes</div>' + (url ? '<p class="sub" style="word-break:break-all;">' + vsEsc(url) + '</p><div class="vs-row-flex"><button type="button" class="btn-primary vs-mini" onclick="vsCopy(' + vsEsc(JSON.stringify(url)) + ')">Copiar</button><input type="tel" id="vs-q-phone" placeholder="Teléfono del cliente" style="max-width:170px;"><button type="button" class="btn-ghost vs-mini" onclick="vsSendLinkTo()">WhatsApp</button></div>' : '<p class="sub">No tienes tu enlace de HealthSherpa guardado. Ponlo en Mi cuenta → Mi página («Tu link de HealthSherpa»).</p>') + '</div>'
     + '<div class="dash-card vs-portal"><div class="t">Ver planes sin cuenta</div><p class="sub">Precios estimados en HealthCare.gov, sin crear cuenta.</p><a class="btn-ghost vs-mini" style="text-decoration:none; display:inline-block;" href="https://www.healthcare.gov/see-plans/" target="_blank" rel="noopener">HealthCare.gov ↗</a></div>'
     + '<div class="dash-card vs-portal"><div class="t">Medicare</div><p class="sub">Buscador oficial de planes de Medicare.</p><a class="btn-ghost vs-mini" style="text-decoration:none; display:inline-block;" href="https://www.medicare.gov/plan-compare/" target="_blank" rel="noopener">Medicare.gov ↗</a></div>'
@@ -1551,7 +1551,7 @@ async function vsNewCaseFromLead(clientId, line, type){
 
 // ---------- Nuevo caso ----------
 function vsToggleAdd(){ VS.adding = !VS.adding; if(!VS.adding){ VS.addClient = null; VS.newClientMode = false; VS.addType = ''; } vsPaintAdd(); }
-function vsTypeOptions(line, cur){ return '<option value="">—</option>' + (VS_TYPES[line] || []).map(t => '<option' + (cur === t ? ' selected' : '') + '>' + vsEsc(t) + '</option>').join(''); }
+function vsTypeOptions(line, cur){ const base = VS_TYPES[line] || []; const list = (cur && !base.includes(cur)) ? base.concat([cur]) : base; return '<option value="">—</option>' + list.map(t => '<option' + (cur === t ? ' selected' : '') + '>' + vsEsc(t) + '</option>').join(''); }
 function vsPaintAdd(){
   const el = document.getElementById('vs-add'); if(!el) return;
   if(!VS.adding){ el.innerHTML = ''; return; }
@@ -1570,7 +1570,7 @@ function vsPaintAdd(){
       + '<div id="vs-a-results"></div><p class="sub" style="margin-top:6px;">¿No existe todavía? <a href="#" onclick="VS.newClientMode=true; vsPaintAdd(); return false;">Crear cliente nuevo</a></p>';
   }
   h += '<div class="vs-grid" style="margin-top:10px;"><div><label>Línea</label><select id="vs-a-line" onchange="VS.addLine=this.value; document.getElementById(\'vs-a-type\').innerHTML=vsTypeOptions(this.value,\'\')">' + lineOpts + '</select></div>'
-    + '<div><label>Tipo</label><select id="vs-a-type">' + vsTypeOptions(VS.addLine, VS.addType) + '</select></div>'
+    + '<div><label>Tipo (en suplementarios: cuál)</label><select id="vs-a-type">' + vsTypeOptions(VS.addLine, VS.addType) + '</select></div>'
     + '<div><label>Etapa</label><select id="vs-a-stage">' + VS_STAGES.map(s => '<option value="' + s[0] + '"' + (s[0] === (leads ? 'lead' : 'solicitud') ? ' selected' : '') + '>' + vsEsc(s[1]) + '</option>').join('') + '</select></div>'
     + (vsIsAdmin() ? '<div><label>Agente</label><select id="vs-a-agent">' + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (a.id === vsUid() ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + '</select></div>' : '')
     + '</div><div class="vs-row-flex" style="margin-top:12px;"><button type="button" class="btn-primary vs-mini" onclick="vsCreateCase()">Crear caso</button><button type="button" class="btn-ghost vs-mini" onclick="vsToggleAdd()">Cancelar</button></div></div>';
@@ -1600,6 +1600,7 @@ async function vsCreateCase(){
   const agentId = vsIsAdmin() ? (vsVal('vs-a-agent') || vsUid()) : vsUid();
   let client = VS.addClient;
   if(!client && !VS.newClientMode){ vsMsg('error', 'Elige el cliente de la lista, o crea uno nuevo.'); return; }
+  if(line === 'suplementario' && !type){ vsMsg('error', 'Elige qué suplementario es (dental, accidente, hospitalización, ataque al corazón…).'); return; }
   VS.busy = true;
   try{
     if(!client){
@@ -1795,7 +1796,7 @@ async function vsOpenHealthSherpa(){
   const c = vsCur(); if(!c) return;
   if(c.healthsherpa_url){ window.open(c.healthsherpa_url, '_blank', 'noopener'); return; }
   const id = c.ffm_app_id || c.healthsherpa_id || (c.client && c.client.full_name) || '';
-  window.open('https://www.healthsherpa.com/', '_blank', 'noopener');
+  window.open('https://www.healthsherpa.com/agents/new', '_blank', 'noopener');
   try{ if(id && navigator.clipboard) await navigator.clipboard.writeText(id); }catch(e){}
   vsMsg('success', 'Abrí HealthSherpa. ' + (id ? 'Copié «' + id + '» para que lo pegues en el buscador de clientes. ' : '') + 'Cuando estés en la página del cliente, copia el enlace y pégalo en «Enlace del cliente en HealthSherpa» para que la próxima vez abra directo.');
 }
@@ -2176,13 +2177,14 @@ async function vsDsNewCase(i){ const c = (VS.dsClients || [])[i]; if(c) await vs
 
 // ---------- Botones rápidos (HealthSherpa / HealthSpring) ----------
 const VS_QUICK = {
-  healthsherpa: { re: /healthsherpa/i, label: 'HealthSherpa', fallback: 'https://www.healthsherpa.com/' },
+  healthsherpa: { re: /healthsherpa/i, label: 'HealthSherpa', fallback: 'https://www.healthsherpa.com/agents/new', fixed: true },   // siempre el enlace que entra directo al login de agentes
   healthspring: { re: /healthspring/i, label: 'HealthSpring', fallback: null }
 };
 async function vsQuickUrl(kind){
   const q = VS_QUICK[kind]; if(!q) return null;
   VS.quick = VS.quick || {};
   if(VS.quick[kind] !== undefined) return VS.quick[kind];
+  if(q.fixed) return (VS.quick[kind] = q.fallback);
   let url = null;
   try{ url = (await ciAgentPortalFor(q.re)).url; }catch(e){}
   if(!url && kind === 'healthsherpa'){ try{ const p = await sb.from('lh_portals').select('url').ilike('name', '%healthsherpa%').eq('active', true).limit(1); url = p.data && p.data[0] ? ciCleanUrl(p.data[0].url).value : null; }catch(e){} }
@@ -2198,7 +2200,7 @@ async function vsQuick(kind){
   else vsMsg('error', 'Todavía no está el enlace de ' + q.label + '. Pídele a la administradora que lo ponga en «Información de aseguradoras».');
 }
 function ciOnSaved(){ VS.quick = {}; }
-async function vsRenderCarriers(){ await ciOpen('vs-body', vsMsg, { showPc: false }); }
+async function vsRenderCarriers(){ await ciOpen('vs-body', vsMsg, { group: 'lh' }); }
 // ===== FIN VIDASALUD-UI =====
 // ===== VIDASALUD-END =====
 </script>
@@ -2254,7 +2256,8 @@ async function vspBoot(){
     VS.pending = vsOpen(); try{ await VS.pending; }catch(e){}
     if(caso) await vsOpenCase(caso);
     else if(cliente && q.get('nuevo')) await vsNewCaseForClient(cliente);
-    if(caso || cliente){ try{ history.replaceState(null, '', location.pathname); }catch(e){} }
+    else if(q.get('info')){ await vsShow('aseguradoras'); if(typeof ciEdit === 'function') ciEdit(q.get('info')); }
+    if(caso || cliente || q.get('info')){ try{ history.replaceState(null, '', location.pathname); }catch(e){} }
   }catch(e){
     console.error('Vida y Salud:', e);
     vspShow('vsp-app'); vsMsg('error', 'No se pudo abrir Vida y Salud: ' + ((e && e.message) || e));
