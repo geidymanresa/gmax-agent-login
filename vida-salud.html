@@ -1689,8 +1689,7 @@ async function vsOpen(){
 function vsRenderViews(){
   const el = document.getElementById('vs-views'); if(!el) return;
   const quick = '<div class="vs-quick"><button type="button" class="vs-newclient" onclick="vsNcOpen()">➕ Nuevo cliente</button><div class="vs-navtitle" style="padding-top:12px;">ACCESOS RÁPIDOS</div>'
-    + '<button type="button" class="vs-quickbtn hs" onclick="vsQuick(\'healthsherpa\')"><span>HealthSherpa</span><small>entrar ↗</small></button>'
-    + '<button type="button" class="vs-quickbtn hsp" onclick="vsQuick(\'healthspring\')"><span>HealthSpring</span><small>entrar ↗</small></button></div>';
+    + '<button type="button" class="vs-quickbtn hs" onclick="vsQuick(\'healthsherpa\')"><span>HealthSherpa</span><small>entrar ↗</small></button></div>';
   el.innerHTML = quick + VS_NAV.map(([g, items]) => '<div class="vs-navgroup"><div class="vs-navtitle">' + vsEsc(g) + '</div>'
     + items.map(v => '<button type="button" class="vs-navbtn' + (v[0] === VS.view ? ' on' : '') + '" data-view="' + v[0] + '" onclick="vsShow(\'' + v[0] + '\')">' + vsEsc(v[1]) + '</button>').join('') + '</div>').join('');
 }
