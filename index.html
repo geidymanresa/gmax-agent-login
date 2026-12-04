@@ -6743,6 +6743,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       allClients = seesAllClients()
         ? (clients || [])
         : (clients || []).filter(c => c.assigned_agent_id === currentProfile.id);
+      try{ const pure = await vsPureClientIds(true); if(pure.size) allClients = allClients.filter(c => !pure.has(c.id)); }catch(e){}
     }
 
     // Traer las pólizas de todos los clientes para mostrar compañía + núm. de póliza en la lista
@@ -7512,7 +7513,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       allClientPoliciesByClient[clientId] = currentClientPolicies;
       const cRow = allClients.find(x => x.id === clientId);
       const badge = document.getElementById('cd-statusBadge');
-      if(cRow && badge){
+      if(cRow && badge && !document.body.classList.contains('vs-mode')){   // en modo Vida y Salud la etiqueta (Lead / Cliente activo) la pone vsxApplyMode
         const eff = effectiveClientStatus(cRow.client_status, currentClientPolicies);
         badge.className = 'badge ' + (CLIENT_STATUS_BADGE[eff] || 'blue');
         badge.textContent = CLIENT_STATUS_LABELS[eff] || eff;
@@ -14998,6 +14999,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
     let leads = error ? [] : (data || []);
     fillAgenteFromMap(leads);
+    try{ const pure = await vsPureClientIds(true); if(pure.size) leads = leads.filter(c => !pure.has(c.id)); }catch(e){}   // los leads de Vida y Salud se ven en su sección
 
     // Blindaje extra: aunque client_status diga "lead_nuevo", si el cliente
     // en realidad YA tiene una póliza activa (no cancelada) no es un lead de
@@ -22743,6 +22745,38 @@ async function vsLoadClientCard(clientId){
         + '<td><a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html?caso=' + encodeURIComponent(c.id) + '">Abrir</a></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="sub">Este cliente todavía no tiene casos de Vida y Salud.</p>';
 }
+// Clientes que SOLO son de Vida y Salud (tienen caso allá y ninguna póliza, movimiento ni cotización de seguros generales):
+// viven en la sección de Vida y Salud y NO salen en las listas del CRM principal. Los mixtos (venta cruzada) sí se quedan aquí.
+let _vsPureCache = { t: 0, set: null, p: null };
+async function vsPureClientIds(force){
+  try{ if(typeof vsHasLicense === 'function' && !vsHasLicense()) return new Set(); }catch(e){ return new Set(); }
+  if(!force && _vsPureCache.set && Date.now() - _vsPureCache.t < 45000) return _vsPureCache.set;
+  if(_vsPureCache.p) return _vsPureCache.p;
+  _vsPureCache.p = (async () => {
+    const set = new Set();
+    try{
+      const cr = await sb.from('lh_cases').select('client_id').limit(10000);
+      if(cr.error) return set;
+      const ids = Array.from(new Set((cr.data || []).map(r => r.client_id).filter(Boolean)));
+      const mixed = new Set();
+      for(let i = 0; i < ids.length; i += 150){
+        const part = ids.slice(i, i + 150);
+        const [p, t, q] = await Promise.all([
+          sb.from('client_policies').select('client_id').in('client_id', part),
+          sb.from('client_transactions').select('client_id').is('deleted_at', null).in('client_id', part),
+          sb.from('client_quotes').select('client_id, product, sold').in('client_id', part)
+        ]);
+        (p.data || []).forEach(r => mixed.add(r.client_id)); (t.data || []).forEach(r => mixed.add(r.client_id));
+        (q.data || []).forEach(r => { if(!r.sold && r.product && !vsIsLhProductText(r.product)) mixed.add(r.client_id); });
+        if(p.error || t.error || q.error) return new Set();   // ante la duda, no esconder a nadie
+      }
+      ids.forEach(id => { if(!mixed.has(id)) set.add(id); });
+    }catch(e){ return new Set(); }
+    return set;
+  })();
+  try{ const set = await _vsPureCache.p; _vsPureCache.set = set; _vsPureCache.t = Date.now(); return set; }
+  finally{ _vsPureCache.p = null; }
+}
 function vsNewCaseForClient(clientId){ if(clientId) location.href = 'vida-salud.html?cliente=' + encodeURIComponent(clientId) + '&nuevo=1'; }
 // ===== VS-MODE-JS-START =====
 // «Modo Vida y Salud» de la ficha del cliente: la misma ficha del CRM, pero sin conductores, vehículos, licencia ni cobros,
@@ -22778,6 +22812,7 @@ async function vsxApplyMode(id, client){
   body.classList.add('vs-mode'); if(pure) body.classList.add('vs-pure');
   if(back){ back.textContent = '← Volver a Vida y Salud'; back.onclick = () => { location.href = 'vida-salud.html'; }; }
   if(addT) addT.textContent = 'Contacto secundario / familiar';
+  try{ document.querySelectorAll('.dash-nav-btn').forEach(b => b.classList.remove('active')); const nv = document.getElementById('navVidaSalud'); if(nv) nv.classList.add('active'); }catch(e){}
   const badge = document.getElementById('cd-statusBadge');
   if(badge && client && !['no_contactar', 'no_interesado'].includes(client.client_status)){ badge.className = 'badge ' + (st.active ? 'active' : 'blue'); badge.textContent = st.label; }
   if(ban){
