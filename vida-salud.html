@@ -1102,7 +1102,7 @@ async function ciAgentPortalFor(re){
 // ===== CHAT-SHARED-START =====
 // Chat interno del equipo (burbuja en la esquina). Mismo bloque en el CRM y en la página de Vida y Salud.
 // Necesita: sb (Supabase), currentProfile y migracion_chat_interno.sql. Todo se escribe escapado (sin HTML de nadie).
-const CHAT = { ready: false, open: false, view: 'inbox', inbox: [], contacts: null, thread: null, msgs: [], hasMore: false, files: [], sel: new Set(), q: '', busy: false, missing: false, emoji: false, emojiTab: 0, adminList: [], adminQ: '', readOnly: false, urls: {}, timer: null, tick: 0, ch: null, me: null, members: {}, toastTimer: null, unread: 0, title: '', adding: false, refreshing: false, rt: null, seen: {} };
+const CHAT = { ready: false, open: false, view: 'inbox', inbox: [], contacts: null, thread: null, msgs: [], hasMore: false, files: [], sel: new Set(), q: '', busy: false, missing: false, emoji: false, emojiTab: 0, adminList: [], adminQ: '', readOnly: false, urls: {}, timer: null, tick: 0, ch: null, me: null, members: {}, toastTimer: null, unread: 0, title: '', adding: false, refreshing: false, rt: null, seen: {}, big: false };
 const CHAT_MAX_FILES = 10, CHAT_FILE_MAX_MB = 15;
 const CHAT_EMOJI = [
   ['😀', '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤩 🥳 😏 😌 😴 🤔 🙄 😬 😢 😭 😤 😡 😱 😳 🤗 🤭 😮 🥹 😮‍💨'],
@@ -1145,7 +1145,7 @@ function chIsImg(a){ return /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(a && a
 const CHAT_CSS = '#chx-root{--chx-main:#0B2D6E;--chx-dark:#071F4E;--chx-soft:#EEF3FB;--chx-line:#D5E1F3;font-family:inherit}#chx-root *{box-sizing:border-box}'
   + '#chx-bubble{position:fixed;right:18px;bottom:18px;width:58px;height:58px;border-radius:50%;border:0;background:var(--chx-main);color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.28);z-index:9000;display:flex;align-items:center;justify-content:center;padding:0}#chx-bubble:hover{background:var(--chx-dark)}'
   + '#chx-badge{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:#D92D20;color:#fff;font-size:12px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 6px;border:2px solid #fff}'
-  + '#chx-panel{position:fixed;right:18px;bottom:88px;width:390px;max-width:calc(100vw - 24px);height:min(640px,calc(100vh - 110px));background:#fff;border-radius:18px;box-shadow:0 18px 60px rgba(0,0,0,.32);z-index:9001;display:none;flex-direction:column;overflow:hidden;border:1px solid var(--chx-line)}#chx-panel.on{display:flex}'
+  + '#chx-panel{position:fixed;right:18px;bottom:88px;width:390px;max-width:calc(100vw - 24px);height:min(640px,calc(100vh - 110px));background:#fff;border-radius:18px;box-shadow:0 18px 60px rgba(0,0,0,.32);z-index:9001;display:none;flex-direction:column;overflow:hidden;border:1px solid var(--chx-line)}#chx-panel.on{display:flex}#chx-panel.big{width:min(940px,calc(100vw - 36px));height:calc(100vh - 110px)}#chx-panel.big .chx-m{max-width:70%}#chx-panel.big #chx-msgs{padding:16px 20px 8px}'
   + '.chx-head{background:var(--chx-main);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0}.chx-head h4{margin:0;font-size:16px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}.chx-head small{display:block;font-size:11.5px;font-weight:400;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
   + '.chx-ib{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:10px;min-width:34px;height:34px;font-size:16px;cursor:pointer;padding:0 10px;font-weight:700}.chx-ib:hover{background:rgba(255,255,255,.3)}'
   + '.chx-body{flex:1;overflow-y:auto;background:#fff;min-height:0}.chx-search{padding:10px 12px;border-bottom:1px solid #EEF0F4}.chx-search input{width:100%;padding:9px 12px;border:1.5px solid #DADFE8;border-radius:12px;font-size:14px;font-family:inherit;outline:none}.chx-search input:focus{border-color:var(--chx-main)}'
@@ -1158,26 +1158,35 @@ const CHAT_CSS = '#chx-root{--chx-main:#0B2D6E;--chx-dark:#071F4E;--chx-soft:#EE
   + '#chx-msgs{flex:1;overflow-y:auto;padding:12px 12px 6px;background:#F4F6FA;display:flex;flex-direction:column;gap:4px;min-height:0}.chx-day{align-self:center;font-size:11.5px;color:#667085;background:#E6EAF1;border-radius:100px;padding:3px 12px;margin:8px 0}.chx-sys{align-self:center;font-size:12px;color:#667085;background:#E6EAF1;border-radius:100px;padding:4px 12px;margin:4px 0;text-align:center}'
   + '.chx-m{max-width:82%;padding:7px 11px 5px;border-radius:14px;font-size:14.5px;line-height:1.38;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}.chx-m.me{align-self:flex-end;background:var(--chx-main);color:#fff;border-bottom-right-radius:4px}.chx-m.ot{align-self:flex-start;background:#fff;color:#1B2230;border:1px solid #E3E7EE;border-bottom-left-radius:4px}'
   + '.chx-m a{color:inherit;text-decoration:underline}.chx-m .chx-who{font-size:12px;font-weight:800;color:var(--chx-main);display:block;margin-bottom:2px}.chx-m .chx-tm{display:block;font-size:10.5px;opacity:.7;text-align:right;margin-top:2px}.chx-m.big{background:transparent;border:0;padding:2px 4px;font-size:46px;line-height:1.1}.chx-m.big.me{color:inherit}.chx-m.big .chx-tm{color:#667085}'
-  + '.chx-img{display:block;max-width:230px;max-height:240px;border-radius:10px;margin:3px 0;cursor:pointer;background:#E6EAF1;min-width:90px;min-height:60px;object-fit:cover}.chx-file{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.07);border-radius:10px;padding:7px 10px;margin:3px 0;cursor:pointer;font-size:13px;word-break:break-all;white-space:normal}.chx-m.me .chx-file{background:rgba(255,255,255,.18)}'
+  + '.chx-img{display:block;width:100%;height:auto;max-height:70vh;border-radius:10px;margin:3px 0;cursor:zoom-in;background:#E6EAF1;min-height:60px;object-fit:contain}.chx-m.hasimg{width:300px;max-width:82%}#chx-panel.big .chx-m.hasimg{width:480px;max-width:75%}.chx-file{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.07);border-radius:10px;padding:7px 10px;margin:3px 0;cursor:pointer;font-size:13px;word-break:break-all;white-space:normal}.chx-m.me .chx-file{background:rgba(255,255,255,.18)}'
   + '.chx-more{align-self:center;border:0;background:#E6EAF1;border-radius:100px;padding:5px 14px;font-size:12.5px;cursor:pointer;color:#344054;margin-bottom:6px}'
   + '.chx-comp{border-top:1px solid #E3E7EE;background:#fff;flex-shrink:0}.chx-pf{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}.chx-pf .chx-chip{background:#F2F4F8;color:#344054;max-width:100%}.chx-pf .chx-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}'
   + '.chx-in{display:flex;align-items:flex-end;gap:6px;padding:8px 10px}.chx-in textarea{flex:1;resize:none;border:1.5px solid #DADFE8;border-radius:16px;padding:9px 13px;font-size:14.5px;font-family:inherit;max-height:110px;min-height:40px;outline:none;line-height:1.35}.chx-in textarea:focus{border-color:var(--chx-main)}'
   + '.chx-tool{width:38px;height:38px;border-radius:50%;border:0;background:#F2F4F8;cursor:pointer;font-size:19px;flex-shrink:0;padding:0}.chx-tool:hover{background:#E6EAF1}.chx-send{width:40px;height:40px;border-radius:50%;border:0;background:var(--chx-main);color:#fff;cursor:pointer;font-size:17px;flex-shrink:0;padding:0}.chx-send:disabled{opacity:.45;cursor:default}'
   + '.chx-emo{border-top:1px solid #EEF0F4;background:#fff;max-height:210px;overflow-y:auto}.chx-etabs{display:flex;gap:2px;padding:6px 8px 0;position:sticky;top:0;background:#fff}.chx-etabs button{border:0;background:transparent;font-size:19px;padding:4px 9px;border-radius:8px;cursor:pointer}.chx-etabs button.on{background:var(--chx-soft)}.chx-eg{display:flex;flex-wrap:wrap;padding:4px 8px 8px}.chx-eg button{border:0;background:transparent;font-size:24px;padding:4px 5px;cursor:pointer;border-radius:8px}.chx-eg button:hover{background:#F2F4F8}.chx-eg.st button{font-size:40px;padding:4px 7px}'
   + '#chx-toast{position:fixed;right:18px;bottom:88px;max-width:320px;background:#fff;border:1px solid var(--chx-line);border-left:5px solid var(--chx-main);border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.25);padding:10px 14px;z-index:9002;cursor:pointer;display:none;font-size:13.5px;color:#1B2230}#chx-toast b{display:block;font-size:13px;color:var(--chx-main)}#chx-toast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-  + '@media (max-width:640px){#chx-panel{right:0;left:0;bottom:0;top:0;width:100%;max-width:100%;height:100dvh;border-radius:0;border:0}#chx-bubble{right:14px;bottom:14px}#chx-toast{right:10px;left:10px;max-width:none;bottom:84px}.chx-m{max-width:88%}}';
+  + '#chx-lb{position:fixed;inset:0;background:rgba(10,10,14,.88);z-index:9003;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:16px}#chx-lb.on{display:flex}#chx-lb img{max-width:96vw;max-height:84vh;object-fit:contain;border-radius:8px;background:#222}#chx-lb .chx-lbb{display:flex;gap:10px}#chx-lb .chx-lbb a,#chx-lb .chx-lbb button{background:#fff;color:#1B2230;border:0;border-radius:100px;padding:8px 18px;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none}@media (max-width:640px){#chx-panel,#chx-panel.big{right:0;left:0;bottom:0;top:0;width:100%;max-width:100%;height:100dvh;border-radius:0;border:0}.chx-sz{display:none!important}.chx-m.hasimg,#chx-panel.big .chx-m.hasimg{width:78%;max-width:88%}#chx-bubble{right:14px;bottom:14px}#chx-toast{right:10px;left:10px;max-width:none;bottom:84px}.chx-m{max-width:88%}}';
 
 function chatBuildDom(){
   if(chEl('chx-root')) return;
   const st = document.createElement('style'); st.id = 'chx-style'; st.textContent = CHAT_CSS; document.head.appendChild(st);
   const root = document.createElement('div'); root.id = 'chx-root'; root.setAttribute('data-i18n-skip', ''); root.setAttribute('translate', 'no');
   root.innerHTML = '<button type="button" id="chx-bubble" onclick="chatToggle()" aria-label="Mensajes"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg><span id="chx-badge"></span></button>'
-    + '<div id="chx-panel" role="dialog" aria-label="Mensajes del equipo"></div><div id="chx-toast" onclick="chatToastClick()"></div>';
+    + '<div id="chx-panel" role="dialog" aria-label="Mensajes del equipo"></div><div id="chx-toast" onclick="chatToastClick()"></div><div id="chx-lb" onclick="chatCloseImage()"></div>';
   document.body.appendChild(root);
   if(chEl('vsp-app')) { root.style.setProperty('--chx-main', '#6B1D45'); root.style.setProperty('--chx-dark', '#4A1230'); root.style.setProperty('--chx-soft', '#F7EEF3'); root.style.setProperty('--chx-line', '#D8B7C8'); }
+  try{ CHAT.big = localStorage.getItem('chx-big') === '1'; }catch(e){ CHAT.big = false; }
+  const pn = chEl('chx-panel'); if(pn) pn.classList.toggle('big', CHAT.big);
   document.addEventListener('keydown', chatKeyEsc);
 }
-function chatKeyEsc(e){ if(e.key === 'Escape' && CHAT.open && !CHAT.emoji) chatClose(); else if(e.key === 'Escape' && CHAT.emoji){ CHAT.emoji = false; chatPaintComposerExtras(); } }
+function chatToggleBig(){
+  CHAT.big = !CHAT.big; try{ localStorage.setItem('chx-big', CHAT.big ? '1' : '0'); }catch(e){}
+  const pn = chEl('chx-panel'); if(pn) pn.classList.toggle('big', CHAT.big);
+  const ta0 = chEl('chx-ta'), keep = ta0 ? ta0.value : '';
+  chatPaint(); const ta1 = chEl('chx-ta'); if(ta1 && keep){ ta1.value = keep; chatAutoGrow(ta1); }
+  const box = chEl('chx-msgs'); if(box) box.scrollTop = box.scrollHeight;
+}
+function chatKeyEsc(e){ const lb = chEl('chx-lb'); if(e.key === 'Escape' && lb && lb.classList.contains('on')){ chatCloseImage(); return; } if(e.key === 'Escape' && CHAT.open && !CHAT.emoji) chatClose(); else if(e.key === 'Escape' && CHAT.emoji){ CHAT.emoji = false; chatPaintComposerExtras(); } }
 
 async function chatInit(){
   if(CHAT.ready) return;
@@ -1266,23 +1275,25 @@ function chatPaint(){
   const p = chEl('chx-panel'); if(!p) return;
   let head = '', body = '', foot = '';
   const x = (act, label, ic) => '<button type="button" class="chx-ib" onclick="' + act + '" title="' + label + '">' + ic + '</button>';
+  const svg = d => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const sz = '<button type="button" class="chx-ib chx-sz" onclick="chatToggleBig()" title="' + (CHAT.big ? 'Hacer más chico' : 'Hacer más grande') + '" aria-label="' + (CHAT.big ? 'Hacer más chico' : 'Hacer más grande') + '">' + (CHAT.big ? svg('<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>') : svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>')) + '</button>';
   if(CHAT.view === 'inbox'){
-    head = '<h4>Mensajes</h4>' + (CHAT.missing ? '' : x('chatNew()', 'Nuevo mensaje', '＋ Nuevo')) + (chIsAdmin() && !CHAT.missing ? x('chatAdminOpen()', 'Historial de todas las conversaciones', 'Historial') : '') + x('chatClose()', 'Cerrar', '✕');
+    head = '<h4>Mensajes</h4>' + (CHAT.missing ? '' : x('chatNew()', 'Nuevo mensaje', '＋ Nuevo')) + (chIsAdmin() && !CHAT.missing ? x('chatAdminOpen()', 'Historial de todas las conversaciones', 'Historial') : '') + sz + x('chatClose()', 'Cerrar', '✕');
     body = '<div class="chx-search"><input type="search" id="chx-q" placeholder="Buscar conversación…" value="' + chEsc(CHAT.q) + '" oninput="chatSearch(this.value)"></div><div id="chx-list"></div>';
     foot = '<div class="chx-note">Los mensajes quedan guardados y las administradoras pueden revisarlos.</div>';
   } else if(CHAT.view === 'new'){
-    head = x('chatBack()', 'Atrás', '←') + '<h4>' + (CHAT.adding ? 'Agregar al grupo' : 'Nuevo mensaje') + '</h4>' + x('chatClose()', 'Cerrar', '✕');
+    head = x('chatBack()', 'Atrás', '←') + '<h4>' + (CHAT.adding ? 'Agregar al grupo' : 'Nuevo mensaje') + '</h4>' + sz + x('chatClose()', 'Cerrar', '✕');
     body = '<div class="chx-search"><input type="search" id="chx-cq" placeholder="Buscar a alguien del equipo…" oninput="chatContactSearch(this.value)"></div><div id="chx-sel"></div><div id="chx-clist"></div>';
     foot = '<div class="chx-act" id="chx-newact"></div>';
   } else if(CHAT.view === 'admin'){
-    head = x('chatBack()', 'Atrás', '←') + '<h4>Historial de conversaciones<small>Solo administradoras</small></h4>' + x('chatClose()', 'Cerrar', '✕');
+    head = x('chatBack()', 'Atrás', '←') + '<h4>Historial de conversaciones<small>Solo administradoras</small></h4>' + sz + x('chatClose()', 'Cerrar', '✕');
     body = '<div class="chx-search"><input type="search" id="chx-aq" placeholder="Buscar por persona o palabra…" value="' + chEsc(CHAT.adminQ) + '" oninput="chatAdminSearch(this.value)"></div><div id="chx-alist"></div>';
   } else if(CHAT.view === 'thread' && CHAT.thread){
     const th = CHAT.thread;
     const ttl = CHAT.readOnly ? chAdminTitle(th) : chTitle(th);
     const sub = th.kind === 'group' ? (th.members || []).map(m => m.id === CHAT.me ? 'Tú' : String(m.name || '').split(' ')[0]).join(', ') : (chRole((chOthers(th)[0] || {}).role) || '');
     head = x(CHAT.readOnly ? 'chatAdminOpen()' : 'chatBackToInbox()', 'Atrás', '←') + '<h4>' + chEsc(ttl) + '<small>' + chEsc(sub) + '</small></h4>'
-      + (!CHAT.readOnly && th.kind === 'group' && th.is_owner ? x('chatAddOpen()', 'Agregar personas', '＋') : '') + x('chatClose()', 'Cerrar', '✕');
+      + (!CHAT.readOnly && th.kind === 'group' && th.is_owner ? x('chatAddOpen()', 'Agregar personas', '＋') : '') + sz + x('chatClose()', 'Cerrar', '✕');
     body = (CHAT.readOnly ? '<div class="chx-ro">Vista de administradora: solo lectura</div>' : '') + '<div id="chx-msgs"></div>';
     foot = CHAT.readOnly ? '' : '<div class="chx-comp"><div id="chx-pf" class="chx-pf"></div><div id="chx-emo"></div>'
       + '<div class="chx-in"><button type="button" class="chx-tool" title="Adjuntar fotos o documentos" onclick="chEl(\'chx-file\').click()">📎</button><input type="file" id="chx-file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.heic" style="display:none" onchange="chatPickFiles(this)">'
@@ -1413,8 +1424,9 @@ function chatMsgHtml(m, prev, grp){
   if(m.kind === 'system') return '<div class="chx-sys">' + chEsc(m.body) + '</div>';
   const me = m.sender_id === CHAT.me, mem = (CHAT.thread.members || []).find(x => x.id === m.sender_id);
   const big = chBigEmoji(m.body) && !(m.attachments || []).length;
-  const atts = (m.attachments || []).map(a => chIsImg(a) ? '<img class="chx-img" data-path="' + chEsc(a.path) + '" alt="' + chEsc(a.name) + '" onclick="chatOpenFile(\'' + chEsc(a.path).replace(/'/g, '') + '\')">' : '<div class="chx-file" onclick="chatOpenFile(\'' + chEsc(a.path).replace(/'/g, '') + '\')">📄 <span>' + chEsc(a.name) + (a.size ? ' · ' + chBytes(a.size) : '') + '</span></div>').join('');
-  return '<div class="chx-m ' + (me ? 'me' : 'ot') + (big ? ' big' : '') + '">' + (!me && (grp || CHAT.readOnly) ? '<span class="chx-who">' + chEsc(mem ? mem.name : 'Alguien') + '</span>' : (CHAT.readOnly && me ? '' : '')) + atts + (m.body ? chLinkify(chEsc(m.body)) : '') + '<span class="chx-tm">' + chEsc(chTime(m.created_at)) + '</span></div>';
+  const hasImg = (m.attachments || []).some(chIsImg);
+  const atts = (m.attachments || []).map(a => chIsImg(a) ? '<img class="chx-img" data-path="' + chEsc(a.path) + '" alt="' + chEsc(a.name) + '" onclick="chatOpenImage(this)">' : '<div class="chx-file" onclick="chatOpenFile(\'' + chEsc(a.path).replace(/'/g, '') + '\')">📄 <span>' + chEsc(a.name) + (a.size ? ' · ' + chBytes(a.size) : '') + '</span></div>').join('');
+  return '<div class="chx-m ' + (me ? 'me' : 'ot') + (big ? ' big' : '') + (hasImg ? ' hasimg' : '') + '">' + (!me && (grp || CHAT.readOnly) ? '<span class="chx-who">' + chEsc(mem ? mem.name : 'Alguien') + '</span>' : (CHAT.readOnly && me ? '' : '')) + atts + (m.body ? chLinkify(chEsc(m.body)) : '') + '<span class="chx-tm">' + chEsc(chTime(m.created_at)) + '</span></div>';
 }
 function chatPaintMsgs(toBottom){
   const box = chEl('chx-msgs'); if(!box || !CHAT.thread) return;
@@ -1422,7 +1434,9 @@ function chatPaintMsgs(toBottom){
   if(CHAT.hasMore) h += '<button type="button" class="chx-more" onclick="chatLoadOlder()">Ver mensajes anteriores</button>';
   if(!CHAT.msgs.length) h += '<div class="chx-empty">' + (CHAT.readOnly ? 'Sin mensajes.' : 'Escribe el primer mensaje 👋') + '</div>';
   CHAT.msgs.forEach(m => { const d = chDay(m.created_at); if(d !== lastDay){ h += '<div class="chx-day">' + chEsc(chDayLabel(m.created_at)) + '</div>'; lastDay = d; } h += chatMsgHtml(m, null, grp); });
-  box.innerHTML = h; chatFillImages();
+  box.innerHTML = h; box.dataset.stick = toBottom ? '1' : '';
+  box.onscroll = () => { box.dataset.stick = (box.scrollHeight - box.scrollTop - box.clientHeight < 160) ? '1' : ''; };
+  chatFillImages();
   if(toBottom) box.scrollTop = box.scrollHeight;
 }
 async function chatSigned(path){
@@ -1432,9 +1446,16 @@ async function chatSigned(path){
 }
 function chatFillImages(){
   document.querySelectorAll('#chx-msgs img.chx-img[data-path]:not([src])').forEach(img => {
-    chatSigned(img.getAttribute('data-path')).then(u => { img.src = u; const box = chEl('chx-msgs'); if(box && box.dataset.stick) box.scrollTop = box.scrollHeight; }, () => { img.alt = 'No se pudo cargar la imagen'; });
+    img.addEventListener('load', () => { const box = chEl('chx-msgs'); if(box && box.dataset.stick === '1') box.scrollTop = box.scrollHeight; });
+    chatSigned(img.getAttribute('data-path')).then(u => { img.src = u; }, () => { img.alt = 'No se pudo cargar la imagen'; });
   });
 }
+function chatOpenImage(img){
+  const lb = chEl('chx-lb'); if(!lb || !img || !img.src) return;
+  lb.innerHTML = '<img alt="" onclick="event.stopPropagation()"><div class="chx-lbb" onclick="event.stopPropagation()"><a target="_blank" rel="noopener noreferrer">Abrir original</a><button type="button" onclick="chatCloseImage()">Cerrar</button></div>';
+  lb.querySelector('img').src = img.src; lb.querySelector('a').href = img.src; lb.classList.add('on');
+}
+function chatCloseImage(){ const lb = chEl('chx-lb'); if(lb){ lb.classList.remove('on'); lb.innerHTML = ''; } }
 async function chatOpenFile(path){
   const w = window.open('', '_blank');
   try{ const u = await chatSigned(path); if(w){ w.opener = null; w.location = u; } else window.open(u, '_blank', 'noopener'); }
@@ -1483,8 +1504,10 @@ async function chatSend(stickerText){
       if(up.error) throw new Error(/bucket not found|row-level security|policy|not authorized/i.test(up.error.message || '') ? 'Falta activar el chat de archivos: corre migracion_chat_interno.sql en Supabase.' : 'No se pudo subir «' + f.name + '»: ' + up.error.message);
       done.push({ name: f.name, path, type: f.type || '', size: f.size });
     }
-    const ins = await sb.from('chat_messages').insert({ thread_id: th.thread_id, sender_id: CHAT.me, body, attachments: done }).select('*').single();
-    if(ins.error) throw ins.error;
+    // Se manda con la función chat_send (la base valida que seas parte del chat). Si todavía no está instalada, se escribe directo.
+    let ins = await sb.rpc('chat_send', { p_thread: th.thread_id, p_body: body, p_attachments: done });
+    if(ins.error && chMissing(ins.error)) ins = await sb.from('chat_messages').insert({ thread_id: th.thread_id, sender_id: CHAT.me, body, attachments: done }).select('*').single();
+    if(ins.error) throw new Error('No se pudo guardar el mensaje (' + (ins.error.message || 'error') + ')' + (/row-level security/i.test(ins.error.message || '') ? '. Corre de nuevo migracion_chat_interno.sql en Supabase y vuelve a intentar.' : ''));
     if(typeof stickerText !== 'string'){ if(ta){ ta.value = ''; chatAutoGrow(ta); } CHAT.files = []; }
     CHAT.emoji = false; chatPaintComposerExtras();
     chatAddMsgs([ins.data]); const box = chEl('chx-msgs'); if(box) box.scrollTop = box.scrollHeight;
