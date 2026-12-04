@@ -326,13 +326,13 @@
 /* Rol «Atención al cliente»: lo que NO debe ver (la base de datos también se lo impide; esto solo limpia la pantalla) */
 .support-only{display:none;}
 body.role-support .support-only{display:block;}
-body.role-support #navAseguradoras, body.role-support .dash-nav-btn[data-tab="libro"], body.role-support #navVidaSalud,
+body.role-support #navAseguradoras, body.role-support .dash-nav-btn[data-tab="libro"],
 body.role-support #libroWrap, body.role-support #libroSlotInicio, body.role-support #conversionCard, body.role-support #controlAgentesCard,
 body.role-support #misRetosCard, body.role-support #dashAgentAlertsCard, body.role-support #dashPendingPolicyCard, body.role-support #ventureEftCard,
 body.role-support #carrierUploadCard, body.role-support #openingReviewCard, body.role-support #ventureDueCard, body.role-support #venturePayCard,
 body.role-support #autoChargeAlertsCard, body.role-support #renewalFollowupCard,
 body.role-support #cd-smsCard, body.role-support #cd-autoPayCard, body.role-support #cd-editPolicyCard, body.role-support #cd-markCancelledCard,
-body.role-support #cd-deletedTransactionsCard, body.role-support #cd-truckingCard, body.role-support #cd-vidaSaludCard, body.role-support #cd-editQuoteCard,
+body.role-support #cd-deletedTransactionsCard, body.role-support #cd-truckingCard, body.role-support #cd-editQuoteCard,
 body.role-support .nc-cotizar-opt, body.role-support [onclick*="startVenderPoliza"], body.role-support [onclick^="sellQuote"], body.role-support #mc-contratoCard,
 body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-tab-btn[data-mctab="banco"], body.role-support .mc-tab-btn[data-mctab="pagina"], body.role-support #dashTransfersCard{display:none !important;}
 .support-only{display:none !important;} body.role-support .support-only{display:inline-block !important;}
@@ -2106,7 +2106,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
           <!-- Ventanita «Transferir a un agente» (solo Atención al cliente) -->
           <div id="transferModal" style="display:none; position:fixed; inset:0; background:rgba(15,25,50,.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
-            <div style="background:#fff; border-radius:16px; max-width:520px; width:100%; padding:22px 24px; box-shadow:0 20px 60px rgba(0,0,0,.3);">
+            <div style="background:#fff; border-radius:16px; max-width:520px; width:100%; max-height:92vh; overflow-y:auto; padding:22px 24px; box-shadow:0 20px 60px rgba(0,0,0,.3);">
               <h3 style="margin:0 0 4px;">Transferir a un agente</h3>
               <p class="sub" id="tf-clientName" style="margin:0 0 14px;">—</p>
               <div class="msg" id="tf-msg"></div>
@@ -2114,6 +2114,9 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
               <div class="form-row"><label>¿Qué quieres que haga? (el agente lo ve junto con tu nombre)</label>
                 <textarea id="tf-note" rows="4" maxlength="800" placeholder="Ej.: Este cliente está listo para comprar. / Llámalo en 30 minutos para cerrar la póliza."></textarea></div>
               <div id="tf-chips" style="display:flex; gap:6px; flex-wrap:wrap; margin:-4px 0 14px;"></div>
+              <div class="form-row"><label>Fotos o documentos del cliente <span class="sub" style="font-weight:400;">(opcional · puedes agregar varios, también en varias tandas)</span></label>
+                <input type="file" id="tf-files" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.heic" onchange="transferFilesChanged()">
+                <div id="tf-files-list" style="margin-top:8px;"></div></div>
               <div style="display:flex; gap:10px; justify-content:flex-end;">
                 <button type="button" class="btn-ghost" style="width:auto; padding:10px 18px;" onclick="closeTransferDialog()">Cancelar</button>
                 <button type="button" class="btn-primary" id="tf-submit" style="width:auto; padding:10px 20px;" onclick="submitTransfer()">Transferir</button>
@@ -12334,6 +12337,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     sel.innerHTML = (agents.length > 1 ? '<option value="">— Elige al agente —</option>' : '') + agents.map(a => '<option value="' + a.id + '">' + escapeHtmlText(a.full_name || '—') + (a.producer_code ? ' — ' + escapeHtmlText(a.producer_code) : '') + '</option>').join('');
     if(!agents.length) sel.innerHTML = '<option value="">No hay agentes disponibles</option>';
     document.getElementById('tf-note').value = '';
+    transferPickedFiles = []; transferRenderFiles();
     document.getElementById('tf-msg').className = 'msg'; document.getElementById('tf-msg').textContent = '';
     document.getElementById('tf-chips').innerHTML = TRANSFER_QUICK.map((t, i) => '<button type="button" class="tf-chip" onclick="transferPickQuick(' + i + ')">' + escapeHtmlText(t) + '</button>').join('');
     const btn = document.getElementById('tf-submit'); btn.disabled = false; btn.textContent = 'Transferir';
@@ -12344,25 +12348,96 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     ta.value = ta.value.trim() ? ta.value.trim() + '. ' + t : t; ta.focus();
   }
   function closeTransferDialog(){ document.getElementById('transferModal').style.display = 'none'; }
+
+  // Archivos del mensaje (fotos, PDF…): se pueden ir agregando en varias tandas y quitar uno por uno.
+  const TRANSFER_MAX_FILES = 10, TRANSFER_FILE_MAX_MB = 15;
+  let transferPickedFiles = [];
+  const TRANSFER_FILES_BY_ID = {};   // id de la transferencia → archivos (para abrirlos desde las tarjetas)
+  function transferFilesChanged(){
+    const inp = document.getElementById('tf-files'); if(!inp) return;
+    const msg = document.getElementById('tf-msg');
+    Array.from(inp.files || []).forEach(f => { if(!transferPickedFiles.some(x => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified)) transferPickedFiles.push(f); });
+    inp.value = '';
+    if(transferPickedFiles.length > TRANSFER_MAX_FILES){ transferPickedFiles = transferPickedFiles.slice(0, TRANSFER_MAX_FILES); msg.className = 'msg error'; msg.textContent = 'Máximo ' + TRANSFER_MAX_FILES + ' archivos por transferencia.'; }
+    else if(msg.textContent && /Máximo|pesa más/.test(msg.textContent)){ msg.className = 'msg'; msg.textContent = ''; }
+    transferRenderFiles();
+  }
+  function transferRemoveFile(i){ transferPickedFiles.splice(i, 1); transferRenderFiles(); }
+  function transferRenderFiles(){
+    const box = document.getElementById('tf-files-list'); if(!box) return;
+    box.innerHTML = transferPickedFiles.map((f, i) => '<div style="display:flex; align-items:center; gap:8px; padding:5px 10px; margin-bottom:4px; background:#F4F7FC; border:1px solid #D5E1F3; border-radius:10px; font-size:13.5px;"><span style="flex:1; word-break:break-all;">📎 ' + escapeHtmlText(f.name) + ' <span class="sub" style="margin:0;">(' + (f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB') + ')</span></span><button type="button" onclick="transferRemoveFile(' + i + ')" title="Quitar" style="border:0; background:transparent; cursor:pointer; font-size:16px; color:#9B2222;">✕</button></div>').join('')
+      + (transferPickedFiles.length ? '<div class="sub" style="margin:2px 0 0;">' + transferPickedFiles.length + ' archivo' + (transferPickedFiles.length === 1 ? '' : 's') + '. El agente los verá junto con tu mensaje.</div>' : '');
+  }
+  // Chips con los archivos de una transferencia (los abre el agente o quien la mira)
+  function transferFilesHtml(t){
+    const list = Array.isArray(t.attachments) ? t.attachments : [];
+    if(!list.length) return '';
+    TRANSFER_FILES_BY_ID[t.id] = list;
+    return '<div style="display:flex; gap:6px; flex-wrap:wrap; margin:0 0 8px;">' + list.map((f, i) => '<button type="button" class="tf-chip" onclick="openTransferFile(\'' + t.id + '\', ' + i + ')">📎 ' + escapeHtmlText(f.name || 'archivo') + '</button>').join('') + '</div>';
+  }
+  async function openTransferFile(id, i){
+    const f = (TRANSFER_FILES_BY_ID[id] || [])[i]; if(!f || !f.path) return;
+    const w = window.open('', '_blank');
+    const { data, error } = await sb.storage.from('client-documents').createSignedUrl(f.path, 300);
+    if(error || !data){ if(w) w.close(); alert('No se pudo abrir el archivo: ' + ((error && error.message) || 'sin acceso')); return; }
+    if(w){ w.opener = null; w.location = data.signedUrl; } else window.open(data.signedUrl, '_blank', 'noopener');
+  }
   async function submitTransfer(){
     const agentId = document.getElementById('tf-agent').value;
     const note = document.getElementById('tf-note').value.trim();
     const msg = document.getElementById('tf-msg'); const btn = document.getElementById('tf-submit');
     if(!agentId){ msg.className = 'msg error'; msg.textContent = 'Elige a qué agente se lo vas a transferir.'; return; }
     if(note.length < 3){ msg.className = 'msg error'; msg.textContent = 'Escribe qué quieres que haga el agente con este cliente.'; return; }
-    btn.disabled = true; btn.textContent = 'Transfiriendo...';
+    const files = transferPickedFiles.slice();
+    if(files.length > TRANSFER_MAX_FILES){ msg.className = 'msg error'; msg.textContent = 'Máximo ' + TRANSFER_MAX_FILES + ' archivos por transferencia.'; return; }
+    const big = files.find(f => f.size > TRANSFER_FILE_MAX_MB * 1024 * 1024);
+    if(big){ msg.className = 'msg error'; msg.textContent = 'El archivo «' + big.name + '» pesa más de ' + TRANSFER_FILE_MAX_MB + ' MB. Quítalo o manda una foto más liviana.'; return; }
+    btn.disabled = true; btn.textContent = files.length ? 'Subiendo archivos…' : 'Transfiriendo...';
     const clientId = currentClientId;
+    const fail = (text) => { btn.disabled = false; btn.textContent = 'Transferir'; msg.className = 'msg error'; msg.textContent = text; };
+
+    // 1) los archivos van a Documentos del cliente (si algo falla después, se deshacen)
+    const uploaded = [];
+    const undoFiles = async () => {
+      const paths = uploaded.map(u => u.path); if(!paths.length) return;
+      try{ await sb.from('client_documents').delete().in('storage_path', paths); }catch(e){}
+      try{ await sb.storage.from('client-documents').remove(paths); }catch(e){}
+    };
+    if(files.length){
+      const { data: { session } } = await sb.auth.getSession();
+      for(let i = 0; i < files.length; i++){
+        const f = files[i];
+        const path = `${clientId}/${Date.now()}_${i + 1}_${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const up = await sb.storage.from('client-documents').upload(path, f);
+        if(up.error){ await undoFiles(); fail(/row-level security|policy|not authorized|permission/i.test(up.error.message || '') ? 'No tienes permiso para subir archivos todavía. Falta correr en Supabase el SQL migracion_atencion_vida_salud_y_archivos.sql.' : 'No se pudo subir «' + f.name + '»: ' + up.error.message + '. No se transfirió nada.'); return; }
+        uploaded.push({ name: f.name, path });
+        const ins = await sb.from('client_documents').insert({ client_id: clientId, file_name: f.name, storage_path: path, category: 'Enviado por Atención al cliente', uploaded_by: session && session.user ? session.user.id : null });
+        if(ins.error){ await undoFiles(); fail(/row-level security|policy|permission/i.test(ins.error.message || '') ? 'No tienes permiso para guardar archivos todavía. Falta correr en Supabase el SQL migracion_atencion_vida_salud_y_archivos.sql.' : 'No se pudo guardar «' + f.name + '»: ' + ins.error.message + '. No se transfirió nada.'); return; }
+      }
+      btn.textContent = 'Transfiriendo...';
+    }
+
+    // 2) la transferencia
     const { error } = await sb.rpc('support_transfer_client', { p_client_id: clientId, p_agent_id: agentId, p_note: note });
     if(error){
-      btn.disabled = false; btn.textContent = 'Transferir';
-      msg.className = 'msg error';
-      msg.textContent = /support_transfer_client|schema cache|does not exist|could not find/i.test(error.message || '') ? 'Falta correr en Supabase el SQL migracion_transferir_a_agente.sql.' : ('No se pudo transferir: ' + error.message);
+      await undoFiles();
+      fail(/support_transfer_client|schema cache|does not exist|could not find/i.test(error.message || '') ? 'Falta correr en Supabase el SQL migracion_transferir_a_agente.sql.' : ('No se pudo transferir: ' + error.message));
       return;
+    }
+
+    // 3) ligar los archivos a ese mensaje
+    let attachWarn = '';
+    if(uploaded.length){
+      const at = await sb.rpc('support_transfer_attach', { p_client_id: clientId, p_agent_id: agentId, p_files: uploaded });
+      if(at.error) attachWarn = /support_transfer_attach|schema cache|does not exist|could not find/i.test(at.error.message || '')
+        ? ' Pero los archivos no se pudieron ligar al mensaje: falta correr en Supabase migracion_atencion_vida_salud_y_archivos.sql. Quedaron guardados en Documentos del cliente.'
+        : ' Pero los archivos no se pudieron ligar al mensaje (' + at.error.message + '). Quedaron guardados en Documentos del cliente.';
     }
     const a = supportAgentsMap[agentId];
     closeTransferDialog();
+    transferPickedFiles = [];
     await openClient(clientId);
-    showMsg('clientDetailMsg', 'success', 'Listo: se lo transferiste a ' + ((a && a.full_name) || 'el agente') + '. Le sale como tarea en su Inicio, con tu nombre y tu nota.');
+    showMsg('clientDetailMsg', attachWarn ? 'error' : 'success', 'Listo: se lo transferiste a ' + ((a && a.full_name) || 'el agente') + '.' + (attachWarn || (uploaded.length ? ' Va con ' + uploaded.length + ' archivo' + (uploaded.length === 1 ? '' : 's') + '.' : '') + ' Le sale como tarea en su Inicio, con tu nombre y tu nota.'));
   }
   async function loadClientTransfers(clientId){
     const card = document.getElementById('cd-transferCard'), list = document.getElementById('cd-transferList');
@@ -12373,7 +12448,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       if(error || !data || !data.length || currentClientId !== clientId) return;
       list.innerHTML = data.map(t => {
         const st = TRANSFER_STATUS[t.status] || [t.status, ''];
-        return '<div style="padding:9px 0; border-bottom:1px solid #DCE6F5;"><div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span><strong>' + escapeHtmlText(t.from_name || '—') + '</strong> <span class="sub" style="margin:0;">(' + escapeHtmlText(roleLabel(t.from_role) || 'Atención al cliente') + ')</span> → <strong>' + escapeHtmlText(t.to_name || '—') + '</strong>' + (t.to_code ? ' <span class="sub" style="margin:0;">(' + escapeHtmlText(t.to_code) + ')</span>' : '') + '</span><span><span class="sub" style="margin:0 8px 0 0;">' + escapeHtmlText(formatDateTimeUS(t.created_at)) + '</span><span style="font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:20px; ' + st[1] + '">' + st[0] + '</span></span></div><div style="margin-top:4px;">“' + escapeHtmlText(t.note || '') + '”</div></div>';
+        return '<div style="padding:9px 0; border-bottom:1px solid #DCE6F5;"><div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;"><span><strong>' + escapeHtmlText(t.from_name || '—') + '</strong> <span class="sub" style="margin:0;">(' + escapeHtmlText(roleLabel(t.from_role) || 'Atención al cliente') + ')</span> → <strong>' + escapeHtmlText(t.to_name || '—') + '</strong>' + (t.to_code ? ' <span class="sub" style="margin:0;">(' + escapeHtmlText(t.to_code) + ')</span>' : '') + '</span><span><span class="sub" style="margin:0 8px 0 0;">' + escapeHtmlText(formatDateTimeUS(t.created_at)) + '</span><span style="font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:20px; ' + st[1] + '">' + st[0] + '</span></span></div><div style="margin-top:4px;">“' + escapeHtmlText(t.note || '') + '”</div>' + (Array.isArray(t.attachments) && t.attachments.length ? '<div style="margin-top:6px;">' + transferFilesHtml(t) + '</div>' : '') + '</div>';
       }).join('');
       card.style.display = 'block';
     }catch(e){ console.error('client_transfers:', e); }
@@ -12389,6 +12464,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     list.innerHTML = data.map(t => '<div style="padding:10px 0; border-bottom:1px solid #CFE0F5;">'
       + '<p style="margin:0 0 4px;"><strong>' + escapeHtmlText(t.client_name || 'Cliente') + '</strong> — transferido por <strong>' + escapeHtmlText(t.from_name || 'Atención al cliente') + '</strong> <span class="sub" style="margin:0;">(Atención al cliente · ' + escapeHtmlText(formatDateTimeUS(t.created_at)) + ')</span></p>'
       + '<p style="margin:0 0 8px; background:#fff; border:1px solid #CFE0F5; border-radius:10px; padding:8px 12px;">“' + escapeHtmlText(t.note || '') + '”</p>'
+      + transferFilesHtml(t)
       + '<div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn-primary" style="width:auto; padding:7px 14px;" onclick="goToClientFromUnderwriting(\'' + t.client_id + '\')">Abrir cliente</button>'
       + '<button class="btn-ghost" style="width:auto; padding:7px 14px;" onclick="markTransferDone(\'' + t.id + '\', this)">Ya lo atendí</button></div></div>').join('');
   }
@@ -22451,7 +22527,7 @@ const VSL_STAGES = { lead: 'Lead', datos: 'Recolectando datos', cotizado: 'Cotiz
 function vslEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function vsHasLicense(){
   try{
-    if(isAdminUser()) return true;
+    if(isAdminUser() || isSupportUser()) return true;   // Atención al cliente también trabaja Vida y Salud
     const l = currentProfile && currentProfile.license_lines;
     return Array.isArray(l) && l.includes('life_health');
   }catch(e){ return false; }
@@ -22467,6 +22543,7 @@ async function loadVidaSalud(){
     const r = await sb.from('lh_cases').select('id').lte('next_followup_on', today).in('stage', ['lead', 'datos', 'cotizado', 'solicitud', 'aprobada', 'entrega', 'pendientes', 'activa']);
     const n = r.error ? 0 : (r.data || []).length;
     const badge = document.getElementById('navVidaSaludBadge');
+    if(badge && isSupportUser()){ badge.style.display = 'none'; return; }
     if(badge){ badge.textContent = n; badge.style.display = n ? 'inline-block' : 'none'; }
   }catch(e){}
 }

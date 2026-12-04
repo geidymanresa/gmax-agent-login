@@ -1121,9 +1121,12 @@ const VS_DOC_COLORS = { subido: '#1F4E9E', enviado: '#0E6E8C', aceptado: '#13633
 
 function vsEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function vsIsAdmin(){ try{ return isAdminUser(); }catch(e){ return false; } }
+function vsIsSupport(){ try{ return !!(currentProfile && currentProfile.role === 'atencion_cliente'); }catch(e){ return false; } }
+// Administradora o Atención al cliente: ven los casos de todos los agentes y eligen a qué agente va cada caso
+function vsIsStaff(){ return vsIsAdmin() || vsIsSupport(); }
 function vsHasLicense(){
   try{
-    if(vsIsAdmin()) return true;
+    if(vsIsAdmin() || vsIsSupport()) return true;
     const l = currentProfile && currentProfile.license_lines;
     return Array.isArray(l) && l.includes('life_health');
   }catch(e){ return false; }
@@ -1191,11 +1194,15 @@ async function vsLoad(){
   VS.cases = r.data || []; VS.loaded = true;
   await vsLoadReqCounts();
   await vsLoadLhCompanies();
+  if(vsIsSupport() && !VS.agents.length){
+    const a = await sb.rpc('lh_list_agents');   // Atención al cliente no puede leer los perfiles de los agentes: la lista viene de una función segura
+    VS.agents = (a.data || []).map(p => ({ id: p.id, full_name: p.full_name, producer_code: p.producer_code, role: p.role }));
+  }
   if(vsIsAdmin() && !VS.agents.length){
     const a = await sb.from('profiles').select('id, full_name, producer_code, role, license_lines').order('full_name', { ascending: true });
     VS.agents = (a.data || []).filter(p => p.role === 'admin' || p.role === 'super_admin' || (Array.isArray(p.license_lines) && p.license_lines.includes('life_health')));
   }
-  if(!vsIsAdmin() && !VS.agents.length && currentProfile) VS.agents = [{ id: currentProfile.id, full_name: currentProfile.full_name, producer_code: currentProfile.producer_code }];
+  if(!vsIsStaff() && !VS.agents.length && currentProfile) VS.agents = [{ id: currentProfile.id, full_name: currentProfile.full_name, producer_code: currentProfile.producer_code }];
   loadVidaSalud();
 }
 
@@ -1291,7 +1298,7 @@ function vsRenderList(){
     + '<div class="vs-filters">'
     + '<select id="vs-f-cat" onchange="vsFilter()"><option value="">Todos los productos</option>' + opt(VS_CATS.map(k => [k[0], k[1]]), VS.f.cat) + '</select>'
     + '<select id="vs-f-stage" onchange="vsFilter()"><option value="">Todas las etapas</option>' + opt(VS_STAGES.filter(s => base.includes(s[0])).map(s => [s[0], s[1]]), VS.f.stage) + '</select>'
-    + (vsIsAdmin() ? '<select id="vs-f-agent" onchange="vsFilter()"><option value="">Todos los agentes</option>' + opt(VS.agents.map(a => [a.id, a.full_name || 'Agente']), VS.f.agent) + '</select>' : '')
+    + (vsIsStaff() ? '<select id="vs-f-agent" onchange="vsFilter()"><option value="">Todos los agentes</option>' + opt(VS.agents.map(a => [a.id, a.full_name || 'Agente']), VS.f.agent) + '</select>' : '')
     + '<input type="search" id="vs-f-q" placeholder="Buscar cliente, teléfono, compañía, póliza, FFM ID…" value="' + vsEsc(VS.f.q) + '" oninput="vsFilter()"></div>'
     + '<div id="vs-add"></div></div>';
   h += '<div id="vs-detail"></div>';
@@ -1301,7 +1308,7 @@ function vsRenderList(){
   vsPaintRows(); vsPaintAdd(); if(VS.sel) vsPaintDetail();
 }
 function vsFilter(){
-  VS.f.cat = vsVal('vs-f-cat'); VS.f.stage = vsVal('vs-f-stage'); VS.f.agent = vsIsAdmin() ? vsVal('vs-f-agent') : ''; VS.f.q = (document.getElementById('vs-f-q') || {}).value || '';
+  VS.f.cat = vsVal('vs-f-cat'); VS.f.stage = vsVal('vs-f-stage'); VS.f.agent = vsIsStaff() ? vsVal('vs-f-agent') : ''; VS.f.q = (document.getElementById('vs-f-q') || {}).value || '';
   vsPaintRows();
 }
 function vsPendingChips(c, today){
@@ -1312,7 +1319,7 @@ function vsPendingChips(c, today){
 }
 function vsPaintRows(){
   const rows = vsFiltered(), tb = document.getElementById('vs-rows'); if(!tb) return;
-  const today = vsToday(), cols = vsIsAdmin() ? 7 : 6, isLeads = VS.view === 'leads';
+  const today = vsToday(), cols = vsIsStaff() ? 7 : 6, isLeads = VS.view === 'leads';
   document.getElementById('vs-count').textContent = rows.length + ' caso' + (rows.length === 1 ? '' : 's');
   tb.innerHTML = rows.length ? rows.slice(0, 400).map(c => {
     const cat = VS_CATS.find(k => k[0] === vsCategory(c)) || ['', c.product_line, '#666']; const net = vsNet(c);
@@ -1323,7 +1330,7 @@ function vsPaintRows(){
       + '<td>' + vsChip(vsStageLabel(c.stage), vsStageColor(c.stage)) + '</td>'
       + '<td>' + vsPendingChips(c, today) + '</td>'
       + '<td>' + (isLeads ? (c.next_followup_on ? (vsIsDue(c, today) ? '<b style="color:#9B2222;">' : '<span>') + vsEsc(vsFmtDate(c.next_followup_on)) + (vsIsDue(c, today) ? '</b>' : '</span>') : '—') : (net === null ? '—' : vsMoney(net)) + (c.subsidy_monthly > 0 ? '<div class="sub" style="margin:0;">subsidio ' + vsMoney(c.subsidy_monthly) + '</div>' : '')) + '</td>'
-      + (vsIsAdmin() ? '<td>' + vsEsc(vsAgentName(c.agent_id)) + '</td>' : '') + '</tr>';
+      + (vsIsStaff() ? '<td>' + vsEsc(vsAgentName(c.agent_id)) + '</td>' : '') + '</tr>';
   }).join('') : '<tr><td colspan="' + cols + '">' + (VS.cases.length ? 'Nada con esos filtros.' : 'Todavía no hay casos. Toca «+ Nuevo», o importa tu archivo de HealthSherpa en «Conciliar miembros».') + '</td></tr>';
 }
 
@@ -1573,7 +1580,7 @@ function vsPaintAdd(){
   h += '<div class="vs-grid" style="margin-top:10px;"><div><label>Línea</label><select id="vs-a-line" onchange="VS.addLine=this.value; document.getElementById(\'vs-a-type\').innerHTML=vsTypeOptions(this.value,\'\')">' + lineOpts + '</select></div>'
     + '<div><label>Tipo (en suplementarios: cuál)</label><select id="vs-a-type">' + vsTypeOptions(VS.addLine, VS.addType) + '</select></div>'
     + '<div><label>Etapa</label><select id="vs-a-stage">' + VS_STAGES.map(s => '<option value="' + s[0] + '"' + (s[0] === (leads ? 'lead' : 'solicitud') ? ' selected' : '') + '>' + vsEsc(s[1]) + '</option>').join('') + '</select></div>'
-    + (vsIsAdmin() ? '<div><label>Agente</label><select id="vs-a-agent">' + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (a.id === vsUid() ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + '</select></div>' : '')
+    + (vsIsStaff() ? '<div><label>Agente</label><select id="vs-a-agent">' + (vsIsSupport() ? '<option value="">— Elige al agente —</option>' : '') + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (a.id === vsUid() ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + '</select></div>' : '')
     + '</div><div class="vs-row-flex" style="margin-top:12px;"><button type="button" class="btn-primary vs-mini" onclick="vsCreateCase()">Crear caso</button><button type="button" class="btn-ghost vs-mini" onclick="vsToggleAdd()">Cancelar</button></div></div>';
   el.innerHTML = h;
 }
@@ -1598,7 +1605,8 @@ function vsPickClient(i){ VS.addClient = VS.addResults[i] || null; vsPaintAdd();
 async function vsCreateCase(){
   if(VS.busy) return; vsMsg('', '');
   const line = vsVal('vs-a-line') || 'aca', type = vsVal('vs-a-type') || null, stage = vsVal('vs-a-stage') || 'lead';
-  const agentId = vsIsAdmin() ? (vsVal('vs-a-agent') || vsUid()) : vsUid();
+  const agentId = vsIsStaff() ? (vsVal('vs-a-agent') || vsUid()) : vsUid();
+  if(vsIsSupport() && !vsVal('vs-a-agent')){ vsMsg('error', 'Elige a qué agente va este caso.'); return; }
   let client = VS.addClient;
   if(!client && !VS.newClientMode){ vsMsg('error', 'Elige el cliente de la lista, o crea uno nuevo.'); return; }
   if(line === 'suplementario' && !type){ vsMsg('error', 'Elige qué suplementario es (dental, accidente, hospitalización, ataque al corazón…).'); return; }
@@ -1744,7 +1752,7 @@ function vsPaintDetail(){
   h += '<h5 class="vs-h5">Seguimiento y comisión</h5><div class="vs-grid">' + dateInp('vs-d-follow', 'Próximo seguimiento', c.next_followup_on)
     + money('vs-d-cexp', 'Comisión esperada ($)', c.commission_expected) + money('vs-d-crec', 'Comisión recibida ($)', c.commission_received)
     + (['perdida', 'cancelada'].includes(c.stage) ? inp('vs-d-lost', 'Motivo', c.lost_reason, 'maxlength="300"') : '')
-    + (vsIsAdmin() ? '<div><label>Agente</label><select id="vs-d-agent">' + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (a.id === c.agent_id ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + (VS.agents.some(a => a.id === c.agent_id) ? '' : '<option value="' + vsEsc(c.agent_id) + '" selected>Agente actual</option>') + '</select></div>' : '')
+    + (vsIsStaff() ? '<div><label>Agente</label><select id="vs-d-agent">' + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (a.id === c.agent_id ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + (VS.agents.some(a => a.id === c.agent_id) ? '' : '<option value="' + vsEsc(c.agent_id) + '" selected>Agente actual</option>') + '</select></div>' : '')
     + '</div>'
     + '<datalist id="vs-carriers">' + vsCarrierNames().map(x => '<option value="' + vsEsc(x) + '">').join('') + '</datalist>'
     + '<label for="vs-d-notes" style="margin-top:10px;">Notas</label><textarea id="vs-d-notes" rows="3" maxlength="8000">' + vsEsc(c.notes) + '</textarea>'
@@ -1862,7 +1870,7 @@ async function vsSaveCase(){
   if(p.consent_status === 'firmado' && !p.consent_signed_on && document.getElementById('vs-d-consenton')) p.consent_signed_on = vsToday();
   txt('vs-d-carrier', 'carrier'); txt('vs-d-plan', 'plan_name'); txt('vs-d-policy', 'policy_number'); txt('vs-d-hsid', 'healthsherpa_id'); txt('vs-d-ffm', 'ffm_app_id'); txt('vs-d-lost', 'lost_reason'); txt('vs-d-notes', 'notes'); txt('vs-d-cov', 'coverage_notes'); txt('vs-d-psum', 'plan_summary');
   p.product_line = vsVal('vs-d-line') || c.product_line; p.product_type = vsVal('vs-d-type') || null;
-  if(vsIsAdmin() && document.getElementById('vs-d-agent')) p.agent_id = vsVal('vs-d-agent') || c.agent_id;
+  if(vsIsStaff() && document.getElementById('vs-d-agent')) p.agent_id = vsVal('vs-d-agent') || c.agent_id;
   if(p.effective_date && p.end_date && p.end_date < p.effective_date) errs.push('La fecha de fin no puede ser antes de la fecha efectiva.');
   if(p.subsidy_monthly && p.premium_monthly !== undefined && p.premium_monthly !== null && p.subsidy_monthly > p.premium_monthly) errs.push('El subsidio no puede ser mayor que la prima.');
   if(errs.length){ vsMsg('error', errs.join(' ')); return; }
@@ -2254,7 +2262,7 @@ async function vspBoot(){
     currentProfile = profile || null;
     try{ if(window.GMAX_LANG && GMAX_LANG.fromProfile) GMAX_LANG.fromProfile(currentProfile); }catch(e){}
     if(!currentProfile || !vsHasLicense()){ vspShow('vsp-noaccess'); return; }
-    document.getElementById('vsp-user').innerHTML = '<b>' + vsEsc(currentProfile.full_name || session.user.email) + '</b><br>' + vsEsc(currentProfile.role === 'super_admin' ? 'Super admin' : currentProfile.role === 'admin' ? 'Administradora' : 'Agente L&H') + (currentProfile.producer_code ? ' · ' + vsEsc(currentProfile.producer_code) : '');
+    document.getElementById('vsp-user').innerHTML = '<b>' + vsEsc(currentProfile.full_name || session.user.email) + '</b><br>' + vsEsc(currentProfile.role === 'super_admin' ? 'Super admin' : currentProfile.role === 'admin' ? 'Administradora' : currentProfile.role === 'atencion_cliente' ? 'Atención al cliente' : 'Agente L&H') + (currentProfile.producer_code ? ' · ' + vsEsc(currentProfile.producer_code) : '');
     vspShow('vsp-app');
     // Enlaces desde el CRM: ?caso=ID (abrir un caso) · ?cliente=ID&nuevo=1 (nuevo caso para ese cliente)
     const q = new URLSearchParams(location.search), caso = q.get('caso'), cliente = q.get('cliente');
