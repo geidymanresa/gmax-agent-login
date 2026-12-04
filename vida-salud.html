@@ -1055,6 +1055,20 @@ function vsPaintLeads(){
 }
 function vsLeadPageGo(d){ VS.leadPage = (VS.leadPage || 1) + d; vsPaintLeads(); }
 // ===== FIN VS-LEADS =====
+// ===== VS-PERFIL: el perfil del cliente / lead se abre DENTRO de Vida y Salud (es la ficha del CRM, en modo Vida y Salud, incrustada) =====
+function vsOpenProfile(clientId){
+  if(!clientId) return;
+  VS.profileId = clientId;
+  VS.profileFrom = ['dashboard', 'ventas', 'leads'].includes(VS.view) ? VS.view : (VS.profileFrom || 'leads');
+  return vsShow('cliente');
+}
+function vsRenderProfile(){
+  const body = document.getElementById('vs-body'); if(!body) return;
+  const from = VS.profileFrom || 'leads', label = from === 'ventas' ? 'Clientes' : from === 'dashboard' ? 'Inicio' : 'Leads';
+  body.innerHTML = '<div class="dash-card" style="padding:10px 14px;"><button type="button" class="btn-ghost" style="width:auto; padding:8px 16px;" onclick="vsShow(\'' + from + '\')">← Volver a ' + label + '</button></div>'
+    + '<iframe id="vs-profile-frame" title="Perfil del cliente" style="width:100%; height:calc(100vh - 170px); min-height:560px; border:0; border-radius:14px; background:#fff; box-shadow:0 1px 6px rgba(0,0,0,.08);" src="index.html?cliente=' + encodeURIComponent(VS.profileId) + '&ficha=1&modo=vs&embed=1"></iframe>';
+}
+// ===== FIN VS-PERFIL =====
 // ===== FIN VIDASALUD-CORE =====
 
 // ===== CI-SHARED-START =====
@@ -1288,6 +1302,7 @@ async function csiAgentPicker(clientId){
 async function csiOpenClient(id){
   try{
     if(typeof openClient === 'function'){ await openClient(id); return; }   // CRM principal (si solo es de Vida y Salud, openClient ya lo manda allá)
+    if(typeof vsOpenProfile === 'function'){ await vsOpenProfile(id); return; }   // Vida y Salud: el perfil se abre dentro de esta página
     if(typeof vsOpenCase === 'function'){
       const r = await sb.from('lh_cases').select('id').eq('client_id', id).order('created_at', { ascending: false }).limit(1);
       if(!r.error && (r.data || []).length){ await vsOpenCase(r.data[0].id); return; }
@@ -1807,7 +1822,7 @@ function vsRenderViews(){
   const quick = '<div class="vs-quick"><button type="button" class="vs-newclient" onclick="vsNcOpen()">➕ Nuevo cliente</button><div class="vs-navtitle" style="padding-top:12px;">ACCESOS RÁPIDOS</div>'
     + '<button type="button" class="vs-quickbtn hs" onclick="vsQuick(\'healthsherpa\')"><span>HealthSherpa</span><small>entrar ↗</small></button></div>';
   el.innerHTML = quick + VS_NAV.map(([g, items]) => '<div class="vs-navgroup"><div class="vs-navtitle">' + vsEsc(g) + '</div>'
-    + items.map(v => '<button type="button" class="vs-navbtn' + (v[0] === VS.view ? ' on' : '') + '" data-view="' + v[0] + '" onclick="vsShow(\'' + v[0] + '\')">' + vsEsc(v[1]) + '</button>').join('') + '</div>').join('');
+    + items.map(v => '<button type="button" class="vs-navbtn' + (v[0] === (VS.view === 'cliente' ? (VS.profileFrom || 'leads') : VS.view) ? ' on' : '') + '" data-view="' + v[0] + '" onclick="vsShow(\'' + v[0] + '\')">' + vsEsc(v[1]) + '</button>').join('') + '</div>').join('');
 }
 function vsShow(view){ VS.pending = vsShowInner(view); return VS.pending; }
 async function vsShowInner(view){
@@ -1818,7 +1833,7 @@ async function vsShowInner(view){
   try{
     if(['dashboard', 'ventas', 'leads', 'medicare', 'conciliar'].includes(view) || (!VS.loaded && view !== 'aseguradoras')) await vsLoad();
     const r = { dashboard: vsRenderDashboard, ventas: vsRenderList, leads: vsRenderList, medicare: vsRenderMedicare, conciliar: vsRenderConciliar,
-      portales: vsRenderPortals, credenciales: vsRenderLogins, guiones: vsRenderScripts, cotizar: vsRenderCotizar, aseguradoras: vsRenderCarriers }[view] || vsRenderDashboard;
+      portales: vsRenderPortals, credenciales: vsRenderLogins, guiones: vsRenderScripts, cotizar: vsRenderCotizar, aseguradoras: vsRenderCarriers, cliente: vsRenderProfile }[view] || vsRenderDashboard;
     await r();
   }catch(e){
     body.innerHTML = '';
@@ -2841,7 +2856,7 @@ function vsDashSearch(q){
     VS.dsClients = others;
     box.innerHTML = '<div class="vs-rbox">'
       + (mine.length ? '<div class="vs-rsec">En Vida y Salud</div><div class="vs-results" style="border:0; border-radius:0; max-height:none;">' + mine.map(c => '<button type="button" onclick="vsOpenCase(\'' + vsEsc(c.id) + '\')"><b>' + vsEsc((c.client && c.client.full_name) || 'Cliente') + '</b> <span class="sub">' + vsEsc([(VS_LINES[c.product_line] || {}).short, c.carrier, vsStageLabel(c.stage), c.client && vsFmtPhone(c.client.phone)].filter(Boolean).join(' · ')) + '</span></button>').join('') + '</div>' : '')
-      + (others.length ? '<div class="vs-rsec">Otros clientes del CRM (sin caso de Vida y Salud)</div>' + others.map((c, i) => '<div class="vs-rrow"><span><b>' + vsEsc(c.full_name) + '</b> <span class="sub">' + vsEsc([vsFmtPhone(c.phone), c.email].filter(Boolean).join(' · ')) + '</span></span><span class="vs-row-flex"><button type="button" class="btn-primary vs-mini" onclick="vsDsNewCase(' + i + ')">Crear caso</button><a class="btn-ghost vs-mini" style="text-decoration:none; display:inline-block;" href="index.html?cliente=' + encodeURIComponent(c.id) + '&ficha=1&modo=vs">Ver ficha</a></span></div>').join('') : '')
+      + (others.length ? '<div class="vs-rsec">Otros clientes del CRM (sin caso de Vida y Salud)</div>' + others.map((c, i) => '<div class="vs-rrow"><span><b>' + vsEsc(c.full_name) + '</b> <span class="sub">' + vsEsc([vsFmtPhone(c.phone), c.email].filter(Boolean).join(' · ')) + '</span></span><span class="vs-row-flex"><button type="button" class="btn-primary vs-mini" onclick="vsDsNewCase(' + i + ')">Crear caso</button><a class="btn-ghost vs-mini" style="text-decoration:none; display:inline-block;" href="#" onclick="goToClientFromUnderwriting(\'' + vsEsc(c.id) + '\'); return false;">Ver ficha</a></span></div>').join('') : '')
       + (!mine.length && !others.length ? '<div class="vs-rrow"><span class="sub">' + (err ? 'No se pudo buscar en el CRM: ' + vsEsc(err) : 'No encontré a nadie con «' + vsEsc(q) + '».') + '</span></div>' : '') + '</div>';
   }, 250);
 }
@@ -3049,7 +3064,7 @@ function maskDateInput(el){
   el.value = out;
 }
 // «Ver ficha del cliente»: el perfil completo vive en el CRM (ficha=1 le dice al CRM que NO te regrese aquí; modo=vs la abre en «modo Vida y Salud»).
-function goToClientFromUnderwriting(clientId){ location.href = 'index.html?cliente=' + encodeURIComponent(clientId) + '&ficha=1&modo=vs'; }
+function goToClientFromUnderwriting(clientId){ return vsOpenProfile(clientId); }   // el perfil se abre DENTRO de Vida y Salud
 // El módulo llama switchTab('vidasalud') para «abrirse»: aquí ya estamos dentro.
 function switchTab(tab){ if(tab === 'vidasalud'){ VS.pending = vsOpen(); } }
 
@@ -3072,7 +3087,8 @@ async function vspBoot(){
     if(caso) await vsOpenCase(caso);
     else if(cliente && q.get('nuevo')) await vsNewCaseForClient(cliente);
     else if(q.get('info')){ await vsShow('aseguradoras'); if(typeof ciEdit === 'function') ciEdit(q.get('info')); }
-    if(caso || cliente || q.get('info')){ try{ history.replaceState(null, '', location.pathname); }catch(e){} }
+    else if(q.get('perfil')) await vsOpenProfile(q.get('perfil'));
+    if(caso || cliente || q.get('info') || q.get('perfil')){ try{ history.replaceState(null, '', location.pathname); }catch(e){} }
   }catch(e){
     console.error('Vida y Salud:', e);
     vspShow('vsp-app'); vsMsg('error', 'No se pudo abrir Vida y Salud: ' + ((e && e.message) || e));

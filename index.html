@@ -338,7 +338,12 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 .support-only{display:none !important;} body.role-support .support-only{display:inline-block !important;}
 .tf-chip{border:1px solid #C9D8F0; background:#EEF3FB; color:#2B4A7A; border-radius:20px; padding:5px 11px; font-size:12.5px; font-weight:600; cursor:pointer;} .tf-chip:hover{background:#DDE8F8;}
 </style>
+<script>try{ if(new URLSearchParams(location.search).get('embed') === '1'){ window.__embedFicha = true; document.documentElement.classList.add('embed-ficha'); } }catch(e){}</script>
 <style id="pcx-lhx-colors">
+/* Ficha incrustada dentro de la página de Vida y Salud (?embed=1): sin menú, chat ni botones de volver del CRM */
+html.embed-ficha .dash-sidebar, html.embed-ficha .dash-mbar, html.embed-ficha .dash-mover, html.embed-ficha #chx-bubble, html.embed-ficha #chx-panel, html.embed-ficha .gm-lang, html.embed-ficha #cd-backBtn, html.embed-ficha #cd-vsBanner{display:none !important;}
+html.embed-ficha .dash-main{padding:10px 8px 24px !important;}
+html.embed-ficha .dash-wrap{min-height:0;}
 /* ===== VS-MODE ===== */
 body.vs-pure .vsx-pc-only{display:none !important;}
 body.vs-mode .vsx-newpol{display:inline-block !important;}
@@ -5942,7 +5947,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     await safeLoad(loadSmsAdmin, 'SMS');
     await safeLoad(loadSocial, 'Redes sociales');
     await safeLoad(loadVidaSalud, 'Vida y Salud');
-    safeLoad(chatInit, 'Chat');
+    if(!window.__embedFicha) safeLoad(chatInit, 'Chat');
     await safeLoad(vsOpenClientFromUrl, 'Abrir cliente desde enlace');
     await safeLoad(loadAgencyHolidays, 'Días festivos');
     await safeLoad(loadDashboardPendingPolicies, 'Pólizas pendientes de número');
@@ -6289,7 +6294,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         <td>${co.login_url
           ? `<a href="${co.login_url}" target="_blank" rel="noopener" class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none;">Iniciar sesión →</a>`
           : '<span class="sub">Sin link registrado</span>'}</td>
-        <td>${isAdmin ? `<button class="btn-ghost" style="width:auto; padding:6px 14px;" onclick="openEditCompany('${co.id}')">Editar</button> <button class="btn-ghost" style="width:auto; padding:6px 14px;" title="Portal de clientes y de agentes, teléfonos y correos" onclick="openCompanyContactInfo('${co.id}')">📞 Contacto y portales</button>` : ''}</td>
+        <td>${isAdmin ? `<button class="btn-ghost" style="width:auto; padding:6px 14px;" onclick="openEditCompany('${co.id}')">Editar</button> <button class="btn-ghost" style="width:auto; padding:6px 14px;" title="Portal de clientes y de agentes, teléfonos y correos" onclick="openCompanyContactInfo('${co.id}')">📞 Contacto y portales</button> <button class="btn-ghost" style="width:auto; padding:6px 14px; color:#8a3030; border-color:#E3B8B8;" title="Eliminar esta compañía (por ejemplo, si quedó repetida)" onclick="deleteCompany('${co.id}')">🗑 Eliminar</button>` : ''}</td>
       </tr>
     `).join('');
   }
@@ -6389,6 +6394,27 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     await loadCompanies();
   });
 
+  // Eliminar una compañía (solo administradoras). Si ya tiene pólizas o movimientos no se borra: se marca Inactiva.
+  async function deleteCompany(id){
+    const isAdmin = currentProfile && (currentProfile.role === 'admin' || currentProfile.role === 'super_admin');
+    if(!isAdmin) return;
+    const co = allCompanies.find(c => c.id === id); if(!co) return;
+    if(!confirm('¿Eliminar la compañía «' + co.name + '»?\n\nSe borra también su información de portales, teléfonos y correos. Esto no se puede deshacer.\n\n(Si ya tiene pólizas, no se podrá borrar; en ese caso márcala como Inactiva con «Editar».)')) return;
+    const r = await sb.rpc('admin_delete_company', { p_id: id });
+    if(r.error){
+      const miss = /does not exist|schema cache|42883|PGRST202/i.test(String(r.error.message || r.error.code || ''));
+      if(miss){
+        // Sin la función en la base de datos: se intenta borrar directo (solo funciona si los permisos lo dejan).
+        const d = await sb.from('companies').delete().eq('id', id);
+        const chk = await sb.from('companies').select('id').eq('id', id).maybeSingle();
+        if(d.error || (chk.data && chk.data.id)){ alert('No se pudo eliminar. Falta correr migracion_eliminar_companias.sql en Supabase (SQL Editor).' + (d.error ? '\n' + d.error.message : '')); return; }
+      } else { alert('No se pudo eliminar: ' + (r.error.message || r.error)); return; }
+    } else if(r.data && r.data.deleted === false){
+      alert('No se puede eliminar «' + co.name + '» porque ya tiene ' + r.data.in_use + ' registro(s) de pólizas o movimientos.\n\nMejor márcala como Inactiva: «Editar» → Estado → Inactiva.');
+      return;
+    }
+    await loadCompanies();
+  }
   function openEditCompany(id){
     const co = allCompanies.find(c => c.id === id);
     if(!co) return;
@@ -8126,6 +8152,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
 
   function backToClientsList(){
+    if(window.__embedFicha){ vsxTop('vida-salud.html'); return; }
     currentClientId = null; window.__vsModeForced = false;
     document.body.classList.remove('vs-mode', 'vs-pure');
     document.getElementById('clientDetailView').style.display = 'none';
@@ -22742,7 +22769,7 @@ async function vsLoadClientCard(clientId){
       const plan = [c.plan_name, c.product_type].filter(Boolean).join(' · ') || '—';
       return '<tr><td><strong>' + vslEsc(VSL_LINES[c.product_line] || c.product_line) + '</strong></td><td>' + vsCarrierCell(c.carrier) + '</td><td>' + vslEsc(plan) + (c.plan_year && c.effective_date ? '<div class="sub" style="margin:2px 0 0; font-size:11.5px;">Año del plan: ' + vslEsc(c.plan_year) + '</div>' : '') + '</td><td>' + vslEsc(vig) + '</td><td>' + vslEsc(c.policy_number || '—') + '</td><td>' + money(c.premium_monthly) + '</td>'
         + '<td><span class="lhx-stage">' + vslEsc(VSL_STAGES[c.stage] || c.stage) + '</span></td><td>' + vslEsc(c.next_followup_on ? fd(c.next_followup_on) : '—') + '</td>'
-        + '<td><a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html?caso=' + encodeURIComponent(c.id) + '">Abrir</a></td></tr>';
+        + '<td><a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html?caso=' + encodeURIComponent(c.id) + '" target="_top">Abrir</a></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="sub">Este cliente todavía no tiene casos de Vida y Salud.</p>';
 }
 // Clientes que SOLO son de Vida y Salud (tienen caso allá y ninguna póliza, movimiento ni cotización de seguros generales):
@@ -22777,7 +22804,9 @@ async function vsPureClientIds(force){
   try{ const set = await _vsPureCache.p; _vsPureCache.set = set; _vsPureCache.t = Date.now(); return set; }
   finally{ _vsPureCache.p = null; }
 }
-function vsNewCaseForClient(clientId){ if(clientId) location.href = 'vida-salud.html?cliente=' + encodeURIComponent(clientId) + '&nuevo=1'; }
+// Dentro de la página de Vida y Salud (ficha incrustada) los saltos se hacen en la ventana principal, no dentro del marco.
+function vsxTop(url){ try{ (window.top && window.top !== window ? window.top : window).location.href = url; }catch(e){ location.href = url; } }
+function vsNewCaseForClient(clientId){ if(clientId) vsxTop('vida-salud.html?cliente=' + encodeURIComponent(clientId) + '&nuevo=1'); }
 // ===== VS-MODE-JS-START =====
 // «Modo Vida y Salud» de la ficha del cliente: la misma ficha del CRM, pero sin conductores, vehículos, licencia ni cobros,
 // con «Nueva póliza» en vez de «Nueva transacción» (a un mismo cliente se le puede hacer venta cruzada: auto, casa, vida, salud…).
@@ -22810,7 +22839,7 @@ async function vsxApplyMode(id, client){
   if(!window.__vsModeForced && !cases.length) return null;
   const st = vsxLeadState(cases, pols), pure = vsxIsPure(pols, veh, drv);
   body.classList.add('vs-mode'); if(pure) body.classList.add('vs-pure');
-  if(back){ back.textContent = '← Volver a Vida y Salud'; back.onclick = () => { location.href = 'vida-salud.html'; }; }
+  if(back){ back.textContent = '← Volver a Vida y Salud'; back.onclick = () => { vsxTop('vida-salud.html'); }; }
   if(addT) addT.textContent = 'Contacto secundario / familiar';
   try{ document.querySelectorAll('.dash-nav-btn').forEach(b => b.classList.remove('active')); const nv = document.getElementById('navVidaSalud'); if(nv) nv.classList.add('active'); }catch(e){}
   const badge = document.getElementById('cd-statusBadge');
@@ -22818,7 +22847,7 @@ async function vsxApplyMode(id, client){
   if(ban){
     ban.style.display = 'flex';
     ban.innerHTML = '<div>💜 <b>Perfil de ' + (st.active ? 'cliente' : 'lead') + ' — Vida y Salud</b> · ' + escapeHtmlText(st.label) + (pure ? '' : ' · <span title="Tiene pólizas de seguros generales y de Vida y Salud: venta cruzada">también tiene pólizas de P&amp;C</span>') + '</div>'
-      + '<a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html">← Volver a Vida y Salud</a>';
+      + '<a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html" target="_top">← Volver a Vida y Salud</a>';
   }
   return { st, pure };
 }
@@ -23703,6 +23732,7 @@ async function csiAgentPicker(clientId){
 async function csiOpenClient(id){
   try{
     if(typeof openClient === 'function'){ await openClient(id); return; }   // CRM principal (si solo es de Vida y Salud, openClient ya lo manda allá)
+    if(typeof vsOpenProfile === 'function'){ await vsOpenProfile(id); return; }   // Vida y Salud: el perfil se abre dentro de esta página
     if(typeof vsOpenCase === 'function'){
       const r = await sb.from('lh_cases').select('id').eq('client_id', id).order('created_at', { ascending: false }).limit(1);
       if(!r.error && (r.data || []).length){ await vsOpenCase(r.data[0].id); return; }
