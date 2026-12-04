@@ -339,6 +339,15 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 .tf-chip{border:1px solid #C9D8F0; background:#EEF3FB; color:#2B4A7A; border-radius:20px; padding:5px 11px; font-size:12.5px; font-weight:600; cursor:pointer;} .tf-chip:hover{background:#DDE8F8;}
 </style>
 <style id="pcx-lhx-colors">
+/* ===== VS-MODE ===== */
+body.vs-pure .vsx-pc-only{display:none !important;}
+body.vs-mode .vsx-newpol{display:inline-block !important;}
+#cd-vsBanner{background:#F1E8FA; border:1.5px solid #D5BFEA; color:#4A2478; border-radius:12px; padding:10px 14px; margin-bottom:12px; font-size:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:space-between;}
+#cd-vsBanner[hidden]{display:none;}
+.vsx-modal{position:fixed; inset:0; background:rgba(15,25,50,.55); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;}
+.vsx-modal .box{background:#fff; border-radius:16px; max-width:520px; width:100%; padding:22px 24px; box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.vsx-choice{display:block; width:100%; text-align:left; border:2px solid; border-radius:12px; padding:12px 14px; margin:10px 0; cursor:pointer; font-size:15px; background:#fff;}
+/* ===== FIN VS-MODE ===== */
 .pcx-card{border-left:6px solid #2F6FB3 !important; background:#F3F8FE !important;}
 .pcx-card h4{color:#1F5A99;}
 .pcx-card .dash-table th{background:#DCEAF9 !important; color:#1F5A99;}
@@ -2074,10 +2083,11 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
         <!-- Vista de detalle -->
         <div id="clientDetailView" style="display:none;">
-          <button class="btn-ghost" style="width:auto; padding:10px 18px; margin-bottom:16px;" onclick="backToClientsList()">← Volver a Clientes</button>
+          <div id="cd-vsBanner" style="display:none;"></div>
+          <button class="btn-ghost" id="cd-backBtn" style="width:auto; padding:10px 18px; margin-bottom:16px;" onclick="backToClientsList()">← Volver a Clientes</button>
 
           <!-- Transacciones pendientes de número de póliza (persistente) -->
-          <div id="cd-pendingTransactions"></div>
+          <div id="cd-pendingTransactions" class="vsx-pc-only"></div>
           <div id="cd-requirementsAlerts"></div>
           <!-- Documentos que ya están en el CRM pero que falta subir a la aseguradora (se queda hasta que se marque). -->
           <div id="cd-carrierUploadAlerts"></div>
@@ -2102,7 +2112,8 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
               <div id="cd-tags" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;"></div>
             </div>
             <div style="display:flex; gap:10px;">
-              <button class="btn-primary" style="width:auto; padding:10px 18px;" onclick="toggleNewTransaction()">+ Nueva Transacción</button>
+              <button class="btn-primary vsx-newpol" id="cd-newPolicyBtn" style="width:auto; padding:10px 18px; display:none;" onclick="vsxNewPolicyDialog()">+ Nueva póliza</button>
+              <button class="btn-primary vsx-pc-only" id="cd-newTxBtn" style="width:auto; padding:10px 18px;" onclick="toggleNewTransaction()">+ Nueva Transacción</button>
               <button class="btn-primary support-only" id="cd-transferBtn" style="width:auto; padding:10px 18px;" onclick="openTransferDialog()">↪ Transferir a un agente</button>
               <button class="btn-primary" id="cd-editBtn" style="width:auto; padding:10px 18px;" onclick="toggleEditClient()">Editar</button>
               <button class="btn-ghost" id="cd-deleteBtn" style="width:auto; padding:10px 18px; display:none; color:#c0392b; border-color:#c0392b;" onclick="deleteCurrentClient()">Eliminar cliente</button>
@@ -2521,7 +2532,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
               <div class="profile-field profile-field-compact"><div class="label">Correo alternativo</div><div class="num" id="cd-view-correo-alt">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Teléfono</div><div class="num" id="cd-view-telefono">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Teléfono secundario</div><div class="num" id="cd-view-telefono2">—</div></div>
-              <div class="profile-field profile-field-compact"><div class="label">Licencia de conducir</div><div class="num" id="cd-view-licencia">—</div></div>
+              <div class="profile-field profile-field-compact vsx-pc-only"><div class="label">Licencia de conducir</div><div class="num" id="cd-view-licencia">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Fecha de nacimiento</div><div class="num" id="cd-view-nacimiento">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Sexo / Estado civil</div><div class="num" id="cd-view-sexocivil">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Idioma preferido (idioma de sus correos)</div><div class="num" id="cd-view-idioma">—</div><div id="cd-idioma-toggle" style="display:flex; gap:6px; margin-top:6px;"><button type="button" class="tr-pill" data-l="es" onclick="cdSetIdioma('es')">Español</button><button type="button" class="tr-pill" data-l="en" onclick="cdSetIdioma('en')">English</button></div><div class="sub" id="cd-idioma-hint" style="margin:4px 0 0; font-size:12px;">Los correos le llegan en este idioma.</div></div>
@@ -2563,7 +2574,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
           <!-- Persona adicional -->
           <div class="dash-card dash-card-compact" id="cd-viewAdditionalCard" style="display:none;">
-            <h4>Persona adicional</h4>
+            <h4 id="cd-addTitle">Persona adicional</h4>
             <div class="dash-stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; row-gap:10px;">
               <div class="profile-field profile-field-compact"><div class="label">Nombre</div><div class="num" id="cd-view-add-nombre">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Relación con el cliente</div><div class="num" id="cd-view-add-relacion">—</div></div>
@@ -2571,7 +2582,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           </div>
 
           <!-- Pólizas -->
-          <div class="dash-card pcx-card">
+          <div class="dash-card pcx-card vsx-pc-only">
             <h4>Pólizas de seguros generales <span class="pcx-tag">P&amp;C</span></h4>
             <p class="sub" id="cd-polizas-nota">Esta información solo la puede editar la administradora principal.</p>
             <div class="dash-table-wrap">
@@ -2594,7 +2605,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           <!-- ===== VIDASALUD-CARD-END ===== -->
 
           <!-- Pago automático con tarjeta (solo pólizas de Venture) -->
-          <div class="dash-card" id="cd-autoPayCard" style="display:none;">
+          <div class="dash-card vsx-pc-only" id="cd-autoPayCard" style="display:none;">
             <h4>💳 Pago automático con tarjeta (Venture)</h4>
             <p class="sub" style="margin-bottom:14px;">Para clientes de Venture que prefieren que GMAX les cobre la mensualidad con tarjeta automáticamente, en vez de activar el EFT directo con la aseguradora. El cliente firma una autorización una sola vez — después, cada cobro se hace solo y se le manda el recibo por correo, sin pedirle firma de nuevo.</p>
             <div id="cd-autoPayCardInfo" style="margin-bottom:12px;">Cargando...</div>
@@ -2823,7 +2834,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           </div>
 
           <!-- Historial de transacciones -->
-          <div class="dash-card" data-collapsible="true">
+          <div class="dash-card vsx-pc-only" data-collapsible="true">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <h4 style="margin:0;">Transacciones</h4>
               <button class="btn-ghost" id="cd-verEliminadasBtn" style="display:none; width:auto; padding:6px 14px;" onclick="toggleDeletedTransactions()">🗑 Ver eliminadas (papelera)</button>
@@ -2849,7 +2860,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           </div>
 
           <!-- Conductores -->
-          <div class="dash-card" data-collapsible="true">
+          <div class="dash-card vsx-pc-only" data-collapsible="true">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <h4 style="margin:0;">Conductores</h4>
               <button class="btn-primary" style="width:auto; padding:8px 16px;" onclick="toggleNewDriver()">+ Agregar conductor</button>
@@ -2925,7 +2936,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           </div>
 
           <!-- Vehículos -->
-          <div class="dash-card" data-collapsible="true">
+          <div class="dash-card vsx-pc-only" data-collapsible="true">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <h4 style="margin:0;">Vehículos</h4>
               <button class="btn-primary" style="width:auto; padding:8px 16px;" onclick="toggleNewVehicle()">+ Agregar vehículo</button>
@@ -3173,8 +3184,8 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
               <div class="form-row-2">
                 <div class="form-row"><label>Teléfono principal</label><input type="text" id="ec-telefono"></div>
                 <div class="form-row"><label>Teléfono secundario</label><input type="text" id="ec-telefono2"></div>
-                <div class="form-row"><label>Número de licencia de conducir <span style="font-weight:400; color:var(--slate-light);">(solo pólizas de auto/trucking)</span></label><input type="text" id="ec-licencia"></div>
-                <div class="form-row"><label>Estado de la licencia</label><input type="text" id="ec-licencia-estado" placeholder="TX"></div>
+                <div class="form-row vsx-pc-only"><label>Número de licencia de conducir <span style="font-weight:400; color:var(--slate-light);">(solo pólizas de auto/trucking)</span></label><input type="text" id="ec-licencia"></div>
+                <div class="form-row vsx-pc-only"><label>Estado de la licencia</label><input type="text" id="ec-licencia-estado" placeholder="TX"></div>
               </div>
               <div class="form-row-2">
                 <div class="form-row"><label>Fecha de nacimiento</label><input type="text" id="ec-nacimiento" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this)"></div>
@@ -7337,6 +7348,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     if(vsTarget){ location.href = vsTarget; return; }
 
     fillClientDetail(client);
+    try{ await vsxApplyMode(id, client); }catch(e){ console.error('modo Vida y Salud:', e); }
     await loadClientNotes(id);
     await loadClientTransfers(id);
     await loadClientAlerts(id);
@@ -8113,7 +8125,8 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
   }
 
   function backToClientsList(){
-    currentClientId = null;
+    currentClientId = null; window.__vsModeForced = false;
+    document.body.classList.remove('vs-mode', 'vs-pure');
     document.getElementById('clientDetailView').style.display = 'none';
     document.getElementById('clientsListView').style.display = 'block';
     loadClients();
@@ -22731,6 +22744,73 @@ async function vsLoadClientCard(clientId){
     }).join('') + '</tbody></table></div>' : '<p class="sub">Este cliente todavía no tiene casos de Vida y Salud.</p>';
 }
 function vsNewCaseForClient(clientId){ if(clientId) location.href = 'vida-salud.html?cliente=' + encodeURIComponent(clientId) + '&nuevo=1'; }
+// ===== VS-MODE-JS-START =====
+// «Modo Vida y Salud» de la ficha del cliente: la misma ficha del CRM, pero sin conductores, vehículos, licencia ni cobros,
+// con «Nueva póliza» en vez de «Nueva transacción» (a un mismo cliente se le puede hacer venta cruzada: auto, casa, vida, salud…).
+// Lead = cliente SIN ninguna póliza activa (ni de seguros generales ni de Vida y Salud), incluso si todas sus pólizas están canceladas.
+window.__vsModeForced = false;
+function vsxLeadState(cases, pols){
+  const cs = cases || [], ps = pols || [];
+  const activePol = ps.some(x => x && x.status !== 'cancelled'), activeCase = cs.some(x => x && x.stage === 'activa');
+  const active = activePol || activeCase;
+  const everHad = ps.length > 0 || cs.some(x => x && ['activa', 'cancelada'].includes(x.stage));
+  return { active, exClient: !active && everHad, label: active ? 'Cliente activo' : (everHad ? 'Lead (ex-cliente, sin póliza activa)' : 'Lead (sin póliza activa)') };
+}
+function vsxIsPure(pols, vehicles, drivers){ return !((pols || []).length || vehicles > 0 || drivers > 0); }
+async function vsxApplyMode(id, client){
+  const body = document.body; body.classList.remove('vs-mode', 'vs-pure');
+  const ban = document.getElementById('cd-vsBanner'); if(ban){ ban.style.display = 'none'; ban.innerHTML = ''; }
+  const back = document.getElementById('cd-backBtn'); if(back){ back.textContent = '← Volver a Clientes'; back.onclick = () => backToClientsList(); }
+  const addT = document.getElementById('cd-addTitle'); if(addT) addT.textContent = 'Persona adicional';
+  let cases = [], pols = [], veh = 0, drv = 0;
+  try{
+    const [c, p, v, d] = await Promise.all([
+      sb.from('lh_cases').select('id, stage, product_line').eq('client_id', id),
+      sb.from('client_policies').select('id, status').eq('client_id', id),
+      sb.from('client_vehicles').select('id', { count: 'exact', head: true }).eq('client_id', id),
+      sb.from('client_drivers').select('id', { count: 'exact', head: true }).eq('client_id', id)
+    ]);
+    cases = c.error ? [] : (c.data || []); pols = p.error ? [] : (p.data || []); veh = v.error ? 0 : (v.count || 0); drv = d.error ? 0 : (d.count || 0);
+  }catch(e){}
+  if(id !== currentClientId) return null;
+  if(!window.__vsModeForced && !cases.length) return null;
+  const st = vsxLeadState(cases, pols), pure = vsxIsPure(pols, veh, drv);
+  body.classList.add('vs-mode'); if(pure) body.classList.add('vs-pure');
+  if(back){ back.textContent = '← Volver a Vida y Salud'; back.onclick = () => { location.href = 'vida-salud.html'; }; }
+  if(addT) addT.textContent = 'Contacto secundario / familiar';
+  const badge = document.getElementById('cd-statusBadge');
+  if(badge && client && !['no_contactar', 'no_interesado'].includes(client.client_status)){ badge.className = 'badge ' + (st.active ? 'active' : 'blue'); badge.textContent = st.label; }
+  if(ban){
+    ban.style.display = 'flex';
+    ban.innerHTML = '<div>💜 <b>Perfil de ' + (st.active ? 'cliente' : 'lead') + ' — Vida y Salud</b> · ' + escapeHtmlText(st.label) + (pure ? '' : ' · <span title="Tiene pólizas de seguros generales y de Vida y Salud: venta cruzada">también tiene pólizas de P&amp;C</span>') + '</div>'
+      + '<a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html">← Volver a Vida y Salud</a>';
+  }
+  return { st, pure };
+}
+function vsxNewPolicyDialog(){
+  if(!currentClientId) return;
+  const old = document.getElementById('vsx-modal'); if(old) old.remove();
+  const canVs = typeof vsHasLicense === 'function' && vsHasLicense(), canPc = !isSupportUser();
+  const m = document.createElement('div'); m.className = 'vsx-modal'; m.id = 'vsx-modal';
+  m.innerHTML = '<div class="box"><h3 style="margin:0 0 4px;">Nueva póliza</h3><p class="sub" style="margin:0 0 6px;">¿De qué tipo? A un mismo cliente se le pueden agregar pólizas de cualquier ramo (venta cruzada).</p>'
+    + (canVs ? '<button type="button" class="vsx-choice" id="vsx-pick-vs" style="border-color:#6B3FA0; color:#4A2478; background:#F1E8FA;"><b>💜 Vida y Salud</b><br><span class="sub" style="margin:0;">Seguro médico (ACA), vida, Medicare, dental, accidente, hospitalización…</span></button>' : '')
+    + (canPc ? '<button type="button" class="vsx-choice" id="vsx-pick-pc" style="border-color:#2F6FB3; color:#1F5A99; background:#F3F8FE;"><b>🔵 Auto, casa, negocio… (seguros generales P&amp;C)</b><br><span class="sub" style="margin:0;">Abre «Nueva póliza» del CRM para este mismo cliente.</span></button>' : '')
+    + (!canVs && !canPc ? '<p class="sub">Tu usuario no puede crear pólizas.</p>' : '')
+    + '<div style="text-align:right; margin-top:8px;"><button type="button" class="btn-ghost" id="vsx-cancel" style="width:auto; padding:8px 18px;">Cancelar</button></div></div>';
+  document.body.appendChild(m);
+  const close = () => { const x = document.getElementById('vsx-modal'); if(x) x.remove(); };
+  m.addEventListener('click', e => { if(e.target === m) close(); });
+  document.getElementById('vsx-cancel').onclick = close;
+  const bv = document.getElementById('vsx-pick-vs'); if(bv) bv.onclick = () => { close(); vsNewCaseForClient(currentClientId); };
+  const bp = document.getElementById('vsx-pick-pc'); if(bp) bp.onclick = async () => {
+    close();
+    const card = document.getElementById('newTransactionCard');
+    if(card && card.style.display === 'none') await toggleNewTransaction();
+    const sel = document.getElementById('tx-tipo'); if(sel){ sel.value = 'nueva_poliza'; try{ onTransactionTypeChange(); }catch(e){} }
+    if(card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+}
+// ===== VS-MODE-JS-END =====
 // Los clientes que SOLO son de Vida y Salud (tienen casos allá y ninguna póliza de seguros generales aquí) se abren en la página de Vida y Salud,
 // no en la ficha del CRM. «Ver ficha» desde Vida y Salud trae ficha=1 y entra directo a la ficha del CRM.
 // ¿El texto del producto es de vida / salud / suplementario? (mismo criterio que la página de Vida y Salud)
@@ -22793,6 +22873,7 @@ async function vsRedirectTarget(clientId){
 async function vsOpenClientFromUrl(){
   const q = new URLSearchParams(location.search), id = q.get('cliente'); if(!id) return;
   const forced = q.get('ficha') === '1';
+  window.__vsModeForced = q.get('modo') === 'vs';
   try{ history.replaceState(null, '', location.pathname); }catch(e){}
   if(forced) window.__vsForceFicha = true;
   try{ await goToClientFromUnderwriting(id); } finally { window.__vsForceFicha = false; }
