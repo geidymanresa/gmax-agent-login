@@ -379,6 +379,11 @@
           #tab-vidasalud .vs-filters input[type=search]{flex:1; min-width:200px;}
           #tab-vidasalud .vs-chk{font-size:13px; display:flex; gap:6px; align-items:center; font-weight:500;}
           #tab-vidasalud .vs-mini{width:auto; padding:6px 12px; margin:0; font-size:12.5px;}
+          #tab-vidasalud .vs-fd-box{border:1px solid var(--line); border-radius:10px; overflow:hidden;}
+          #tab-vidasalud .vs-fd-row{display:grid; grid-template-columns:minmax(140px, 34%) 1fr; gap:10px; padding:8px 12px; border-top:1px solid var(--line); font-size:13.5px;}
+          #tab-vidasalud .vs-fd-row:first-child{border-top:none;}
+          #tab-vidasalud .vs-fd-l{font-weight:700; color:var(--navy);}
+          #tab-vidasalud .vs-fd-v{color:var(--slate); white-space:pre-wrap; word-break:break-word;}
           #tab-vidasalud .vs-chip{display:inline-block; border:1px solid; border-radius:100px; padding:2px 10px; font-size:12px; font-weight:700; white-space:nowrap;}
           #tab-vidasalud table.dash-table td, #tab-vidasalud table.dash-table th{padding:8px 10px; font-size:13px; vertical-align:top;}
           #tab-vidasalud tr.vs-row{cursor:pointer;} #tab-vidasalud tr.vs-row:hover{background:#F3F6FC;} #tab-vidasalud tr.vs-row.sel{background:#EAF1FB;}
@@ -939,6 +944,157 @@ function vsReqCounts(reqs, todayIso){
   (reqs || []).forEach(r => { if(VS_REQ_OPEN.includes(r.status || 'pendiente')){ open++; if(r.due_on && r.due_on < todayIso) overdue++; } });
   return { open, overdue };
 }
+// ===== VS-LEADS: lista simple de leads (como en el CRM principal) + detalle con lo que se puso en «Cotizar» =====
+function vsLeadCases(){
+  const seen = new Set(), out = [];
+  VS.cases.filter(c => VS_LEAD_STAGES.includes(c.stage)).forEach(c => { out.push(c); });
+  return out.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+}
+// Datos extra del cliente (cómo entró, agente de la página, idioma) y quién lo registró — se piden una sola vez por lista.
+async function vsLeadsExtra(cases){
+  const ids = Array.from(new Set(cases.map(c => c.client_id).filter(Boolean)));
+  VS.leadX = VS.leadX || { clients: {}, intake: {} };
+  const need = ids.filter(id => !VS.leadX.clients[id]);
+  for(let i = 0; i < need.length; i += 150){
+    try{
+      const r = await sb.from('clients').select('*').in('id', need.slice(i, i + 150));
+      (r.data || []).forEach(c => { VS.leadX.clients[c.id] = c; });
+    }catch(e){}
+  }
+  const cids = cases.map(c => c.id).filter(id => !(id in VS.leadX.intake));
+  for(let i = 0; i < cids.length; i += 150){
+    const part = cids.slice(i, i + 150); part.forEach(id => { VS.leadX.intake[id] = null; });
+    try{
+      const r = await sb.from('lh_activity').select('case_id, body, created_by, created_by_name, created_at').in('case_id', part).order('created_at', { ascending: true });
+      (r.data || []).forEach(a => {
+        if(/^Registrado por /.test(a.body || '') && !VS.leadX.intake[a.case_id]) VS.leadX.intake[a.case_id] = a;
+      });
+    }catch(e){}
+  }
+}
+function vsLeadAgent(c){
+  const x = (VS.leadX && VS.leadX.clients[c.client_id]) || {};
+  const id = c.agent_id || x.assigned_agent_id;
+  return id ? VS.agents.find(a => a.id === id) || null : null;
+}
+// ¿Por dónde entró? — Web (con el agente de la página), registrado por Atención al cliente / un agente, o redes sociales.
+function vsLeadOrigin(c){
+  const x = (VS.leadX && VS.leadX.clients[c.client_id]) || {}, ag = vsLeadAgent(c), it = VS.leadX && VS.leadX.intake[c.id];
+  const parts = [];
+  if(x.source_public_form){
+    parts.push(ag && ag.producer_code
+      ? '<span class="badge blue" title="Este lead llegó por el formulario público, a través de la página del agente ' + vsEsc(ag.producer_code) + '">🌐 Web — Agente ' + vsEsc(ag.producer_code) + '</span>'
+      : '<span class="badge blue" title="Este lead llegó por el formulario público de la página web">🌐 Web</span>');
+  } else if(it){
+    const nm = String(it.created_by_name || '').trim() || String(it.body).replace(/^Registrado por /, '').split(' con el formulario')[0];
+    parts.push('<span class="badge" style="background:#F1E8FA; color:#4A2478;" title="' + vsEsc(it.body) + '">✍️ Ingresado por ' + vsEsc(nm) + '</span>');
+  } else if(c.created_by && c.created_by !== 'sistema'){
+    const who = VS.agents.find(a => a.id === c.created_by);
+    parts.push('<span class="badge" style="background:#F1E8FA; color:#4A2478;">✍️ Ingresado por ' + vsEsc(who ? who.full_name : 'el equipo') + '</span>');
+  } else {
+    parts.push('<span class="badge blue" title="Llegó por el formulario de cotizar">🌐 Web</span>');
+  }
+  if(x.lead_source && typeof x.lead_source === 'string' && x.lead_source !== 'web') parts.push('<span class="badge" style="background:#EEF4FF; color:#2B4A9B;">📱 ' + vsEsc(String(x.lead_source).replace(/_+/g, ' ')) + '</span>');
+  if(vsIsStaff() && !x.source_public_form) parts.push(ag
+    ? '<span class="badge" style="background:#EDEFF5; color:#3A3F55;" title="Agente asignado">👤 ' + vsEsc(ag.full_name || 'Agente') + (ag.producer_code ? ' — ' + vsEsc(ag.producer_code) : '') + '</span>'
+    : '<span class="badge" style="background:#F5E9E9; color:#7A3030;" title="Sin agente asignado">👤 Sin agente asignado</span>');
+  return parts.join(' ');
+}
+function vsLeadProductChip(c){
+  const cat = VS_CATS.find(k => k[0] === vsCategory(c));
+  const col = (cat && cat[2]) || '#6B3FA0';
+  return '<span class="vs-chip" style="color:' + col + '; border-color:' + col + '55; background:' + col + '14;">' + vsEsc((c.product_type && cat && c.product_type !== cat[1]) ? c.product_type : (cat ? cat[1] : c.product_line)) + '</span>';
+}
+function vsRenderLeads(){
+  const body = document.getElementById('vs-body'); if(!body) return;
+  const list = vsLeadCases();
+  VS.leadPage = Math.min(VS.leadPage || 1, Math.max(1, Math.ceil(list.length / 10)));
+  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3 style="margin:0;">🧲 Leads en proceso</h3></div>'
+    + '<p class="sub" style="margin:4px 0 10px;">Personas que pidieron seguro de vida o salud y todavía no compran. Toca «Ver» para ver todo lo que pusieron en Cotizar.</p>'
+    + '<div id="vs-leadlist"></div><div id="vs-leadpager" style="margin-top:10px; text-align:center;"></div></div>'
+    + '<div id="vs-leadview"></div><div id="vs-detail"></div>'
+    + '<div id="vs-webleads-body" style="display:none;"></div>';
+  body.innerHTML = h;
+  vsPaintLeads();
+  vsLeadsExtra(list).then(() => { if(VS.view === 'leads') { vsPaintLeads(); if(VS.leadView) vsPaintLeadView(); } }).catch(() => {});
+  try{ vsLoadWebLeads(); }catch(e){}   // respaldo: cotizaciones de vida/salud que todavía no tengan caso se vuelven lead solas
+  if(VS.leadView) vsPaintLeadView();
+  if(VS.sel) vsPaintDetail();
+}
+function vsPaintLeads(){
+  const box = document.getElementById('vs-leadlist'); if(!box) return;
+  const list = vsLeadCases(), per = 10, pages = Math.max(1, Math.ceil(list.length / per));
+  if((VS.leadPage || 1) > pages) VS.leadPage = pages;
+  const start = ((VS.leadPage || 1) - 1) * per;
+  if(!list.length){ box.innerHTML = '<p class="sub">No hay leads en proceso ahora mismo.</p>'; document.getElementById('vs-leadpager').innerHTML = ''; return; }
+  box.innerHTML = list.slice(start, start + per).map(c => {
+    const cat = VS_CATS.find(k => k[0] === vsCategory(c)), col = (cat && cat[2]) || '#6B3FA0';
+    const lang = (VS.leadX && VS.leadX.clients[c.client_id] && String(VS.leadX.clients[c.client_id].preferred_language || '').toLowerCase().indexOf('en') === 0) ? 'EN' : 'ES';
+    return '<div class="vs-leadrow' + (VS.leadView === c.id ? ' sel' : '') + '" style="padding:8px 8px 8px 16px; border-bottom:1px solid #E1D5EE; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:linear-gradient(' + col + ',' + col + ') left top/6px 100% no-repeat, #F1E8FA33;">'
+      + '<div><strong>' + vsEsc((c.client && c.client.full_name) || 'Cliente') + '</strong> <span class="sub">— ' + vsEsc(c.stage === 'lead' ? 'Lead nuevo' : vsStageLabel(c.stage)) + '</span> '
+      + '<span class="badge" style="background:#EDEFF5; color:#3A3F55;" title="Idioma de sus correos">' + lang + '</span> ' + vsLeadOrigin(c)
+      + '<div style="margin-top:4px;">' + vsLeadProductChip(c) + '</div></div>'
+      + '<span class="sub" style="margin:0 0 0 auto;" title="Fecha en que se registró el lead">📅 ' + vsEsc(vsFmtDate(c.created_at)) + '</span>'
+      + '<div><button type="button" class="btn-ghost" style="width:auto; padding:6px 14px;" onclick="vsLeadOpen(\'' + vsEsc(c.id) + '\')">Ver</button></div></div>';
+  }).join('');
+  document.getElementById('vs-leadpager').innerHTML = pages > 1
+    ? '<button type="button" class="btn-ghost" style="width:auto; padding:6px 14px;" ' + ((VS.leadPage || 1) <= 1 ? 'disabled' : '') + ' onclick="vsLeadPageGo(-1)">← Anteriores</button>'
+      + '<span class="sub" style="margin:0 10px;">Página ' + (VS.leadPage || 1) + ' de ' + pages + ' (' + list.length + ' en total)</span>'
+      + '<button type="button" class="btn-ghost" style="width:auto; padding:6px 14px;" ' + ((VS.leadPage || 1) >= pages ? 'disabled' : '') + ' onclick="vsLeadPageGo(1)">Siguientes →</button>' : '';
+}
+function vsLeadPageGo(d){ VS.leadPage = (VS.leadPage || 1) + d; vsPaintLeads(); }
+async function vsLeadOpen(id){
+  VS.leadView = id; VS.sel = null; VS.leadData = null; vsPaintLeads(); vsPaintLeadView();
+  const c = VS.cases.find(x => x.id === id); if(!c) return;
+  const [f, q] = await Promise.all([
+    sb.from('client_form_details').select('*').eq('client_id', c.client_id).order('created_at', { ascending: false }).limit(10),
+    sb.from('client_quotes').select('id, product, created_at, sold').eq('client_id', c.client_id).order('created_at', { ascending: false }).limit(20)
+  ]);
+  if(VS.leadView !== id) return;
+  if(!VS.leadX || !VS.leadX.clients[c.client_id]){ await vsLeadsExtra([c]); }
+  VS.leadData = { forms: (f && f.data) || [], quotes: (q && q.data) || [] };
+  vsPaintLeadView();
+  const el = document.getElementById('vs-leadview'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function vsLeadClose(){ VS.leadView = null; VS.leadData = null; VS.sel = null; vsPaintLeads(); const el = document.getElementById('vs-leadview'); if(el) el.innerHTML = ''; const d = document.getElementById('vs-detail'); if(d) d.innerHTML = ''; }
+function vsFormRowsHtml(details){
+  return String(details || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(line => {
+    const i = line.indexOf(': ');
+    if(i < 1) return '<div class="vs-fd-row"><span class="vs-fd-v" style="grid-column:1 / -1;">' + vsEsc(line) + '</span></div>';
+    return '<div class="vs-fd-row"><span class="vs-fd-l">' + vsEsc(line.slice(0, i)) + '</span><span class="vs-fd-v">' + vsEsc(line.slice(i + 2)) + '</span></div>';
+  }).join('');
+}
+function vsPaintLeadView(){
+  const box = document.getElementById('vs-leadview'); if(!box) return;
+  const c = VS.cases.find(x => x.id === VS.leadView);
+  if(!c){ box.innerHTML = ''; return; }
+  const cl = c.client || {}, x = (VS.leadX && VS.leadX.clients[c.client_id]) || {}, ag = vsLeadAgent(c), d = VS.leadData;
+  const row = (l, v) => v ? '<div class="vs-fd-row"><span class="vs-fd-l">' + vsEsc(l) + '</span><span class="vs-fd-v">' + vsEsc(v) + '</span></div>' : '';
+  const addr = [x.address, x.city, [x.state, x.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const it = VS.leadX && VS.leadX.intake[c.id];
+  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><div><h4 style="margin:0;">' + vsEsc(cl.full_name || 'Cliente') + '</h4>'
+    + '<div style="margin-top:4px;">' + vsLeadProductChip(c) + ' ' + vsChip(c.stage === 'lead' ? 'Lead nuevo' : vsStageLabel(c.stage), vsStageColor(c.stage)) + ' ' + vsLeadOrigin(c) + '</div></div>'
+    + '<div class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsLeadWork()">Trabajar este lead</button>'
+    + '<button type="button" class="btn-ghost vs-mini" onclick="goToClientFromUnderwriting(\'' + vsEsc(c.client_id) + '\')">Abrir ficha del cliente</button>'
+    + '<button type="button" class="btn-ghost vs-mini" onclick="vsLeadClose()">Cerrar</button></div></div>';
+  h += '<h4 style="margin:14px 0 6px;">👤 Perfil</h4><div class="vs-fd-box">'
+    + row('Nombre', cl.full_name) + row('Teléfono', cl.phone ? vsFmtPhone(cl.phone) : '') + row('Correo', cl.email) + row('Fecha de nacimiento', cl.date_of_birth ? vsFmtDate(cl.date_of_birth) : '')
+    + row('Dirección', addr) + row('Idioma', String(x.preferred_language || '').toLowerCase().indexOf('en') === 0 ? 'Inglés' : 'Español')
+    + row('Registrado', x.created_at ? vsFmtDate(x.created_at) : vsFmtDate(c.created_at))
+    + row('Cómo entró', x.source_public_form ? ('Formulario web de la página' + (ag && ag.producer_code ? ' del agente ' + ag.producer_code : '')) : (it ? it.body : (c.created_by ? 'Ingresado por el equipo' : 'Formulario de cotizar')))
+    + row('Agente', ag ? (ag.full_name || 'Agente') + (ag.producer_code ? ' — ' + ag.producer_code : '') : 'Sin agente asignado')
+    + '</div>';
+  h += '<h4 style="margin:14px 0 6px;">📝 Lo que se puso en Cotizar</h4>';
+  if(!d) h += '<p class="sub">Cargando…</p>';
+  else if(!d.forms.length && !d.quotes.length) h += '<p class="sub">Todavía no hay datos del formulario de cotizar para este cliente.</p>';
+  else {
+    h += d.forms.map(f => '<div style="margin-top:10px;"><div style="font-weight:700; color:#1B2A4A; margin-bottom:6px;">' + vsEsc(vsFmtDate((f.created_at || '').slice(0, 10))) + (f.product ? ' · ' + vsEsc(f.product) : '') + '</div><div class="vs-fd-box">' + vsFormRowsHtml(f.details) + '</div></div>').join('');
+    if(d.quotes.length) h += '<div style="margin-top:10px;" class="sub">Cotizaciones pedidas: ' + d.quotes.map(q => vsEsc((q.product || 'cotización') + ' (' + vsFmtDate((q.created_at || '').slice(0, 10)) + ')')).join(' · ') + '</div>';
+  }
+  box.innerHTML = h + '</div>';
+}
+function vsLeadWork(){ if(VS.leadView) vsSelect(VS.leadView); }
+// ===== FIN VS-LEADS =====
 // ===== FIN VIDASALUD-CORE =====
 
 // ===== CI-SHARED-START =====
@@ -1634,7 +1790,7 @@ const VS = {
   portals: null, logins: null, scripts: null, editPortal: null, editScript: null, scriptCat: '', prospects: null
 };
 const VS_NAV = [
-  ['MI TRABAJO', [['dashboard', 'Inicio'], ['ventas', '📄 Clientes y pólizas'], ['leads', '🧲 Leads']]],
+  ['MI TRABAJO', [['dashboard', 'Inicio'], ['ventas', '📄 Clientes'], ['leads', '🧲 Leads']]],
   ['CONSULTA', [['aseguradoras', '🏢 Información de aseguradoras']]]
 ];
 const VS_LEAD_STAGES = ['lead', 'datos', 'cotizado', 'perdida'];
@@ -1811,10 +1967,11 @@ function vsFiltered(){
       || (qd.length >= 3 && c.client && vsDigits(c.client.phone).includes(qd))));
 }
 function vsRenderList(){
+  if(VS.view === 'leads' && !VS.f.alert) return vsRenderLeads();
   const isLeads = VS.view === 'leads', base = vsBaseStages();
   const opt = (arr, cur) => arr.map(([v, l]) => '<option value="' + vsEsc(v) + '"' + (cur === v ? ' selected' : '') + '>' + vsEsc(l) + '</option>').join('');
   const alert = VS.f.alert ? vsAlerts([], vsToday()).concat(vsAlerts(VS.cases, vsToday())).find(a => a.key === VS.f.alert) : null;
-  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3 style="margin:0;">' + (isLeads ? '🧲 Leads' : '📄 Ventas / aplicaciones') + '</h3><button type="button" class="btn-primary vs-mini" onclick="vsToggleAdd()">+ ' + (isLeads ? 'Nuevo lead' : 'Nueva venta') + '</button></div>'
+  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3 style="margin:0;">' + (isLeads ? '🧲 Leads' : '📄 Clientes') + '</h3><button type="button" class="btn-primary vs-mini" onclick="vsToggleAdd()">+ ' + (isLeads ? 'Nuevo lead' : 'Nueva venta') + '</button></div>'
     + '<p class="sub" style="margin:4px 0 10px;">' + (isLeads ? 'Personas que todavía no compran: lead, recolectando datos, cotizado o no compró.' : 'Solicitudes enviadas, pendientes de documentos, pólizas activas y canceladas.') + '</p>'
     + (alert ? '<div class="vs-alert">Mostrando: <b>' + vsEsc(alert.label) + '</b> <button type="button" class="btn-ghost vs-mini" onclick="vsGoList(\'ventas\')">Quitar filtro</button></div>' : '')
     + '<div class="vs-filters">'
