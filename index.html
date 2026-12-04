@@ -6693,7 +6693,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   // que no esté cancelada, es Activo; si TODAS están canceladas, es Inactivo.
   // Los estados manuales de lead / no interesado / no contactar no se tocan,
   // y un cliente sin pólizas conserva el estado que tenga guardado.
-  function effectiveClientStatus(clientStatus, policies){
+  function effectiveClientStatus(clientStatus, policies, clientId){
+    // Una póliza de Vida y Salud activa también lo hace cliente activo (el CRM principal y Vida y Salud siempre dicen lo mismo).
+    if(clientId && typeof lhActiveClientIds !== 'undefined' && lhActiveClientIds.has(clientId) && ['lead_nuevo', 'activo', 'inactivo'].includes(clientStatus)) return 'activo';
     if(clientStatus !== 'activo' && clientStatus !== 'inactivo') return clientStatus;
     const list = policies || [];
     if(!list.length) return clientStatus;
@@ -6769,7 +6771,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       allClients = seesAllClients()
         ? (clients || [])
         : (clients || []).filter(c => c.assigned_agent_id === currentProfile.id);
-      try{ const pure = await vsPureClientIds(true); if(pure.size) allClients = allClients.filter(c => !pure.has(c.id)); }catch(e){}
+      try{ await loadLhActiveClients(); }catch(e){}   // clientes con una póliza de Vida y Salud activa (para el estado Activo)
     }
 
     // Traer las pólizas de todos los clientes para mostrar compañía + núm. de póliza en la lista
@@ -6892,7 +6894,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const productFilter = document.getElementById('clientProductFilter')?.value || '';
     filteredClientsList = allClients.filter(c => {
       const policies = allClientPoliciesByClient[c.id] || [];
-      if(currentClientStatusFilter && effectiveClientStatus(c.client_status, policies) !== currentClientStatusFilter) return false;
+      if(currentClientStatusFilter && effectiveClientStatus(c.client_status, policies, c.id) !== currentClientStatusFilter) return false;
       if(productFilter){
         const leadKeys = (allLeadInfoByClient[c.id] || []).map(i => i.key);
         if(!policies.some(p => p.insurance_type === productFilter) && !leadKeys.includes(productFilter)) return false;
@@ -7540,7 +7542,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       const cRow = allClients.find(x => x.id === clientId);
       const badge = document.getElementById('cd-statusBadge');
       if(cRow && badge && !document.body.classList.contains('vs-mode')){   // en modo Vida y Salud la etiqueta (Lead / Cliente activo) la pone vsxApplyMode
-        const eff = effectiveClientStatus(cRow.client_status, currentClientPolicies);
+        const eff = effectiveClientStatus(cRow.client_status, currentClientPolicies, clientId);
         badge.className = 'badge ' + (CLIENT_STATUS_BADGE[eff] || 'blue');
         badge.textContent = CLIENT_STATUS_LABELS[eff] || eff;
         const sel = document.getElementById('ec-clientstatus');
@@ -8026,7 +8028,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.getElementById('cd-subtitulo').textContent = c.email || c.phone || 'Sin datos de contacto';
 
     const tags = [];
-    const effStatus = effectiveClientStatus(c.client_status, allClientPoliciesByClient[c.id] || []);
+    const effStatus = effectiveClientStatus(c.client_status, allClientPoliciesByClient[c.id] || [], c.id);
     tags.push(`<span class="badge ${CLIENT_STATUS_BADGE[effStatus] || 'blue'}" id="cd-statusBadge">${CLIENT_STATUS_LABELS[effStatus] || effStatus}</span>`);
     tags.push(`<span class="badge purple">${c.client_type === 'business' ? 'Negocio' : 'Persona individual'}</span>`);
     tags.push(`<span class="badge gray">Cliente #${c.client_number || '—'}</span>`);
@@ -8084,7 +8086,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     }
 
     document.getElementById('ec-tipo').value = c.client_type || 'individual';
-    document.getElementById('ec-clientstatus').value = effectiveClientStatus(c.client_status, allClientPoliciesByClient[c.id] || []) || 'lead_nuevo';
+    document.getElementById('ec-clientstatus').value = effectiveClientStatus(c.client_status, allClientPoliciesByClient[c.id] || [], c.id) || 'lead_nuevo';
     document.getElementById('ec-closeReason').value = c.close_reason || '';
     toggleCloseReason();
     document.getElementById('ec-nombre-p').value = c.first_name || '';
@@ -15026,7 +15028,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
     let leads = error ? [] : (data || []);
     fillAgenteFromMap(leads);
-    try{ const pure = await vsPureClientIds(true); if(pure.size) leads = leads.filter(c => !pure.has(c.id)); }catch(e){}   // los leads de Vida y Salud se ven en su sección
+    try{ await loadLhActiveClients(); if(lhActiveClientIds.size) leads = leads.filter(c => !lhActiveClientIds.has(c.id)); }catch(e){}   // quien ya compró en Vida y Salud no es lead
 
     // Blindaje extra: aunque client_status diga "lead_nuevo", si el cliente
     // en realidad YA tiene una póliza activa (no cancelada) no es un lead de
@@ -15046,6 +15048,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     try{
       const ex = await loadExClientLeads(new Set(leads.map(c => c.id)));
       if(ex.length){ leads = leads.concat(ex); leads.sort((a, b) => String(b._leadSince || b.created_at || '').localeCompare(String(a._leadSince || a.created_at || ''))); }
+      const exLh = await loadLhExClientLeads(new Set(leads.map(c => c.id)));
+      if(exLh.length){ leads = leads.concat(exLh); leads.sort((a, b) => String(b._leadSince || b.created_at || '').localeCompare(String(a._leadSince || a.created_at || ''))); }
     }catch(e){ console.error('Ex-clientes como leads:', e); }
 
     allLeadsData = leads;
@@ -22772,37 +22776,42 @@ async function vsLoadClientCard(clientId){
         + '<td><a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html?caso=' + encodeURIComponent(c.id) + '" target="_top">Abrir</a></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="sub">Este cliente todavía no tiene casos de Vida y Salud.</p>';
 }
-// Clientes que SOLO son de Vida y Salud (tienen caso allá y ninguna póliza, movimiento ni cotización de seguros generales):
-// viven en la sección de Vida y Salud y NO salen en las listas del CRM principal. Los mixtos (venta cruzada) sí se quedan aquí.
-let _vsPureCache = { t: 0, set: null, p: null };
-async function vsPureClientIds(force){
-  try{ if(typeof vsHasLicense === 'function' && !vsHasLicense()) return new Set(); }catch(e){ return new Set(); }
-  if(!force && _vsPureCache.set && Date.now() - _vsPureCache.t < 45000) return _vsPureCache.set;
-  if(_vsPureCache.p) return _vsPureCache.p;
-  _vsPureCache.p = (async () => {
-    const set = new Set();
-    try{
-      const cr = await sb.from('lh_cases').select('client_id').limit(10000);
-      if(cr.error) return set;
-      const ids = Array.from(new Set((cr.data || []).map(r => r.client_id).filter(Boolean)));
-      const mixed = new Set();
-      for(let i = 0; i < ids.length; i += 150){
-        const part = ids.slice(i, i + 150);
-        const [p, t, q] = await Promise.all([
-          sb.from('client_policies').select('client_id').in('client_id', part),
-          sb.from('client_transactions').select('client_id').is('deleted_at', null).in('client_id', part),
-          sb.from('client_quotes').select('client_id, product, sold').in('client_id', part)
-        ]);
-        (p.data || []).forEach(r => mixed.add(r.client_id)); (t.data || []).forEach(r => mixed.add(r.client_id));
-        (q.data || []).forEach(r => { if(!r.sold && r.product && !vsIsLhProductText(r.product)) mixed.add(r.client_id); });
-        if(p.error || t.error || q.error) return new Set();   // ante la duda, no esconder a nadie
-      }
-      ids.forEach(id => { if(!mixed.has(id)) set.add(id); });
-    }catch(e){ return new Set(); }
-    return set;
-  })();
-  try{ const set = await _vsPureCache.p; _vsPureCache.set = set; _vsPureCache.t = Date.now(); return set; }
-  finally{ _vsPureCache.p = null; }
+// Clientes con al menos una póliza de Vida y Salud ACTIVA (etapa «activa»): para el CRM principal también son clientes activos.
+let lhActiveClientIds = new Set();
+async function loadLhActiveClients(){
+  try{
+    const r = await sb.from('lh_cases').select('client_id').eq('stage', 'activa').limit(10000);
+    lhActiveClientIds = r.error ? new Set() : new Set((r.data || []).map(x => x.client_id).filter(Boolean));
+  }catch(e){ lhActiveClientIds = new Set(); }
+}
+// V&S: clientes con todos sus casos cancelados (sin póliza activa) son leads para volver a venderles.
+async function loadLhExClientLeads(skipIds){
+  try{
+    const cut = new Date(); cut.setDate(cut.getDate() - (typeof EXCLIENT_LEAD_DAYS === 'number' ? EXCLIENT_LEAD_DAYS : 90));
+    const r = await sb.from('lh_cases').select('client_id, stage, updated_at').limit(10000);
+    if(r.error || !r.data) return [];
+    const by = {};
+    r.data.forEach(c => { (by[c.client_id] = by[c.client_id] || []).push(c); });
+    const since = {};
+    Object.keys(by).forEach(id => {
+      const cs = by[id];
+      if(skipIds.has(id) || !cs.every(c => c.stage === 'cancelada')) return;
+      const last = cs.map(c => c.updated_at).filter(Boolean).sort().pop();
+      if(last && new Date(last) >= cut) since[id] = last;
+    });
+    const ids = Object.keys(since), out = [];
+    for(let i = 0; i < ids.length; i += 100){
+      const part = ids.slice(i, i + 100);
+      const act = await sb.from('client_policies').select('client_id').neq('status', 'cancelled').in('client_id', part);
+      if(act.error) return [];
+      const conActiva = new Set((act.data || []).map(p => p.client_id));
+      const cl = await sb.from('clients').select('*, agente:assigned_agent_id(full_name, producer_code)').in('id', part).in('client_status', ['activo', 'inactivo']).is('deleted_at', null);
+      if(cl.error) return [];
+      fillAgenteFromMap(cl.data);
+      (cl.data || []).forEach(c => { if(!conActiva.has(c.id)) out.push(Object.assign({}, c, { _exclient: true, _leadSince: toISODateLocal(new Date(since[c.id])) })); });
+    }
+    return out;
+  }catch(e){ return []; }
 }
 // Dentro de la página de Vida y Salud (ficha incrustada) los saltos se hacen en la ventana principal, no dentro del marco.
 function vsxTop(url){ try{ (window.top && window.top !== window ? window.top : window).location.href = url; }catch(e){ location.href = url; } }
@@ -22925,12 +22934,12 @@ async function vsRedirectTarget(clientId){
       const qs = q.error ? [] : (q.data || []);
       const newId = await vsAutoCaseFromQuotes(clientId, qs);
       const mixed = qs.some(x => !x.sold && x.product && !lhClassifyText(x.product));   // si además pidió P&C se queda en el CRM principal (dividido), con su lead de Vida y Salud ya creado
-      return newId && !mixed ? 'vida-salud.html?caso=' + encodeURIComponent(newId) : null;
+      return newId && !mixed ? 'vida-salud.html?perfil=' + encodeURIComponent(clientId) : null;
     }
     // Si además tiene una cotización de seguros generales (P&C) sin vender o movimientos de P&C, es un cliente mixto: se queda en el CRM principal.
     if(!t.error && (t.count || 0) > 0) return null;
     if(!q.error && (q.data || []).some(x => !x.sold && !vsIsLhProductText(x.product))) return null;
-    return 'vida-salud.html?caso=' + encodeURIComponent(c.data[0].id);
+    return 'vida-salud.html?perfil=' + encodeURIComponent(clientId);
   }catch(e){ return null; }
 }
 // Llegas desde Vida y Salud con «Ver ficha»: abre su perfil.
@@ -24795,7 +24804,7 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
         const { data: pols } = await sb.from('client_policies').select('client_id, status').in('client_id', uniqueClients.map(c => c.id));
         const byClient = {};
         (pols || []).forEach(pp => { (byClient[pp.client_id] = byClient[pp.client_id] || []).push(pp); });
-        uniqueClients.forEach(c => { c.client_status = effectiveClientStatus(c.client_status, byClient[c.id] || []); });
+        uniqueClients.forEach(c => { c.client_status = effectiveClientStatus(c.client_status, byClient[c.id] || [], c.id); });
       } catch(err){ console.error('No se pudieron revisar las pólizas de los clientes del agente:', err); }
     }
     const totalCount = uniqueClients.length;
