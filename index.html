@@ -338,6 +338,17 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 .support-only{display:none !important;} body.role-support .support-only{display:inline-block !important;}
 .tf-chip{border:1px solid #C9D8F0; background:#EEF3FB; color:#2B4A7A; border-radius:20px; padding:5px 11px; font-size:12.5px; font-weight:600; cursor:pointer;} .tf-chip:hover{background:#DDE8F8;}
 </style>
+<style id="pcx-lhx-colors">
+.pcx-card{border-left:6px solid #2F6FB3 !important; background:#F3F8FE !important;}
+.pcx-card h4{color:#1F5A99;}
+.pcx-card .dash-table th{background:#DCEAF9 !important; color:#1F5A99;}
+.lhx-card{border-left:6px solid #6B3FA0 !important; background:#F7F2FC !important;}
+.lhx-card h4{color:#5B2D91;}
+.lhx-table th{background:#EBDDF7 !important; color:#4A2478;}
+.lhx-stage{display:inline-block; background:#E6D5F5; color:#4A2478; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:700; white-space:nowrap;}
+.pcx-tag,.lhx-tag{display:inline-block; border-radius:999px; padding:2px 10px; font-size:11.5px; font-weight:800; margin-left:8px; vertical-align:middle;}
+.pcx-tag{background:#D6E7FA; color:#1F5A99;} .lhx-tag{background:#E6D5F5; color:#4A2478;}
+</style>
 </head>
 <body>
 
@@ -2559,8 +2570,8 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           </div>
 
           <!-- Pólizas -->
-          <div class="dash-card">
-            <h4>Pólizas de seguros generales (P&amp;C)</h4>
+          <div class="dash-card pcx-card">
+            <h4>Pólizas de seguros generales <span class="pcx-tag">P&amp;C</span></h4>
             <p class="sub" id="cd-polizas-nota">Esta información solo la puede editar la administradora principal.</p>
             <div class="dash-table-wrap">
               <table class="dash-table">
@@ -2571,9 +2582,9 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           </div>
 
           <!-- ===== VIDASALUD-CARD-START ===== -->
-          <div class="dash-card" id="cd-vidaSaludCard" style="display:none;">
+          <div class="dash-card lhx-card" id="cd-vidaSaludCard" style="display:none;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-              <h4 style="margin:0;">❤️ Vida, salud y suplementarios</h4>
+              <h4 style="margin:0;">❤️ Vida, salud y suplementarios <span class="lhx-tag">Vida y Salud</span></h4>
               <button type="button" class="btn-primary" style="width:auto; padding:9px 18px; margin:0;" id="cd-vidaSaludNewBtn" onclick="vsNewCaseForClient(currentClientId)">Nuevo caso</button>
             </div>
             <p class="sub">Pólizas y casos de Salud del Mercado, Vida, Suplementarios y Medicare. Los datos del cliente son los mismos; aquí solo se separan de las pólizas de seguros generales. «Abrir» te lleva a la página de Vida y Salud.</p>
@@ -22628,18 +22639,40 @@ async function loadVidaSalud(){
 // Tarjeta «Vida y Salud» dentro del perfil del cliente: lista sus casos y manda a la página nueva.
 let vsCardTimer = null;
 function vsRefreshCardSoon(clientId){ clearTimeout(vsCardTimer); vsCardTimer = setTimeout(() => { vsLoadClientCard(clientId).catch(() => {}); }, 300); }
+// Enlace de la compañía de un caso de Vida y Salud: busca el nombre en la Información de aseguradoras y manda a su portal (igual que en las pólizas P&C).
+function vsCarrierUrl(carrier){
+  try{
+    const n = ciNorm(carrier).replace(/\b(insurance|life|health|company|co|inc|llc)\b/g, '').replace(/\s+/g, ' ').trim(); if(!n || !CI.loaded) return null;
+    const hit = (CI.companies || []).find(c => { const m = ciNorm(c.name).replace(/\b(insurance|life|health|company|co|inc|llc)\b/g, '').replace(/\s+/g, ' ').trim(); return m && (m === n || m.indexOf(n) >= 0 || n.indexOf(m) >= 0); });
+    if(!hit) return null; const i = CI.info[hit.id]; if(!i) return null;
+    for(const k of ['agent_portal_url', 'website_url', 'client_portal_url']){ const u = ciCleanUrl(i[k]).value; if(u) return u; }
+  }catch(e){}
+  return null;
+}
+function vsCarrierCell(carrier){
+  if(!carrier) return '—';
+  const u = vsCarrierUrl(carrier);
+  return u ? '<a href="' + vslEsc(u) + '" target="_blank" rel="noopener noreferrer" style="color:#5B2D91; font-weight:700;">' + vslEsc(carrier) + ' →</a>' : vslEsc(carrier);
+}
 async function vsLoadClientCard(clientId){
   const card = document.getElementById('cd-vidaSaludCard'); if(!card || !clientId) return;
-  const r = await sb.from('lh_cases').select('id, product_line, product_type, stage, carrier, plan_name, plan_year, next_followup_on').eq('client_id', clientId).order('updated_at', { ascending: false });
+  const r = await sb.from('lh_cases').select('*').eq('client_id', clientId).order('updated_at', { ascending: false });
   if(r.error){ card.style.display = 'none'; return; }
   const list = r.data || [];
   if(!list.length && !vsHasLicense()){ card.style.display = 'none'; return; }
   card.style.display = 'block';
+  try{ await ciLoad(false); }catch(e){}
   const btn = document.getElementById('cd-vidaSaludNewBtn'); if(btn) btn.style.display = vsHasLicense() ? '' : 'none';
-  document.getElementById('cd-vidaSaludList').innerHTML = list.length ? '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Producto</th><th>Compañía / plan</th><th>Etapa</th><th>Seguimiento</th><th></th></tr></thead><tbody>'
-    + list.map(c => '<tr><td>' + vslEsc(VSL_LINES[c.product_line] || c.product_line) + (c.product_type ? ' · ' + vslEsc(c.product_type) : '') + '</td><td>' + vslEsc([c.carrier, c.plan_name, c.plan_year].filter(Boolean).join(' · ') || '—') + '</td><td>' + vslEsc(VSL_STAGES[c.stage] || c.stage) + '</td><td>' + (c.next_followup_on ? vslEsc(formatDateUS(c.next_followup_on)) : '—') + '</td>'
-      + '<td><a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html?caso=' + encodeURIComponent(c.id) + '">Abrir</a></td></tr>').join('')
-    + '</tbody></table></div>' : '<p class="sub">Este cliente todavía no tiene casos de Vida y Salud.</p>';
+  const fd = d => { try{ return d ? formatDateUS(d) : ''; }catch(e){ return d || ''; } };
+  const money = n => (n === null || n === undefined || n === '') ? '—' : '$' + Number(n).toFixed(2);
+  document.getElementById('cd-vidaSaludList').innerHTML = list.length ? '<div class="dash-table-wrap"><table class="dash-table lhx-table"><thead><tr><th>Producto</th><th>Compañía</th><th>Plan / tipo de póliza</th><th>Término (vigencia)</th><th>Póliza #</th><th>Prima mensual</th><th>Etapa</th><th>Seguimiento</th><th></th></tr></thead><tbody>'
+    + list.map(c => {
+      const vig = c.effective_date ? fd(c.effective_date) + (c.end_date ? ' – ' + fd(c.end_date) : '') : (c.plan_year ? 'Año ' + c.plan_year : '—');
+      const plan = [c.plan_name, c.product_type].filter(Boolean).join(' · ') || '—';
+      return '<tr><td><strong>' + vslEsc(VSL_LINES[c.product_line] || c.product_line) + '</strong></td><td>' + vsCarrierCell(c.carrier) + '</td><td>' + vslEsc(plan) + (c.plan_year && c.effective_date ? '<div class="sub" style="margin:2px 0 0; font-size:11.5px;">Año del plan: ' + vslEsc(c.plan_year) + '</div>' : '') + '</td><td>' + vslEsc(vig) + '</td><td>' + vslEsc(c.policy_number || '—') + '</td><td>' + money(c.premium_monthly) + '</td>'
+        + '<td><span class="lhx-stage">' + vslEsc(VSL_STAGES[c.stage] || c.stage) + '</span></td><td>' + vslEsc(c.next_followup_on ? fd(c.next_followup_on) : '—') + '</td>'
+        + '<td><a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html?caso=' + encodeURIComponent(c.id) + '">Abrir</a></td></tr>';
+    }).join('') + '</tbody></table></div>' : '<p class="sub">Este cliente todavía no tiene casos de Vida y Salud.</p>';
 }
 function vsNewCaseForClient(clientId){ if(clientId) location.href = 'vida-salud.html?cliente=' + encodeURIComponent(clientId) + '&nuevo=1'; }
 // Los clientes que SOLO son de Vida y Salud (tienen casos allá y ninguna póliza de seguros generales aquí) se abren en la página de Vida y Salud,
