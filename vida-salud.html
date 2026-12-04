@@ -1099,6 +1099,88 @@ async function ciAgentPortalFor(re){
 }
 // ===== CI-SHARED-END =====
 
+// ===== CS-INTAKE-START =====
+// «Nuevo cliente» para Atención al cliente: abre el MISMO formulario del botón Cotizar (cotizar-interno.html) dentro del CRM.
+// Según el producto, el cliente queda en el CRM principal (P&C) o en Vida y Salud. Mismo bloque en index.html y vida-salud.html.
+const CSI = { open: false, msgBound: false };
+function csiIsSupport(){ try{ return !!(currentProfile && currentProfile.role === 'atencion_cliente'); }catch(e){ return false; } }
+function csiEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function csiCss(){
+  if(document.getElementById('csi-style')) return;
+  const st = document.createElement('style'); st.id = 'csi-style';
+  st.textContent = '#csi-ov{position:fixed;inset:0;background:rgba(20,8,16,.55);z-index:9300;display:flex;align-items:center;justify-content:center;padding:14px}'
+    + '#csi-box{background:#fff;border-radius:16px;width:min(760px,100%);height:min(900px,calc(100vh - 28px));display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}'
+    + '#csi-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid #eee;background:#F7F2FC}'
+    + '#csi-head b{color:#4A2478;font-size:16px}#csi-head small{display:block;color:#6B6470;font-size:12.5px;font-weight:400;margin-top:2px}'
+    + '#csi-head button{width:auto;margin:0;padding:6px 14px}#csi-frame{flex:1;border:0;width:100%;background:#F6F7FB}'
+    + '#csi-foot{padding:8px 16px;border-top:1px solid #eee;font-size:12.5px;color:#6B6470;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}';
+  document.head.appendChild(st);
+}
+function csIntakeUrl(){
+  const who = (currentProfile && (currentProfile.full_name || currentProfile.email)) || '';
+  return 'cotizar-interno.html?por=' + encodeURIComponent(who) + '&t=' + Date.now();
+}
+function csIntakeOpen(){
+  csiCss(); CSI.open = true;
+  let ov = document.getElementById('csi-ov'); if(ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'csi-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Nuevo cliente');
+  ov.innerHTML = '<div id="csi-box"><div id="csi-head"><div><b>➕ Nuevo cliente</b><small>Las mismas preguntas del botón Cotizar. Según el producto, queda en el CRM principal o en Vida y Salud, con tu nombre como quien lo ingresó.</small></div><button type="button" class="btn-ghost" onclick="csIntakeClose()">✕ Cerrar</button></div>'
+    + '<iframe id="csi-frame" title="Formulario de cotizar" src="' + csiEsc(csIntakeUrl()) + '"></iframe>'
+    + '<div id="csi-foot"><span id="csi-status">Si cierras antes de terminar, lo que ya enviaste del primer paso queda guardado como lead.</span>'
+    + (typeof toggleNewClient === 'function' ? '<a href="#" onclick="csIntakeShort(); return false;" style="color:#5B2D91;font-weight:700;">¿Ya tiene una póliza activa? Usar el formulario corto →</a>' : '') + '</div></div>';
+  document.body.appendChild(ov);
+  if(!CSI.msgBound){ CSI.msgBound = true; window.addEventListener('message', csiOnMessage); }
+}
+function csIntakeShort(){ csIntakeClose(); window.__csiShort = true; try{ toggleNewClient(); }finally{ window.__csiShort = false; } }
+function csIntakeClose(){ CSI.open = false; const ov = document.getElementById('csi-ov'); if(ov) ov.remove(); csiRefresh(); }
+function csiRefresh(){ try{ if(typeof loadClients === 'function') loadClients(); else if(typeof vsLoad === 'function') vsLoad(); }catch(e){} }
+async function csiOnMessage(e){
+  const f = document.getElementById('csi-frame');
+  if(!CSI.open || !f || e.source !== f.contentWindow || e.origin !== location.origin) return;
+  const m = e.data || {}; if(!m.type || String(m.type).indexOf('gmax-alta-') !== 0) return;
+  if(m.type === 'gmax-alta-lista'){
+    const st = document.getElementById('csi-status'); if(st) st.textContent = 'Guardando quién lo registró…';
+    try{
+      const r = await sb.rpc('cs_mark_intake', { p_client: m.client_id, p_agent: null, p_channel: 'por teléfono' });
+      if(st) st.textContent = r.error ? 'El cliente quedó guardado. (No se pudo anotar quién lo ingresó: ' + r.error.message + ' — corre migracion_alta_atencion_cliente.sql.)' : 'Listo: quedó anotado que lo registraste tú.';
+      if(!r.error) csiAgentPicker(m.client_id);
+    }catch(err){ if(st) st.textContent = 'El cliente quedó guardado.'; }
+    csiRefresh();
+  } else if(m.type === 'gmax-alta-otro'){
+    f.src = csIntakeUrl();
+  } else if(m.type === 'gmax-alta-abrir'){
+    const id = m.client_id; csIntakeClose(); if(id) await csiOpenClient(id);
+  }
+}
+// Atención al cliente / administradoras pueden dejar el cliente asignado a un agente (opcional)
+async function csiAgentPicker(clientId){
+  try{
+    const role = currentProfile && currentProfile.role; if(!['atencion_cliente', 'admin', 'super_admin'].includes(role)) return;
+    const foot = document.getElementById('csi-foot'); if(!foot || document.getElementById('csi-agent')) return;
+    const r = await sb.rpc('lh_list_agents'); const list = (r && r.data) || []; if(!list.length) return;
+    const box = document.createElement('span'); box.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;';
+    box.innerHTML = '<label for="csi-agent" style="font-weight:700;color:#4A2478;">Asignar a un agente (opcional):</label><select id="csi-agent" style="width:auto;padding:5px 8px;"><option value="">— sin asignar —</option>' + list.map(a => '<option value="' + csiEsc(a.id) + '">' + csiEsc(a.full_name) + (a.producer_code ? ' — ' + csiEsc(a.producer_code) : '') + '</option>').join('') + '</select><button type="button" class="btn-primary" id="csi-agent-btn" style="width:auto;margin:0;padding:6px 14px;">Asignar</button>';
+    foot.appendChild(box);
+    document.getElementById('csi-agent-btn').onclick = async () => {
+      const v = document.getElementById('csi-agent').value; const st = document.getElementById('csi-status'); if(!v) return;
+      const x = await sb.rpc('cs_mark_intake', { p_client: clientId, p_agent: v, p_channel: 'por teléfono', p_assign_only: true });
+      if(st) st.textContent = x.error ? 'No se pudo asignar: ' + x.error.message : 'Listo: asignado a ' + ((x.data && x.data.assigned_to) || 'el agente') + '.';
+      if(!x.error) csiRefresh();
+    };
+  }catch(e){}
+}
+async function csiOpenClient(id){
+  try{
+    if(typeof openClient === 'function'){ await openClient(id); return; }   // CRM principal (si solo es de Vida y Salud, openClient ya lo manda allá)
+    if(typeof vsOpenCase === 'function'){
+      const r = await sb.from('lh_cases').select('id').eq('client_id', id).order('created_at', { ascending: false }).limit(1);
+      if(!r.error && (r.data || []).length){ await vsOpenCase(r.data[0].id); return; }
+    }
+    location.href = 'index.html?cliente=' + encodeURIComponent(id) + '&ficha=1';
+  }catch(err){ location.href = 'index.html?cliente=' + encodeURIComponent(id) + '&ficha=1'; }
+}
+// ===== CS-INTAKE-END =====
+
 // ===== CHAT-SHARED-START =====
 // Chat interno del equipo (burbuja en la esquina). Mismo bloque en el CRM y en la página de Vida y Salud.
 // Necesita: sb (Supabase), currentProfile y migracion_chat_interno.sql. Todo se escribe escapado (sin HTML de nadie).
@@ -1984,10 +2066,34 @@ async function vsLoadWebLeads(){
     if(r.error) throw r.error;
     const withCase = new Set(VS.cases.map(c => c.client_id)); const seen = new Set();
     VS.webLeads = (r.data || []).filter(q => q.client_id && vsClassifyProduct(q.product) && !withCase.has(q.client_id) && !seen.has(q.client_id) && seen.add(q.client_id));
+    if(VS.webLeads.length && !VS.autoCasing){ VS.autoCasing = true; vsAutoCaseWebLeads(VS.webLeads.slice()).catch(() => {}).finally(() => { VS.autoCasing = false; }); }
     box.innerHTML = VS.webLeads.length ? '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>Producto cotizado</th><th>Fecha</th><th></th></tr></thead><tbody>'
       + VS.webLeads.slice(0, 100).map(q => '<tr><td><b>' + vsEsc((q.client && q.client.full_name) || 'Cliente') + '</b>' + (q.client && q.client.phone ? '<div class="sub" style="margin:0;">' + vsEsc(vsFmtPhone(q.client.phone)) + '</div>' : '') + '</td><td>' + vsEsc(q.product) + '</td><td>' + vsEsc(vsFmtDate(q.created_at)) + '</td><td><button type="button" class="btn-ghost vs-mini" onclick="vsNewCaseFromLead(\'' + vsEsc(q.client_id) + '\', \'' + vsEsc((vsClassifyProduct(q.product) || {}).line || 'aca') + '\', \'' + vsEsc((vsClassifyProduct(q.product) || {}).type || '') + '\')">Crear caso</button></td></tr>').join('')
       + '</tbody></table></div>' : 'No hay cotizaciones de salud o vida sin caso en los últimos 60 días.';
   }catch(e){ box.textContent = 'No se pudieron cargar: ' + ((e && e.message) || e); }
+}
+// Las cotizaciones de vida / salud / suplementario SIEMPRE se vuelven lead aquí, solas (respaldo por si la base de datos todavía no las crea al llegar).
+async function vsAutoCaseWebLeads(list){
+  let made = 0;
+  for(const q of list.slice(0, 25)){
+    const cls = vsClassifyProduct(q.product); if(!cls || !q.client_id) continue;
+    const ex = await sb.from('lh_cases').select('id').eq('client_id', q.client_id).limit(1);
+    if(ex.error || (ex.data || []).length) continue;
+    let k = cls;
+    try{
+      const f = await sb.from('client_form_details').select('product, details').eq('client_id', q.client_id).order('created_at', { ascending: false }).limit(3);
+      for(const row of (f.data || [])){
+        let c2 = vsClassifyProduct(row.product || '');
+        if(c2 && c2.line === 'vida' && !c2.type){ const m = String(row.details || '').match(/Tipo de seguro:\s*([^\n]+)/); if(m){ const c3 = vsClassifyProduct(m[1]); if(c3) c2 = c3; } }
+        if(c2 && (c2.type || !k.type)){ k = c2; break; }
+      }
+    }catch(e){}
+    const ins = await sb.from('lh_cases').insert({ client_id: q.client_id, agent_id: null, product_line: k.line, product_type: k.type || null, stage: 'lead', created_by: vsUid() }).select('id').single();
+    if(ins.error || !ins.data) continue; made++;
+    try{ await sb.from('lh_activity').insert({ case_id: ins.data.id, kind: 'nota', body: 'Lead de Vida y Salud creado automáticamente: pidió cotización de «' + String(q.product || '').slice(0, 100) + '».', created_by: vsUid(), created_by_name: 'Sistema' }); }catch(e){}
+    try{ const nm = String((q.client && q.client.full_name) || '').trim().split(/\s+/); await sb.from('lh_members').insert({ case_id: ins.data.id, relationship: 'titular', first_name: nm[0] || 'Titular', last_name: nm.slice(1).join(' ') || null }); }catch(e){}
+  }
+  if(made){ await vsLoad(); try{ vsRenderViews(); vsRenderList(); }catch(e){} }
 }
 function vsGuessLine(product){ const p = vsNorm(product); if(/medicare/.test(p)) return 'medicare'; if(/vida|life/.test(p)) return 'vida'; if(/dental|vision|accident|suplement|cancer|hospital|corazon/.test(p)) return 'suplementario'; return 'aca'; }
 async function vsNewCaseFromLead(clientId, line, type){
@@ -2695,6 +2801,7 @@ function vsNcCss(){
 }
 function vsNcRoleLabel(){ const r = currentProfile && currentProfile.role; return r === 'super_admin' || r === 'admin' ? 'administradora' : r === 'atencion_cliente' ? 'atención al cliente' : 'agente'; }
 function vsNcOpen(existing){
+  if(!existing && typeof csiIsSupport === 'function' && csiIsSupport()){ csIntakeOpen(); return; }   // Atención al cliente: mismo formulario del botón Cotizar
   vsNcCss(); VSNC.open = true; VSNC.client = existing || null; VSNC.dupes = null; VSNC.busy = false; VSNC.err = ''; VSNC.stage = 'lead'; VSNC.line = existing && existing._line || '';
   let ov = document.getElementById('vsnc-ov'); if(ov) ov.remove();
   ov = document.createElement('div'); ov.id = 'vsnc-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Nuevo cliente');

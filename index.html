@@ -1647,6 +1647,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
                 <option value="todos">Todos</option>
                 <option value="personal">Personal</option>
                 <option value="comercial">Comercial</option>
+                <option value="vs">Vida y Salud</option>
               </select>
             </div>
 
@@ -6521,7 +6522,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     const clientFilterSelect = document.getElementById('clientProductFilter');
     if(clientFilterSelect){
       const current = clientFilterSelect.value;
-      clientFilterSelect.innerHTML = '<option value="">Todos los productos</option>' + options;
+      clientFilterSelect.innerHTML = '<option value="">Todos los productos</option><optgroup label="Seguros generales (P&C)">' + options + '</optgroup>' + lhFilterOptionsHtml();
       clientFilterSelect.value = current || '';
     }
 
@@ -6688,6 +6689,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
   }
 
   function toggleNewClient(){
+    if(typeof csiIsSupport === 'function' && csiIsSupport() && !window.__csiShort){ const c0 = document.getElementById('newClientCard'); if(!c0 || c0.style.display === 'none'){ csIntakeOpen(); return; } }
     const card = document.getElementById('newClientCard');
     card.style.display = card.style.display === 'none' ? 'block' : 'none';
     if(card.style.display === 'block') toggleNewClientRegistrationMode();
@@ -6756,6 +6758,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     }
 
     await loadClientLeadInfo();
+    try{ if(typeof renderLeadsPage === 'function' && allLeadsData && allLeadsData.length) renderLeadsPage(); }catch(e){}
     renderClientsList();
   }
   let allLastTransactionByClient = {};
@@ -6786,17 +6789,30 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       const quotes = await fetchAllRowsSimple('client_quotes', 'client_id, product, company_name, quote_date, created_at', 'created_at');
       (quotes || []).forEach(q => {
         const created = (q.created_at || '').slice(0, 10), qd = q.quote_date || '';
-        add(q.client_id, { date: qd > created ? qd : created, key: q.product || '', label: leadProductLabel(q.product), company: q.company_name || '' });
+        add(q.client_id, { date: qd > created ? qd : created, key: q.product || '', label: leadProductLabel(q.product), company: q.company_name || '', group: leadGroupOf(q.product || leadProductLabel(q.product)) });
       });
     } catch(e){ console.error('client_quotes (lista de clientes):', e); }
     try{
       const forms = await fetchAllRowsSimple('client_form_details', 'client_id, product, created_at, updated_at', 'created_at');   // si aún no se corrió la migración, devuelve null
       (forms || []).forEach(f => {
         const key = FORM_PRODUCT_KEYS[f.product] || '';
-        add(f.client_id, { date: ((f.updated_at || f.created_at) || '').slice(0, 10), key, label: key ? leadProductLabel(key) : (f.product || ''), company: '' });
+        const fl = key ? leadProductLabel(key) : (f.product || ''), fc = lhClassifyText(f.product || fl);
+        add(f.client_id, { date: ((f.updated_at || f.created_at) || '').slice(0, 10), key: fc && !key ? 'lh:' + lhKeyFor(fc.line, fc.type) : key, label: fc && !key ? lhLabelOf(lhKeyFor(fc.line, fc.type)) : fl, company: '', group: fc ? 'lh' : 'pc' });
       });
     } catch(e){ console.error('client_form_details (lista de clientes):', e); }
-    Object.keys(allLeadInfoByClient).forEach(cid => allLeadInfoByClient[cid].sort((a, b) => (b.date || '').localeCompare(a.date || '')));
+    try{   // casos de Vida y Salud (los leads que entran por Nuevo cliente o por el formulario)
+      const cases = await fetchAllRowsSimple('lh_cases', 'client_id, product_line, product_type, stage, created_at', 'created_at');
+      (cases || []).forEach(c => { if(c.stage === 'perdida' || c.stage === 'cancelada') return; const k = lhKeyFor(c.product_line, c.product_type); add(c.client_id, { date: (c.created_at || '').slice(0, 10), key: 'lh:' + k, label: lhLabelOf(k), company: '', group: 'lh', fromCase: true }); });
+    } catch(e){ console.error('lh_cases (lista de clientes):', e); }
+    const VIDA_RE = /vida|termino|iul|entera|anualidad|finales|hipoteca/;
+    Object.keys(allLeadInfoByClient).forEach(cid => {
+      let arr = allLeadInfoByClient[cid];
+      // «Salud / Médico» y «Vida» a secas sobran si ya se sabe el producto exacto (dental, IUL…)
+      const specLh = arr.filter(i => i.group === 'lh' && !leadIsGeneric(i));
+      const hasVida = specLh.some(i => VIDA_RE.test(String(i.key))), hasMed = specLh.some(i => !VIDA_RE.test(String(i.key)));
+      arr = arr.filter(i => !(i.group === 'lh' && leadIsGeneric(i) && ((String(i.key).toLowerCase() === 'vida' || String(i.label).toLowerCase() === 'vida') ? hasVida : hasMed)));
+      allLeadInfoByClient[cid] = arr.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    });
   }
   // Lo que se muestra en la fila de un cliente (con o sin póliza).
   function clientListLeadView(c, policies){
@@ -6808,7 +6824,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     items.forEach(i => { if(i.date) dates.push(i.date); });
     (policies || []).forEach(p => { if(p.created_at) dates.push(String(p.created_at).slice(0, 10)); });
     dates.sort();
-    return { product: labels.slice(0, 3).join(', '), company, lastDate: dates.length ? dates[dates.length - 1] : '' };
+    return { product: labels.slice(0, 3).join(', '), html: leadChipsHtml(leadProductsFor(c.id).slice(0, 4)), company, lastDate: dates.length ? dates[dates.length - 1] : '' };
   }
 
   let currentClientStatusFilter = '';
@@ -6906,8 +6922,9 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
             ? ` <span class="badge" style="background:#EDEFF5; color:#3A3F55;" title="Agente asignado">👤 ${c.agente.full_name}${c.agente.producer_code ? ' — ' + c.agente.producer_code : ''}</span>`
             : ` <span class="badge" style="background:#F5E9E9; color:#7A3030;" title="Sin agente asignado">👤 Sin agente asignado</span>`)
         : '';
-      const nameCell = `${c.full_name}${c.client_type === 'business' ? ' <span class="badge purple">Negocio</span>' : ''}${typeof ldLangBadge === 'function' ? ldLangBadge(c) : ''}${webBadge}${leadSourceBadge(c)}${agentBadge}`;
       const policies = allClientPoliciesByClient[c.id] || [];
+      const lhChips = policies.length ? leadChipsHtml(leadProductsFor(c.id, 'lh')) : '';
+      const nameCell = `${c.full_name}${c.client_type === 'business' ? ' <span class="badge purple">Negocio</span>' : ''}${typeof ldLangBadge === 'function' ? ldLangBadge(c) : ''}${webBadge}${leadSourceBadge(c)}${agentBadge}${lhChips ? '<div style="margin-top:4px;" title="También tiene Vida y Salud">' + lhChips + '</div>' : ''}`;
       const leadView = clientListLeadView(c, policies);
       const lastTxCell = leadView.lastDate ? formatDateUS(leadView.lastDate) : '—';
 
@@ -6918,7 +6935,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           <tr style="cursor:pointer;" onclick="openClient('${c.id}')">
             <td>${nameCell}</td>
             <td>${c.phone || '—'}</td>
-            <td>${escapeHtmlText(leadView.product) || '—'}</td>
+            <td>${leadView.html || escapeHtmlText(leadView.product) || '—'}</td>
             <td>${escapeHtmlText(leadView.company) || '—'}</td>
             <td>—</td>
             <td>${lastTxCell}</td>
@@ -14991,6 +15008,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
     allLeadsData = leads;
     leadsCurrentPage = 1;
+    if(!Object.keys(allLeadInfoByClient).length){ try{ await loadClientLeadInfo(); }catch(e){ console.error(e); } }
     renderLeadsPage();
     if(typeof lcRefresh === 'function') lcRefresh().catch(e => console.error(e));
   }
@@ -15032,12 +15050,22 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     if(!out.error && out.from && out.to && out.from > out.to) out.error = 'La fecha «Desde» es después de «Hasta». Revisa las fechas.';
     return out;
   }
+  // Productos de un lead (chips) y su color: azul = P&C, morado = Vida y Salud
+  function leadProductsOfLead(c){
+    let prods = leadProductsFor(c.id);
+    if(!prods.length && c._exclient) prods = (allClientPoliciesByClient[c.id] || []).map(p => ({ label: INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type, group: leadGroupOf(p.insurance_type) })).filter(x => x.label);
+    return prods;
+  }
+  let leadsGroupFilter = '';
+  function setLeadsGroupFilter(g){ leadsGroupFilter = g; leadsCurrentPage = 1; renderLeadsPage(); }
   function leadRegisteredISO(c){ return c && c._leadSince ? c._leadSince : c && c.created_at ? toISODateLocal(new Date(c.created_at)) : ''; }
   function leadsVisibleData(){
     const r = leadsDateRange();
     if(r.error) return [];
-    if(!r.from && !r.to) return allLeadsData;
-    return allLeadsData.filter(c => { const iso = leadRegisteredISO(c); return iso && (!r.from || iso >= r.from) && (!r.to || iso <= r.to); });
+    let base = allLeadsData;
+    if(leadsGroupFilter) base = base.filter(c => { const g = leadGroupsOf(leadProductsOfLead(c)); return leadsGroupFilter === 'lh' ? g.lh : g.pc || (!g.pc && !g.lh); });
+    if(!r.from && !r.to) return base;
+    return base.filter(c => { const iso = leadRegisteredISO(c); return iso && (!r.from || iso >= r.from) && (!r.to || iso <= r.to); });
   }
   function applyLeadsDateFilter(){ leadsCurrentPage = 1; renderLeadsPage(); }
   function setLeadsDatePreset(kind){
@@ -15076,7 +15104,14 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
     const showAgentAttribution = seesAllClients();
 
-    list.innerHTML = pageItems.map(c => {
+    const legend = '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 10px; font-size:13px;">'
+      + '<span class="sub" style="margin:0;">Tipo de lead:</span>'
+      + [['', 'Todos', '#EDEFF5', '#3A3F55'], ['pc', 'Azul · Property & Casualty (P&C)', LH_COLOR.pc.bg, LH_COLOR.pc.fg], ['lh', 'Morado · Vida y Salud', LH_COLOR.lh.bg, LH_COLOR.lh.fg]].map(x => '<button type="button" onclick="setLeadsGroupFilter(\'' + x[0] + '\')" style="border:2px solid ' + (leadsGroupFilter === x[0] ? x[3] : 'transparent') + '; background:' + x[2] + '; color:' + x[3] + '; border-radius:999px; padding:4px 12px; font-weight:800; font-size:12.5px; cursor:pointer;">' + x[1] + '</button>').join('') + '</div>';
+    list.innerHTML = legend + pageItems.map(c => {
+      const lp = leadProductsOfLead(c), lg = leadGroupsOf(lp);
+      const bar = lg.pc && lg.lh ? 'linear-gradient(to bottom,' + LH_COLOR.pc.bar + ' 50%,' + LH_COLOR.lh.bar + ' 50%)' : lg.lh ? 'linear-gradient(' + LH_COLOR.lh.bar + ',' + LH_COLOR.lh.bar + ')' : lg.pc ? 'linear-gradient(' + LH_COLOR.pc.bar + ',' + LH_COLOR.pc.bar + ')' : 'linear-gradient(#C9CEDB,#C9CEDB)';
+      const tint = lg.lh && !lg.pc ? LH_COLOR.lh.tint : lg.pc || lg.lh ? LH_COLOR.pc.tint : 'transparent';
+      const prodChips = lp.length ? leadChipsHtml(lp.slice(0, 4)) : '<span class="lead-chip" style="display:inline-block; background:#EDEFF5; color:#6B7087; border-radius:999px; padding:2px 10px; font-size:11.5px; font-weight:700;" title="Todavía no se sabe qué producto pidió">Producto sin especificar</span>';
       // Igual que en la lista de Clientes: si el lead llegó por el formulario público de la página,
       // se marca «🌐 Web» (con el código del agente si vino por la página de un agente).
       const webBadge = c.source_public_form
@@ -15090,8 +15125,8 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
             : ` <span class="badge" style="background:#F5E9E9; color:#7A3030;" title="Sin agente asignado">👤 Sin agente asignado</span>`)
         : '';
       return `
-      <div style="padding:8px 0; border-bottom:1px solid #C7D9F3; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div><strong>${c.full_name}</strong> <span class="sub">— ${c._exclient ? 'Ex-cliente (sin pólizas activas)' : (CLIENT_STATUS_LABELS[c.client_status] || c.client_status)}</span>${typeof ldLangBadge === 'function' ? ldLangBadge(c) : ''}${webBadge}${leadSourceBadge(c)}${agentLine}</div>
+      <div style="padding:8px 8px 8px 16px; border-bottom:1px solid #C7D9F3; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:${bar} left top/6px 100% no-repeat, ${tint};">
+        <div><strong>${c.full_name}</strong> <span class="sub">— ${c._exclient ? 'Ex-cliente (sin pólizas activas)' : (CLIENT_STATUS_LABELS[c.client_status] || c.client_status)}</span>${typeof ldLangBadge === 'function' ? ldLangBadge(c) : ''}${webBadge}${leadSourceBadge(c)}${agentLine}<div style="margin-top:4px;" title="Producto que está pidiendo">${prodChips}</div></div>
         <span class="sub" style="margin:0 0 0 auto;" title="${c._exclient ? 'Fecha en que canceló su última póliza' : 'Fecha en que se registró el lead'}">📅 ${formatDateUS(leadRegisteredISO(c))}</span>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button class="btn-ghost" style="width:auto; padding:6px 10px; color:#8a3030; border-color:#E3B8B8;" onclick="markLeadNoContactar('${c.id}', event)">🚫 No contactar</button>
@@ -15180,6 +15215,20 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       .order('created_at', { ascending: false });
 
     bookOfBusinessRows = error ? [] : (data || []);
+    // Vida y Salud: pólizas activas (casos en etapa «activa») — van aparte de la prima de P&C
+    try{
+      let lq = await sb.from('lh_cases').select('*, client:client_id(full_name)').eq('stage', 'activa').gte('created_at', start.toISOString()).lte('created_at', end.toISOString()).order('created_at', { ascending: false });
+      let cases = lq.error ? null : (lq.data || []);
+      if(!cases){
+        const l2 = await sb.from('lh_cases').select('*').eq('stage', 'activa').gte('created_at', start.toISOString()).lte('created_at', end.toISOString());
+        cases = l2.error ? [] : (l2.data || []);
+        const ids = Array.from(new Set(cases.map(c => c.client_id))), names = {};
+        for(let i = 0; i < ids.length; i += 100){ const n = await sb.from('clients').select('id, full_name').in('id', ids.slice(i, i + 100)); (n.data || []).forEach(x => { names[x.id] = x.full_name; }); }
+        cases.forEach(c => { c.client = { full_name: names[c.client_id] || '' }; });
+      }
+      cases.forEach(c => bookOfBusinessRows.push({ _lh: true, id: c.id, client_id: c.client_id, created_at: c.created_at, policy_number: c.policy_number, company: c.carrier, insurance_type: 'lh:' + lhKeyFor(c.product_line, c.product_type), client: c.client, _monthly: c.premium_monthly }));
+      bookOfBusinessRows.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    } catch(e){ console.error('Libro de negocio (Vida y Salud):', e); }
     renderBookOfBusiness();
   }
 
@@ -15192,12 +15241,15 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     const container = document.getElementById('bon-prod-list');
     if(!container) return;
     const active = allProducts.filter(p => p.active !== false);
-    container.innerHTML = active.map(p => `
+    const lab = (val, txt) => `
       <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:13.5px;">
-        <input type="checkbox" class="bon-prod-item" value="${(p.name || '').replace(/"/g, '&quot;')}" checked onchange="onBonProductoItemChange()">
-        ${p.name}
-      </label>
-    `).join('');
+        <input type="checkbox" class="bon-prod-item" value="${String(val).replace(/"/g, '&quot;')}" checked onchange="onBonProductoItemChange()">
+        ${txt}
+      </label>`;
+    container.innerHTML = '<div style="font-size:11.5px; font-weight:800; color:' + LH_COLOR.pc.fg + '; letter-spacing:.04em;">SEGUROS GENERALES (P&amp;C)</div>'
+      + active.map(p => lab(p.name || '', p.name)).join('')
+      + '<div style="font-size:11.5px; font-weight:800; color:' + LH_COLOR.lh.fg + '; letter-spacing:.04em; margin-top:6px;">VIDA Y SALUD</div>'
+      + LH_PRODUCTS.map(p => lab('lh:' + p.k, p.label)).join('');
   }
 
   // Dropdown compacto ("pestañita") del filtro de producto — mismo patrón que
@@ -15254,7 +15306,9 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     const selectedProducts = getSelectedBonProducts();
     const tbody = document.getElementById('bon-body');
     const filtered = bookOfBusinessRows.filter(p => {
-      if(tipo !== 'todos'){
+      if(tipo === 'vs'){ if(!p._lh) return false; }
+      else if(tipo !== 'todos'){
+        if(p._lh) return false;
         const prod = allProducts.find(x => x.name === p.insurance_type);
         const cat = prod ? (prod.category || 'personal') : 'personal';
         if(cat !== tipo) return false;
@@ -15265,11 +15319,12 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
     // Resumen: cuántas pólizas y cuánto suman de prima (client_policies.total_premium)
     // dentro del rango de fechas y filtro de producto/tipo actuales.
-    const totalPrimas = filtered.reduce((sum, p) => sum + policyPremium(p), 0);
+    const lhCount = filtered.filter(p => p._lh).length;
+    const totalPrimas = filtered.reduce((sum, p) => sum + (p._lh ? 0 : policyPremium(p)), 0);
     const countEl = document.getElementById('bon-total-count');
     const primasEl = document.getElementById('bon-total-primas');
     if(countEl) countEl.textContent = String(filtered.length);
-    if(primasEl) primasEl.textContent = '$' + totalPrimas.toFixed(2);
+    if(primasEl) primasEl.textContent = '$' + totalPrimas.toFixed(2) + (lhCount ? ' (solo P&C; Vida y Salud va aparte: ' + lhCount + ')' : '');
 
     if(filtered.length === 0){
       tbody.innerHTML = '<tr><td colspan="7">No hay pólizas activas en este rango/filtro.</td></tr>';
@@ -15278,16 +15333,17 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     tbody.innerHTML = filtered.map(p => {
       const prod = allProducts.find(x => x.name === p.insurance_type);
       const cat = prod ? (prod.category || 'personal') : 'personal';
-      const prima = policyPremium(p);
+      const prima = p._lh ? 0 : policyPremium(p);
+      const colr = p._lh ? LH_COLOR.lh : LH_COLOR.pc;
       return `
-        <tr style="cursor:pointer;" onclick="goToClientFromUnderwriting('${p.client_id}')">
-          <td>${formatDateUS(p.created_at?.split('T')[0])}</td>
+        <tr style="cursor:pointer; background:${colr.tint};" onclick="goToClientFromUnderwriting('${p.client_id}')">
+          <td style="box-shadow:inset 6px 0 0 ${colr.bar};">${formatDateUS((p.created_at || '').split('T')[0])}</td>
           <td>${p.policy_number || 'pendiente'}</td>
           <td>${p.client ? p.client.full_name : '—'}</td>
           <td>${p.company || '—'}</td>
-          <td>${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—'}</td>
-          <td><span class="badge ${cat === 'comercial' ? 'purple' : 'blue'}">${cat === 'comercial' ? 'Comercial' : 'Personal'}</span></td>
-          <td>$${prima.toFixed(2)}</td>
+          <td>${p._lh ? '<span class="lead-chip" style="display:inline-block; background:' + colr.bg + '; color:' + colr.fg + '; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:800;">' + escapeHtmlText(lhLabelOf(String(p.insurance_type).slice(3))) + '</span>' : (INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—')}</td>
+          <td>${p._lh ? '<span class="lhx-tag" style="margin:0;">Vida y Salud</span>' : `<span class="pcx-tag" style="margin:0;">${cat === 'comercial' ? 'P&amp;C · Comercial' : 'P&amp;C · Personal'}</span>`}</td>
+          <td>${p._lh ? (p._monthly != null && p._monthly !== '' ? '$' + Number(p._monthly).toFixed(2) + '/mes' : '—') : '$' + prima.toFixed(2)}</td>
         </tr>
       `;
     }).join('');
@@ -22680,7 +22736,33 @@ function vsNewCaseForClient(clientId){ if(clientId) location.href = 'vida-salud.
 // ¿El texto del producto es de vida / salud / suplementario? (mismo criterio que la página de Vida y Salud)
 function vsIsLhProductText(text){
   const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return /medicare|medigap|dental|accident|hospital|indemniz|ataque al corazon|heart|cancer|anualidad|annuit|\biul\b|universal|entera|whole life|termino|term life|gastos finales|final expense|hipoteca|mortgage|\bvida\b|\blife\b|\baca\b|amaque|obamacare|marketplace|affordable care|salud|health|suplement|supplement/.test(t);
+  return /medicare|medigap|dental|accident|hospital|indemniz|ataque al corazon|heart|cancer|anualidad|annuit|\biul\b|universal|entera|whole life|termino|term life|gastos finales|final expense|hipoteca|mortgage|\bvida\b|\blife\b|\baca\b|amaque|obamacare|marketplace|affordable care|salud|health|medico|medical|suplement|supplement/.test(t);
+}
+// Crea (una sola vez) el lead de Vida y Salud de un cliente cuyas cotizaciones son TODAS de vida / salud / suplementario. Devuelve el id del caso o null.
+async function vsAutoCaseFromQuotes(clientId, quotes){
+  try{
+    const open = (quotes || []).filter(x => !x.sold && x.product && lhClassifyText(x.product));
+    if(!open.length) return null;
+    let cls = lhClassifyText(open[0].product);
+    try{   // el producto exacto (dental, IUL…) viaja en lo que llenó en el formulario
+      const f = await sb.from('client_form_details').select('product, details').eq('client_id', clientId).order('created_at', { ascending: false }).limit(3);
+      for(const row of (f.data || [])){
+        let k = lhClassifyText(row.product || '');
+        if(k && k.line === 'vida' && !k.type){ const m = String(row.details || '').match(/Tipo de seguro:\s*([^\n]+)/); if(m){ const k2 = lhClassifyText(m[1]); if(k2) k = k2; } }
+        if(k && (k.type || !cls.type)){ cls = k; break; }
+      }
+    }catch(e){}
+    const ex = await sb.from('lh_cases').select('id').eq('client_id', clientId).limit(1);
+    if(ex.error) return null;
+    if((ex.data || []).length) return ex.data[0].id;
+    const cl = await sb.from('clients').select('full_name, date_of_birth, assigned_agent_id').eq('id', clientId).maybeSingle();
+    const { data: { session } } = await sb.auth.getSession();
+    const ins = await sb.from('lh_cases').insert({ client_id: clientId, agent_id: null, product_line: cls.line, product_type: cls.type || null, stage: 'lead', created_by: session ? session.user.id : null }).select('id').single();
+    if(ins.error || !ins.data) return null;
+    try{ await sb.from('lh_activity').insert({ case_id: ins.data.id, kind: 'nota', body: 'Lead de Vida y Salud creado automáticamente: pidió cotización de «' + String(open[0].product).slice(0, 100) + '».', created_by: session ? session.user.id : null, created_by_name: 'Sistema' }); }catch(e){}
+    try{ const nm = String((cl.data && cl.data.full_name) || '').trim().split(/\s+/); await sb.from('lh_members').insert({ case_id: ins.data.id, relationship: 'titular', first_name: nm[0] || 'Titular', last_name: nm.slice(1).join(' ') || null, date_of_birth: (cl.data && cl.data.date_of_birth) || null }); }catch(e){}
+    return ins.data.id;
+  }catch(e){ return null; }
 }
 async function vsRedirectTarget(clientId){
   try{
@@ -22691,7 +22773,16 @@ async function vsRedirectTarget(clientId){
       sb.from('client_quotes').select('product, sold').eq('client_id', clientId).limit(200),
       sb.from('client_transactions').select('id', { count: 'exact', head: true }).eq('client_id', clientId)
     ]);
-    if(c.error || p.error || !(c.data || []).length || (p.count || 0) > 0) return null;
+    if(c.error || p.error || (p.count || 0) > 0) return null;
+    // Cliente que cotizó vida / salud / suplementario pero todavía no tiene caso en Vida y Salud (p. ej. aún no se corrió la migración de leads automáticos):
+    // se crea el caso aquí mismo, en automático, y se manda a Vida y Salud.
+    if(!(c.data || []).length){
+      if(!t.error && (t.count || 0) > 0) return null;
+      const qs = q.error ? [] : (q.data || []);
+      const newId = await vsAutoCaseFromQuotes(clientId, qs);
+      const mixed = qs.some(x => !x.sold && x.product && !lhClassifyText(x.product));   // si además pidió P&C se queda en el CRM principal (dividido), con su lead de Vida y Salud ya creado
+      return newId && !mixed ? 'vida-salud.html?caso=' + encodeURIComponent(newId) : null;
+    }
     // Si además tiene una cotización de seguros generales (P&C) sin vender o movimientos de P&C, es un cliente mixto: se queda en el CRM principal.
     if(!t.error && (t.count || 0) > 0) return null;
     if(!q.error && (q.data || []).some(x => !x.sold && !vsIsLhProductText(x.product))) return null;
@@ -23422,6 +23513,153 @@ function renderActDocs(prefix, force){
   box.innerHTML = pdBlockHtml(prefix, needs, 'Documentos obligatorios de la póliza activa', '', '');
 }
 // ===== PD-DOCS-END =====
+
+// ===== CS-INTAKE-START =====
+// «Nuevo cliente» para Atención al cliente: abre el MISMO formulario del botón Cotizar (cotizar-interno.html) dentro del CRM.
+// Según el producto, el cliente queda en el CRM principal (P&C) o en Vida y Salud. Mismo bloque en index.html y vida-salud.html.
+const CSI = { open: false, msgBound: false };
+function csiIsSupport(){ try{ return !!(currentProfile && currentProfile.role === 'atencion_cliente'); }catch(e){ return false; } }
+function csiEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function csiCss(){
+  if(document.getElementById('csi-style')) return;
+  const st = document.createElement('style'); st.id = 'csi-style';
+  st.textContent = '#csi-ov{position:fixed;inset:0;background:rgba(20,8,16,.55);z-index:9300;display:flex;align-items:center;justify-content:center;padding:14px}'
+    + '#csi-box{background:#fff;border-radius:16px;width:min(760px,100%);height:min(900px,calc(100vh - 28px));display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}'
+    + '#csi-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid #eee;background:#F7F2FC}'
+    + '#csi-head b{color:#4A2478;font-size:16px}#csi-head small{display:block;color:#6B6470;font-size:12.5px;font-weight:400;margin-top:2px}'
+    + '#csi-head button{width:auto;margin:0;padding:6px 14px}#csi-frame{flex:1;border:0;width:100%;background:#F6F7FB}'
+    + '#csi-foot{padding:8px 16px;border-top:1px solid #eee;font-size:12.5px;color:#6B6470;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}';
+  document.head.appendChild(st);
+}
+function csIntakeUrl(){
+  const who = (currentProfile && (currentProfile.full_name || currentProfile.email)) || '';
+  return 'cotizar-interno.html?por=' + encodeURIComponent(who) + '&t=' + Date.now();
+}
+function csIntakeOpen(){
+  csiCss(); CSI.open = true;
+  let ov = document.getElementById('csi-ov'); if(ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'csi-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Nuevo cliente');
+  ov.innerHTML = '<div id="csi-box"><div id="csi-head"><div><b>➕ Nuevo cliente</b><small>Las mismas preguntas del botón Cotizar. Según el producto, queda en el CRM principal o en Vida y Salud, con tu nombre como quien lo ingresó.</small></div><button type="button" class="btn-ghost" onclick="csIntakeClose()">✕ Cerrar</button></div>'
+    + '<iframe id="csi-frame" title="Formulario de cotizar" src="' + csiEsc(csIntakeUrl()) + '"></iframe>'
+    + '<div id="csi-foot"><span id="csi-status">Si cierras antes de terminar, lo que ya enviaste del primer paso queda guardado como lead.</span>'
+    + (typeof toggleNewClient === 'function' ? '<a href="#" onclick="csIntakeShort(); return false;" style="color:#5B2D91;font-weight:700;">¿Ya tiene una póliza activa? Usar el formulario corto →</a>' : '') + '</div></div>';
+  document.body.appendChild(ov);
+  if(!CSI.msgBound){ CSI.msgBound = true; window.addEventListener('message', csiOnMessage); }
+}
+function csIntakeShort(){ csIntakeClose(); window.__csiShort = true; try{ toggleNewClient(); }finally{ window.__csiShort = false; } }
+function csIntakeClose(){ CSI.open = false; const ov = document.getElementById('csi-ov'); if(ov) ov.remove(); csiRefresh(); }
+function csiRefresh(){ try{ if(typeof loadClients === 'function') loadClients(); else if(typeof vsLoad === 'function') vsLoad(); }catch(e){} }
+async function csiOnMessage(e){
+  const f = document.getElementById('csi-frame');
+  if(!CSI.open || !f || e.source !== f.contentWindow || e.origin !== location.origin) return;
+  const m = e.data || {}; if(!m.type || String(m.type).indexOf('gmax-alta-') !== 0) return;
+  if(m.type === 'gmax-alta-lista'){
+    const st = document.getElementById('csi-status'); if(st) st.textContent = 'Guardando quién lo registró…';
+    try{
+      const r = await sb.rpc('cs_mark_intake', { p_client: m.client_id, p_agent: null, p_channel: 'por teléfono' });
+      if(st) st.textContent = r.error ? 'El cliente quedó guardado. (No se pudo anotar quién lo ingresó: ' + r.error.message + ' — corre migracion_alta_atencion_cliente.sql.)' : 'Listo: quedó anotado que lo registraste tú.';
+      if(!r.error) csiAgentPicker(m.client_id);
+    }catch(err){ if(st) st.textContent = 'El cliente quedó guardado.'; }
+    csiRefresh();
+  } else if(m.type === 'gmax-alta-otro'){
+    f.src = csIntakeUrl();
+  } else if(m.type === 'gmax-alta-abrir'){
+    const id = m.client_id; csIntakeClose(); if(id) await csiOpenClient(id);
+  }
+}
+// Atención al cliente / administradoras pueden dejar el cliente asignado a un agente (opcional)
+async function csiAgentPicker(clientId){
+  try{
+    const role = currentProfile && currentProfile.role; if(!['atencion_cliente', 'admin', 'super_admin'].includes(role)) return;
+    const foot = document.getElementById('csi-foot'); if(!foot || document.getElementById('csi-agent')) return;
+    const r = await sb.rpc('lh_list_agents'); const list = (r && r.data) || []; if(!list.length) return;
+    const box = document.createElement('span'); box.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;';
+    box.innerHTML = '<label for="csi-agent" style="font-weight:700;color:#4A2478;">Asignar a un agente (opcional):</label><select id="csi-agent" style="width:auto;padding:5px 8px;"><option value="">— sin asignar —</option>' + list.map(a => '<option value="' + csiEsc(a.id) + '">' + csiEsc(a.full_name) + (a.producer_code ? ' — ' + csiEsc(a.producer_code) : '') + '</option>').join('') + '</select><button type="button" class="btn-primary" id="csi-agent-btn" style="width:auto;margin:0;padding:6px 14px;">Asignar</button>';
+    foot.appendChild(box);
+    document.getElementById('csi-agent-btn').onclick = async () => {
+      const v = document.getElementById('csi-agent').value; const st = document.getElementById('csi-status'); if(!v) return;
+      const x = await sb.rpc('cs_mark_intake', { p_client: clientId, p_agent: v, p_channel: 'por teléfono', p_assign_only: true });
+      if(st) st.textContent = x.error ? 'No se pudo asignar: ' + x.error.message : 'Listo: asignado a ' + ((x.data && x.data.assigned_to) || 'el agente') + '.';
+      if(!x.error) csiRefresh();
+    };
+  }catch(e){}
+}
+async function csiOpenClient(id){
+  try{
+    if(typeof openClient === 'function'){ await openClient(id); return; }   // CRM principal (si solo es de Vida y Salud, openClient ya lo manda allá)
+    if(typeof vsOpenCase === 'function'){
+      const r = await sb.from('lh_cases').select('id').eq('client_id', id).order('created_at', { ascending: false }).limit(1);
+      if(!r.error && (r.data || []).length){ await vsOpenCase(r.data[0].id); return; }
+    }
+    location.href = 'index.html?cliente=' + encodeURIComponent(id) + '&ficha=1';
+  }catch(err){ location.href = 'index.html?cliente=' + encodeURIComponent(id) + '&ficha=1'; }
+}
+// ===== CS-INTAKE-END =====
+
+// ===== LH-PRODUCTS-START =====
+// Productos de Vida y Salud (morado) frente a los de seguros generales P&C (azul): filtros, chips de color y lista de leads.
+const LH_PRODUCTS = [
+  { k: 'aca', label: 'Salud ACA (Mercado)', line: 'aca', type: '' },
+  { k: 'privado', label: 'Seguro médico privado', line: 'aca', type: 'Seguro médico privado (fuera del Mercado)' },
+  { k: 'medicare', label: 'Medicare', line: 'medicare', type: '' },
+  { k: 'dental', label: 'Seguro dental', line: 'suplementario', type: 'Dental' },
+  { k: 'accidente', label: 'Seguro de accidente', line: 'suplementario', type: 'Accidente' },
+  { k: 'hospital', label: 'Indemnización hospitalaria', line: 'suplementario', type: 'Hospitalización' },
+  { k: 'corazon', label: 'Ataque al corazón (Heart attack)', line: 'suplementario', type: 'Ataque al corazón (Heart attack)' },
+  { k: 'cancer', label: 'Cáncer', line: 'suplementario', type: 'Cáncer' },
+  { k: 'vision', label: 'Visión', line: 'suplementario', type: 'Visión' },
+  { k: 'discapacidad', label: 'Discapacidad', line: 'suplementario', type: 'Discapacidad' },
+  { k: 'supl_otro', label: 'Otro suplementario', line: 'suplementario', type: 'Otro' },
+  { k: 'termino', label: 'Vida a término', line: 'vida', type: 'Término (Term)' },
+  { k: 'entera', label: 'Vida entera (Whole life)', line: 'vida', type: 'Vida entera (Whole life)' },
+  { k: 'iul', label: 'IUL / Universal', line: 'vida', type: 'IUL / Universal' },
+  { k: 'anualidad', label: 'Anualidad indexada', line: 'vida', type: 'Anualidad indexada' },
+  { k: 'finales', label: 'Gastos finales (Final expense)', line: 'vida', type: 'Gastos finales (Final expense)' },
+  { k: 'hipoteca', label: 'Protección de hipoteca', line: 'vida', type: 'Protección de hipoteca' },
+  { k: 'vida_otro', label: 'Vida (otro tipo)', line: 'vida', type: 'Otro' }
+];
+const LH_COLOR = { pc: { bg: '#D6E7FA', fg: '#1F5A99', bar: '#2F6FB3', tint: '#FFFFFF' }, lh: { bg: '#E6D5F5', fg: '#4A2478', bar: '#6B3FA0', tint: '#F1E8FA' } };
+function lhNorm(s){ return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function lhClassifyText(text){
+  const t = lhNorm(text);
+  if(/medicare|medigap/.test(t)) return { line: 'medicare', type: '' };
+  const sup = [[/dental/, 'Dental'], [/accident/, 'Accidente'], [/hospital|indemniz/, 'Hospitalización'], [/ataque al corazon|heart/, 'Ataque al corazón (Heart attack)'], [/cancer/, 'Cáncer'], [/vision/, 'Visión'], [/discapacidad|disability/, 'Discapacidad'], [/suplement/, 'Otro']];
+  for(const [re, ty] of sup) if(re.test(t)) return { line: 'suplementario', type: ty };
+  if(/anualidad|annuit/.test(t)) return { line: 'vida', type: 'Anualidad indexada' };
+  if(/(^| )iul( |$)|universal/.test(t)) return { line: 'vida', type: 'IUL / Universal' };
+  if(/entera|whole/.test(t)) return { line: 'vida', type: 'Vida entera (Whole life)' };
+  if(/termino|term/.test(t)) return { line: 'vida', type: 'Término (Term)' };
+  if(/gastos finales|final expense/.test(t)) return { line: 'vida', type: 'Gastos finales (Final expense)' };
+  if(/hipoteca|mortgage/.test(t)) return { line: 'vida', type: 'Protección de hipoteca' };
+  if(/(^| )vida( |$)|life/.test(t)) return { line: 'vida', type: '' };
+  if(/privado|private/.test(t) && /salud|medic|health/.test(t)) return { line: 'aca', type: 'Seguro médico privado (fuera del Mercado)' };
+  if(/(^| )aca( |$)|amaque|obamacare|mercado|marketplace|affordable|salud|medic|health/.test(t)) return { line: 'aca', type: '' };
+  return null;
+}
+
+function lhKeyFor(line, type){
+  const t = String(type || '');
+  const hit = LH_PRODUCTS.find(p => p.line === line && p.type === t) || (t ? null : LH_PRODUCTS.find(p => p.line === line && !p.type));
+  if(hit) return hit.k;
+  return line === 'vida' ? 'vida_otro' : line === 'suplementario' ? 'supl_otro' : line === 'medicare' ? 'medicare' : 'aca';
+}
+function lhLabelOf(k){ const p = LH_PRODUCTS.find(x => x.k === k); return p ? p.label : k; }
+// 'pc' | 'lh' para un texto de producto (clave del catálogo o lo que escribió el formulario)
+function leadGroupOf(text){ return lhClassifyText(text) ? 'lh' : 'pc'; }
+function leadIsGeneric(it){ const k = String(it.key || '').toLowerCase(), l = String(it.label || '').toLowerCase(); return k === 'medico' || k === 'vida' || l === 'salud / médico' || l === 'vida'; }
+// Productos que pidió / tiene el cliente (sin repetir), cada uno con su grupo para pintarlo
+function leadProductsFor(cid, onlyGroup){
+  const items = (allLeadInfoByClient[cid] || []), out = [], seen = new Set();
+  items.forEach(i => { if(!i.label) return; if(onlyGroup && i.group !== onlyGroup) return; const k = i.group + '|' + i.label; if(seen.has(k)) return; seen.add(k); out.push({ label: i.label, group: i.group }); });
+  return out;
+}
+function leadChipsHtml(list){
+  return (list || []).map(x => { const c = LH_COLOR[x.group] || LH_COLOR.pc; return '<span class="lead-chip" style="display:inline-block; background:' + c.bg + '; color:' + c.fg + '; border-radius:999px; padding:2px 10px; font-size:11.5px; font-weight:800; margin:0 4px 2px 0; white-space:nowrap;" title="' + (x.group === 'lh' ? 'Vida y Salud' : 'Property & Casualty') + '">' + escapeHtmlText(x.label) + '</span>'; }).join('');
+}
+function leadGroupsOf(list){ const g = new Set((list || []).map(x => x.group)); return { pc: g.has('pc'), lh: g.has('lh') }; }
+function lhFilterOptionsHtml(){ return '<optgroup label="Vida y Salud">' + LH_PRODUCTS.map(p => '<option value="lh:' + p.k + '">' + p.label + '</option>').join('') + '</optgroup>'; }
+// ===== LH-PRODUCTS-END =====
+
 
 // ===== VIDASALUD-LINK-END =====
 
