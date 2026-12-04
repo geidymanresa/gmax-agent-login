@@ -5910,6 +5910,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     await safeLoad(loadSmsAdmin, 'SMS');
     await safeLoad(loadSocial, 'Redes sociales');
     await safeLoad(loadVidaSalud, 'Vida y Salud');
+    safeLoad(chatInit, 'Chat');
     await safeLoad(vsOpenClientFromUrl, 'Abrir cliente desde enlace');
     await safeLoad(loadAgencyHolidays, 'Días festivos');
     await safeLoad(loadDashboardPendingPolicies, 'Pólizas pendientes de número');
@@ -22749,6 +22750,424 @@ function iaMsg(type, text){ const el = document.getElementById('ia-msg'); if(!el
 async function iaOpen(){ iaMsg('', ''); await ciOpen('ia-body', iaMsg, { group: 'pc' }); }
 // ===== INFOASEG-END =====
 
+// ===== CHAT-SHARED-START =====
+// Chat interno del equipo (burbuja en la esquina). Mismo bloque en el CRM y en la página de Vida y Salud.
+// Necesita: sb (Supabase), currentProfile y migracion_chat_interno.sql. Todo se escribe escapado (sin HTML de nadie).
+const CHAT = { ready: false, open: false, view: 'inbox', inbox: [], contacts: null, thread: null, msgs: [], hasMore: false, files: [], sel: new Set(), q: '', busy: false, missing: false, emoji: false, emojiTab: 0, adminList: [], adminQ: '', readOnly: false, urls: {}, timer: null, tick: 0, ch: null, me: null, members: {}, toastTimer: null, unread: 0, title: '', adding: false, refreshing: false, rt: null, seen: {} };
+const CHAT_MAX_FILES = 10, CHAT_FILE_MAX_MB = 15;
+const CHAT_EMOJI = [
+  ['😀', '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤩 🥳 😏 😌 😴 🤔 🙄 😬 😢 😭 😤 😡 😱 😳 🤗 🤭 😮 🥹 😮‍💨'],
+  ['👍', '👍 👎 👏 🙌 🙏 💪 👌 ✌️ 🤞 👋 🤙 👀 🫡 🫶 ✅ ❌ ⚠️ ❗ ❓ 💯 🔥 ⭐ ✨ 🎉 🚀 🏆 🎯'],
+  ['❤️', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💖 💗 💘 💝 😻 🌹 🌟'],
+  ['📄', '📄 📎 📷 📞 📱 💻 🗓️ ⏰ 🏠 🚗 🏥 💵 💳 🔒 📝 📌 📍 ☕ 🍕 🎂']
+];
+const CHAT_STICKERS = ['🎉', '🥳', '👏', '🙌', '🔥', '💯', '😂', '🤣', '😍', '🥰', '😎', '🤝', '👍', '🙏', '💪', '❤️', '🤩', '😭', '😅', '🤔', '🫶', '🚀', '🏆', '🎯', '☕', '🌟', '✅', '🙈'];
+function chEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function chEl(id){ return document.getElementById(id); }
+function chIsAdmin(){ try{ return !!(currentProfile && (currentProfile.role === 'admin' || currentProfile.role === 'super_admin')); }catch(e){ return false; } }
+function chRole(r){ return { super_admin: 'Administradora', admin: 'Administradora', agent: 'Agente', atencion_cliente: 'Atención al cliente' }[r] || ''; }
+function chInitials(n){ const p = String(n || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
+function chMissing(e){ return !!e && /does not exist|schema cache|42P01|42883|PGRST20[25]|Could not find the function/i.test(String(e.message || e.code || '')); }
+function chDay(d){ const x = new Date(d); return x.getFullYear() * 10000 + (x.getMonth() + 1) * 100 + x.getDate(); }
+function chPad(n){ return String(n).padStart(2, '0'); }
+function chTime(iso){ const d = new Date(iso); let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + chPad(d.getMinutes()) + ' ' + ap; }
+function chDate(iso){ const d = new Date(iso); return chPad(d.getMonth() + 1) + '/' + chPad(d.getDate()) + '/' + d.getFullYear(); }
+function chDayLabel(iso){ const t = chDay(iso), now = new Date(), y = new Date(now.getTime() - 86400000); return t === chDay(now) ? 'Hoy' : t === chDay(y) ? 'Ayer' : chDate(iso); }
+function chListTime(iso){ if(!iso) return ''; const t = chDay(iso), now = new Date(), y = new Date(now.getTime() - 86400000); return t === chDay(now) ? chTime(iso) : t === chDay(y) ? 'Ayer' : chDate(iso).slice(0, 6) + String(new Date(iso).getFullYear()).slice(2); }
+function chBytes(n){ return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+function chOthers(th){ return (th.members || []).filter(m => m.id !== CHAT.me); }
+function chTitle(th){
+  if(th.kind === 'direct') { const o = chOthers(th)[0]; return o ? (o.name || 'Sin nombre') : 'Conversación'; }
+  if(th.title) return th.title;
+  const n = chOthers(th).map(m => String(m.name || '').split(' ')[0]); return (n.slice(0, 3).join(', ') + (n.length > 3 ? ' y ' + (n.length - 3) + ' más' : '')) || 'Grupo';
+}
+function chAdminTitle(th){ if(th.kind === 'group' && th.title) return th.title; const n = (th.members || []).map(m => m.name || '—'); return th.kind === 'direct' ? n.join(' ↔ ') : n.join(', '); }
+function chPreview(th){
+  if(th.last_kind === 'system') return th.last_body || '';
+  if(!th.last_body && !th.last_files) return 'Sin mensajes todavía';
+  const who = th.last_sender === CHAT.me ? 'Tú: ' : (th.kind === 'group' && th.last_sender_name ? String(th.last_sender_name).split(' ')[0] + ': ' : '');
+  const files = th.last_files ? (th.last_body ? ' 📎' : '📎 ' + (th.last_files > 1 ? th.last_files + ' archivos' : 'Archivo')) : '';
+  return who + (th.last_body || '') + files;
+}
+function chLinkify(escaped){ return escaped.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'); }
+function chBigEmoji(b){ const t = String(b || '').trim(); if(!t) return false; try{ return /^(?:\p{Extended_Pictographic}|‍|️|\s)+$/u.test(t) && (t.match(/\p{Extended_Pictographic}/gu) || []).length <= 3; }catch(e){ return false; } }
+function chIsImg(a){ return /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(a && a.name || '') || /^image\//.test(a && a.type || ''); }
+
+const CHAT_CSS = '#chx-root{--chx-main:#0B2D6E;--chx-dark:#071F4E;--chx-soft:#EEF3FB;--chx-line:#D5E1F3;font-family:inherit}#chx-root *{box-sizing:border-box}'
+  + '#chx-bubble{position:fixed;right:18px;bottom:18px;width:58px;height:58px;border-radius:50%;border:0;background:var(--chx-main);color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.28);z-index:9000;display:flex;align-items:center;justify-content:center;padding:0}#chx-bubble:hover{background:var(--chx-dark)}'
+  + '#chx-badge{position:absolute;top:-4px;right:-4px;min-width:22px;height:22px;border-radius:11px;background:#D92D20;color:#fff;font-size:12px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 6px;border:2px solid #fff}'
+  + '#chx-panel{position:fixed;right:18px;bottom:88px;width:390px;max-width:calc(100vw - 24px);height:min(640px,calc(100vh - 110px));background:#fff;border-radius:18px;box-shadow:0 18px 60px rgba(0,0,0,.32);z-index:9001;display:none;flex-direction:column;overflow:hidden;border:1px solid var(--chx-line)}#chx-panel.on{display:flex}'
+  + '.chx-head{background:var(--chx-main);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0}.chx-head h4{margin:0;font-size:16px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}.chx-head small{display:block;font-size:11.5px;font-weight:400;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+  + '.chx-ib{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:10px;min-width:34px;height:34px;font-size:16px;cursor:pointer;padding:0 10px;font-weight:700}.chx-ib:hover{background:rgba(255,255,255,.3)}'
+  + '.chx-body{flex:1;overflow-y:auto;background:#fff;min-height:0}.chx-search{padding:10px 12px;border-bottom:1px solid #EEF0F4}.chx-search input{width:100%;padding:9px 12px;border:1.5px solid #DADFE8;border-radius:12px;font-size:14px;font-family:inherit;outline:none}.chx-search input:focus{border-color:var(--chx-main)}'
+  + '.chx-row{display:flex;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid #F1F3F7;cursor:pointer}.chx-row:hover{background:#F6F8FC}.chx-av{width:42px;height:42px;border-radius:50%;background:var(--chx-soft);color:var(--chx-main);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0}.chx-av.g{background:var(--chx-main);color:#fff}'
+  + '.chx-mid{flex:1;min-width:0}.chx-name{font-weight:700;font-size:14.5px;color:#1B2230;display:flex;justify-content:space-between;gap:8px}.chx-name span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chx-t{font-size:11.5px;color:#7B8494;font-weight:400;flex-shrink:0}.chx-prev{font-size:13px;color:#667085;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;justify-content:space-between;gap:8px}.chx-un{background:#D92D20;color:#fff;border-radius:11px;font-size:11.5px;font-weight:800;min-width:21px;height:21px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;flex-shrink:0}'
+  + '.chx-empty{padding:28px 20px;text-align:center;color:#7B8494;font-size:14px}.chx-note{padding:10px 14px;font-size:11.5px;color:#7B8494;text-align:center;border-top:1px solid #F1F3F7}.chx-warn{margin:12px;padding:10px 12px;border-radius:10px;background:#FFF5F5;border:1px solid #E39C9C;color:#9B2222;font-size:13px}.chx-ro{background:#FFF7E0;color:#7A5A00;font-size:12.5px;padding:7px 14px;text-align:center;border-bottom:1px solid #F0DFA8}'
+  + '.chx-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid #EEF0F4}.chx-chip{background:var(--chx-soft);color:var(--chx-main);border-radius:100px;padding:4px 6px 4px 11px;font-size:12.5px;font-weight:700;display:inline-flex;gap:6px;align-items:center}.chx-chip button{border:0;background:transparent;cursor:pointer;color:var(--chx-main);font-size:14px;padding:0 4px}'
+  + '.chx-act{padding:10px 12px;border-top:1px solid #EEF0F4;display:flex;flex-direction:column;gap:8px}.chx-act input{padding:9px 12px;border:1.5px solid #DADFE8;border-radius:12px;font-size:14px;font-family:inherit}.chx-btn{background:var(--chx-main);color:#fff;border:0;border-radius:12px;padding:11px 14px;font-weight:700;font-size:14px;cursor:pointer}.chx-btn:disabled{opacity:.5;cursor:default}'
+  + '.chx-ck{width:20px;height:20px;border-radius:6px;border:2px solid #C4CAD6;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}.chx-ck.on{background:var(--chx-main);border-color:var(--chx-main)}'
+  + '#chx-msgs{flex:1;overflow-y:auto;padding:12px 12px 6px;background:#F4F6FA;display:flex;flex-direction:column;gap:4px;min-height:0}.chx-day{align-self:center;font-size:11.5px;color:#667085;background:#E6EAF1;border-radius:100px;padding:3px 12px;margin:8px 0}.chx-sys{align-self:center;font-size:12px;color:#667085;background:#E6EAF1;border-radius:100px;padding:4px 12px;margin:4px 0;text-align:center}'
+  + '.chx-m{max-width:82%;padding:7px 11px 5px;border-radius:14px;font-size:14.5px;line-height:1.38;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}.chx-m.me{align-self:flex-end;background:var(--chx-main);color:#fff;border-bottom-right-radius:4px}.chx-m.ot{align-self:flex-start;background:#fff;color:#1B2230;border:1px solid #E3E7EE;border-bottom-left-radius:4px}'
+  + '.chx-m a{color:inherit;text-decoration:underline}.chx-m .chx-who{font-size:12px;font-weight:800;color:var(--chx-main);display:block;margin-bottom:2px}.chx-m .chx-tm{display:block;font-size:10.5px;opacity:.7;text-align:right;margin-top:2px}.chx-m.big{background:transparent;border:0;padding:2px 4px;font-size:46px;line-height:1.1}.chx-m.big.me{color:inherit}.chx-m.big .chx-tm{color:#667085}'
+  + '.chx-img{display:block;max-width:230px;max-height:240px;border-radius:10px;margin:3px 0;cursor:pointer;background:#E6EAF1;min-width:90px;min-height:60px;object-fit:cover}.chx-file{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.07);border-radius:10px;padding:7px 10px;margin:3px 0;cursor:pointer;font-size:13px;word-break:break-all;white-space:normal}.chx-m.me .chx-file{background:rgba(255,255,255,.18)}'
+  + '.chx-more{align-self:center;border:0;background:#E6EAF1;border-radius:100px;padding:5px 14px;font-size:12.5px;cursor:pointer;color:#344054;margin-bottom:6px}'
+  + '.chx-comp{border-top:1px solid #E3E7EE;background:#fff;flex-shrink:0}.chx-pf{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}.chx-pf .chx-chip{background:#F2F4F8;color:#344054;max-width:100%}.chx-pf .chx-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}'
+  + '.chx-in{display:flex;align-items:flex-end;gap:6px;padding:8px 10px}.chx-in textarea{flex:1;resize:none;border:1.5px solid #DADFE8;border-radius:16px;padding:9px 13px;font-size:14.5px;font-family:inherit;max-height:110px;min-height:40px;outline:none;line-height:1.35}.chx-in textarea:focus{border-color:var(--chx-main)}'
+  + '.chx-tool{width:38px;height:38px;border-radius:50%;border:0;background:#F2F4F8;cursor:pointer;font-size:19px;flex-shrink:0;padding:0}.chx-tool:hover{background:#E6EAF1}.chx-send{width:40px;height:40px;border-radius:50%;border:0;background:var(--chx-main);color:#fff;cursor:pointer;font-size:17px;flex-shrink:0;padding:0}.chx-send:disabled{opacity:.45;cursor:default}'
+  + '.chx-emo{border-top:1px solid #EEF0F4;background:#fff;max-height:210px;overflow-y:auto}.chx-etabs{display:flex;gap:2px;padding:6px 8px 0;position:sticky;top:0;background:#fff}.chx-etabs button{border:0;background:transparent;font-size:19px;padding:4px 9px;border-radius:8px;cursor:pointer}.chx-etabs button.on{background:var(--chx-soft)}.chx-eg{display:flex;flex-wrap:wrap;padding:4px 8px 8px}.chx-eg button{border:0;background:transparent;font-size:24px;padding:4px 5px;cursor:pointer;border-radius:8px}.chx-eg button:hover{background:#F2F4F8}.chx-eg.st button{font-size:40px;padding:4px 7px}'
+  + '#chx-toast{position:fixed;right:18px;bottom:88px;max-width:320px;background:#fff;border:1px solid var(--chx-line);border-left:5px solid var(--chx-main);border-radius:12px;box-shadow:0 10px 32px rgba(0,0,0,.25);padding:10px 14px;z-index:9002;cursor:pointer;display:none;font-size:13.5px;color:#1B2230}#chx-toast b{display:block;font-size:13px;color:var(--chx-main)}#chx-toast span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+  + '@media (max-width:640px){#chx-panel{right:0;left:0;bottom:0;top:0;width:100%;max-width:100%;height:100dvh;border-radius:0;border:0}#chx-bubble{right:14px;bottom:14px}#chx-toast{right:10px;left:10px;max-width:none;bottom:84px}.chx-m{max-width:88%}}';
+
+function chatBuildDom(){
+  if(chEl('chx-root')) return;
+  const st = document.createElement('style'); st.id = 'chx-style'; st.textContent = CHAT_CSS; document.head.appendChild(st);
+  const root = document.createElement('div'); root.id = 'chx-root'; root.setAttribute('data-i18n-skip', ''); root.setAttribute('translate', 'no');
+  root.innerHTML = '<button type="button" id="chx-bubble" onclick="chatToggle()" aria-label="Mensajes"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg><span id="chx-badge"></span></button>'
+    + '<div id="chx-panel" role="dialog" aria-label="Mensajes del equipo"></div><div id="chx-toast" onclick="chatToastClick()"></div>';
+  document.body.appendChild(root);
+  if(chEl('vsp-app')) { root.style.setProperty('--chx-main', '#6B1D45'); root.style.setProperty('--chx-dark', '#4A1230'); root.style.setProperty('--chx-soft', '#F7EEF3'); root.style.setProperty('--chx-line', '#D8B7C8'); }
+  document.addEventListener('keydown', chatKeyEsc);
+}
+function chatKeyEsc(e){ if(e.key === 'Escape' && CHAT.open && !CHAT.emoji) chatClose(); else if(e.key === 'Escape' && CHAT.emoji){ CHAT.emoji = false; chatPaintComposerExtras(); } }
+
+async function chatInit(){
+  if(CHAT.ready) return;
+  try{
+    if(!currentProfile || !['super_admin', 'admin', 'agent', 'atencion_cliente'].includes(currentProfile.role)) return;
+    const { data: { session } } = await sb.auth.getSession(); if(!session) return;
+    CHAT.me = session.user.id;
+  }catch(e){ return; }
+  chatBuildDom(); CHAT.ready = true;
+  await chatRefreshInbox(true);
+  if(CHAT.missing && !chIsAdmin()){ chatDestroy(); return; }
+  if(typeof sb.channel === 'function'){
+    try{ CHAT.ch = sb.channel('chx-' + CHAT.me).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, chatOnInsert).subscribe(); }catch(e){ CHAT.ch = null; }
+  }
+  clearInterval(CHAT.timer);
+  CHAT.timer = setInterval(() => { CHAT.tick++; if(document.hidden) return; if(CHAT.open || CHAT.tick % 3 === 0) chatRefreshInbox(); }, 8000);
+}
+function chatDestroy(){
+  try{ clearInterval(CHAT.timer); clearTimeout(CHAT.toastTimer); clearTimeout(CHAT.rt); }catch(e){}
+  try{ if(CHAT.ch && sb.removeChannel) sb.removeChannel(CHAT.ch); }catch(e){}
+  try{ document.removeEventListener('keydown', chatKeyEsc); }catch(e){}
+  ['chx-root', 'chx-style'].forEach(id => { const el = chEl(id); if(el) el.remove(); });
+  Object.assign(CHAT, { ready: false, open: false, view: 'inbox', inbox: [], contacts: null, thread: null, msgs: [], files: [], sel: new Set(), ch: null, timer: null, unread: 0, seen: {}, missing: false, emoji: false });
+}
+
+// ---------- Bandeja ----------
+async function chatRefreshInbox(first){
+  if(!CHAT.ready || CHAT.refreshing) return; CHAT.refreshing = true;
+  try{
+    const r = await sb.rpc('chat_inbox');
+    if(r.error){ if(chMissing(r.error)) CHAT.missing = true; chatPaintBadge(); if(CHAT.open) chatPaint(); return; }
+    CHAT.missing = false;
+    const prev = CHAT.seen, next = {};
+    CHAT.inbox = r.data || [];
+    let total = 0, toast = null;
+    CHAT.inbox.forEach(t => {
+      const viewing = CHAT.open && CHAT.view === 'thread' && CHAT.thread && CHAT.thread.thread_id === t.thread_id && !CHAT.readOnly;
+      next[t.thread_id] = t.unread || 0;
+      if(!viewing) total += (t.unread || 0);
+      if(!first && !viewing && (t.unread || 0) > (prev[t.thread_id] || 0) && t.last_sender !== CHAT.me) toast = t;
+    });
+    CHAT.seen = next; CHAT.unread = total;
+    chatPaintBadge();
+    if(toast) chatShowToast(toast);
+    const th = CHAT.thread && CHAT.inbox.find(x => x.thread_id === CHAT.thread.thread_id);
+    if(CHAT.open && CHAT.view === 'thread' && th && !CHAT.readOnly){
+      CHAT.thread = th;
+      const last = CHAT.msgs[CHAT.msgs.length - 1];
+      if(!last || new Date(th.last_message_at) > new Date(last.created_at)) await chatLoadNew();
+    } else if(CHAT.open && CHAT.view === 'inbox') chatPaintBody();
+  }catch(e){ console.error('chat_inbox:', e); }
+  CHAT.refreshing = false;
+}
+function chatPaintBadge(){
+  const b = chEl('chx-badge'); if(!b) return;
+  b.textContent = CHAT.unread > 99 ? '99+' : CHAT.unread; b.style.display = CHAT.unread ? 'flex' : 'none';
+}
+function chatShowToast(t){
+  const el = chEl('chx-toast'); if(!el) return;
+  el.dataset.thread = t.thread_id;
+  el.innerHTML = '<b>' + chEsc(t.kind === 'group' ? chTitle(t) : (t.last_sender_name || chTitle(t))) + '</b><span>' + chEsc(chPreview(t)) + '</span>';
+  el.style.display = CHAT.open ? 'none' : 'block';
+  clearTimeout(CHAT.toastTimer); CHAT.toastTimer = setTimeout(() => { el.style.display = 'none'; }, 7000);
+}
+function chatToastClick(){
+  const el = chEl('chx-toast'); if(!el) return; el.style.display = 'none';
+  const th = CHAT.inbox.find(x => x.thread_id === el.dataset.thread);
+  chatOpen(); if(th) chatOpenThread(th.thread_id);
+}
+function chatToggle(){ CHAT.open ? chatClose() : chatOpen(); }
+function chatOpen(){
+  CHAT.open = true; const p = chEl('chx-panel'); if(p) p.classList.add('on');
+  const t = chEl('chx-toast'); if(t) t.style.display = 'none';
+  const b = chEl('chx-bubble'); if(b && window.innerWidth <= 640) b.style.display = 'none';
+  if(CHAT.view === 'thread' && CHAT.thread) { chatPaint(); chatLoadNew(); } else { CHAT.view = 'inbox'; chatPaint(); }
+  chatRefreshInbox();
+}
+function chatClose(){
+  CHAT.open = false; CHAT.emoji = false; const p = chEl('chx-panel'); if(p) p.classList.remove('on');
+  const b = chEl('chx-bubble'); if(b) b.style.display = 'flex';
+  chatPaintBadge();
+}
+
+// ---------- Pantallas ----------
+function chatPaint(){
+  const p = chEl('chx-panel'); if(!p) return;
+  let head = '', body = '', foot = '';
+  const x = (act, label, ic) => '<button type="button" class="chx-ib" onclick="' + act + '" title="' + label + '">' + ic + '</button>';
+  if(CHAT.view === 'inbox'){
+    head = '<h4>Mensajes</h4>' + (CHAT.missing ? '' : x('chatNew()', 'Nuevo mensaje', '＋ Nuevo')) + (chIsAdmin() && !CHAT.missing ? x('chatAdminOpen()', 'Historial de todas las conversaciones', 'Historial') : '') + x('chatClose()', 'Cerrar', '✕');
+    body = '<div class="chx-search"><input type="search" id="chx-q" placeholder="Buscar conversación…" value="' + chEsc(CHAT.q) + '" oninput="chatSearch(this.value)"></div><div id="chx-list"></div>';
+    foot = '<div class="chx-note">Los mensajes quedan guardados y las administradoras pueden revisarlos.</div>';
+  } else if(CHAT.view === 'new'){
+    head = x('chatBack()', 'Atrás', '←') + '<h4>' + (CHAT.adding ? 'Agregar al grupo' : 'Nuevo mensaje') + '</h4>' + x('chatClose()', 'Cerrar', '✕');
+    body = '<div class="chx-search"><input type="search" id="chx-cq" placeholder="Buscar a alguien del equipo…" oninput="chatContactSearch(this.value)"></div><div id="chx-sel"></div><div id="chx-clist"></div>';
+    foot = '<div class="chx-act" id="chx-newact"></div>';
+  } else if(CHAT.view === 'admin'){
+    head = x('chatBack()', 'Atrás', '←') + '<h4>Historial de conversaciones<small>Solo administradoras</small></h4>' + x('chatClose()', 'Cerrar', '✕');
+    body = '<div class="chx-search"><input type="search" id="chx-aq" placeholder="Buscar por persona o palabra…" value="' + chEsc(CHAT.adminQ) + '" oninput="chatAdminSearch(this.value)"></div><div id="chx-alist"></div>';
+  } else if(CHAT.view === 'thread' && CHAT.thread){
+    const th = CHAT.thread;
+    const ttl = CHAT.readOnly ? chAdminTitle(th) : chTitle(th);
+    const sub = th.kind === 'group' ? (th.members || []).map(m => m.id === CHAT.me ? 'Tú' : String(m.name || '').split(' ')[0]).join(', ') : (chRole((chOthers(th)[0] || {}).role) || '');
+    head = x(CHAT.readOnly ? 'chatAdminOpen()' : 'chatBackToInbox()', 'Atrás', '←') + '<h4>' + chEsc(ttl) + '<small>' + chEsc(sub) + '</small></h4>'
+      + (!CHAT.readOnly && th.kind === 'group' && th.is_owner ? x('chatAddOpen()', 'Agregar personas', '＋') : '') + x('chatClose()', 'Cerrar', '✕');
+    body = (CHAT.readOnly ? '<div class="chx-ro">Vista de administradora: solo lectura</div>' : '') + '<div id="chx-msgs"></div>';
+    foot = CHAT.readOnly ? '' : '<div class="chx-comp"><div id="chx-pf" class="chx-pf"></div><div id="chx-emo"></div>'
+      + '<div class="chx-in"><button type="button" class="chx-tool" title="Adjuntar fotos o documentos" onclick="chEl(\'chx-file\').click()">📎</button><input type="file" id="chx-file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.heic" style="display:none" onchange="chatPickFiles(this)">'
+      + '<button type="button" class="chx-tool" title="Emojis y stickers" onclick="chatToggleEmoji()">😊</button>'
+      + '<textarea id="chx-ta" rows="1" placeholder="Escribe un mensaje…" oninput="chatAutoGrow(this)" onkeydown="chatKeyDown(event)" onpaste="chatPaste(event)"></textarea>'
+      + '<button type="button" class="chx-send" id="chx-send" title="Enviar" onclick="chatSend()">➤</button></div></div>';
+  }
+  p.innerHTML = '<div class="chx-head">' + head + '</div>' + (CHAT.missing && CHAT.view === 'inbox' ? '<div class="chx-body"><div class="chx-warn">El chat todavía no está activado. Falta correr <b>migracion_chat_interno.sql</b> en Supabase.</div></div>' : '<div class="chx-body" id="chx-bodywrap" style="' + (CHAT.view === 'thread' ? 'display:flex;flex-direction:column;overflow:hidden;' : '') + '">' + body + '</div>') + foot;
+  if(CHAT.view === 'inbox') chatPaintBody();
+  else if(CHAT.view === 'new'){ chatPaintContacts(); chatPaintNewAct(); }
+  else if(CHAT.view === 'admin') chatPaintAdmin();
+  else if(CHAT.view === 'thread'){ chatPaintMsgs(true); chatPaintComposerExtras(); const ta = chEl('chx-ta'); if(ta && window.innerWidth > 640) ta.focus(); }
+}
+function chatPaintBody(){
+  const el = chEl('chx-list'); if(!el) return;
+  const q = (CHAT.q || '').toLowerCase().trim();
+  const list = CHAT.inbox.filter(t => !q || (chTitle(t) + ' ' + (t.last_body || '')).toLowerCase().includes(q));
+  el.innerHTML = list.length ? list.map(t => '<div class="chx-row" onclick="chatOpenThread(\'' + t.thread_id + '\')"><div class="chx-av' + (t.kind === 'group' ? ' g' : '') + '">' + (t.kind === 'group' ? '👥' : chEsc(chInitials(chTitle(t)))) + '</div><div class="chx-mid"><div class="chx-name"><span>' + chEsc(chTitle(t)) + '</span><span class="chx-t">' + chEsc(chListTime(t.last_message_at)) + '</span></div><div class="chx-prev"><span style="overflow:hidden;text-overflow:ellipsis;">' + chEsc(chPreview(t)) + '</span>' + (t.unread ? '<span class="chx-un">' + t.unread + '</span>' : '') + '</div></div></div>').join('')
+    : '<div class="chx-empty">' + (CHAT.inbox.length ? 'No encontré esa conversación.' : 'Todavía no tienes conversaciones.<br>Toca <b>＋ Nuevo</b> para escribirle a alguien del equipo.') + '</div>';
+}
+function chatSearch(v){ CHAT.q = v; chatPaintBody(); }
+function chatBack(){ if(CHAT.view === 'new' && CHAT.adding && CHAT.thread){ CHAT.adding = false; CHAT.view = 'thread'; chatPaint(); return; } CHAT.adding = false; CHAT.view = 'inbox'; CHAT.sel = new Set(); chatPaint(); }
+function chatBackToInbox(){ CHAT.view = 'inbox'; CHAT.thread = null; CHAT.msgs = []; CHAT.files = []; CHAT.emoji = false; chatPaint(); chatRefreshInbox(); }
+
+// ---------- Nuevo mensaje / grupo ----------
+async function chatNew(){
+  CHAT.view = 'new'; CHAT.adding = false; CHAT.sel = new Set(); CHAT.title = ''; chatPaint();
+  await chatLoadContacts();
+}
+async function chatLoadContacts(){
+  if(CHAT.contacts) { chatPaintContacts(); return; }
+  const r = await sb.rpc('chat_list_contacts');
+  if(r.error){ const el = chEl('chx-clist'); if(el) el.innerHTML = '<div class="chx-warn">' + chEsc(chMissing(r.error) ? 'Falta correr migracion_chat_interno.sql en Supabase.' : 'No se pudo cargar el equipo: ' + r.error.message) + '</div>'; return; }
+  CHAT.contacts = r.data || []; chatPaintContacts();
+}
+function chatContactSearch(v){ CHAT.cq = v; chatPaintContacts(); }
+function chatPaintContacts(){
+  const el = chEl('chx-clist'); if(!el) return;
+  if(!CHAT.contacts){ el.innerHTML = '<div class="chx-empty">Cargando…</div>'; return; }
+  const q = (CHAT.cq || '').toLowerCase().trim();
+  const exclude = CHAT.adding && CHAT.thread ? new Set((CHAT.thread.members || []).map(m => m.id)) : new Set();
+  const list = CHAT.contacts.filter(c => !exclude.has(c.id) && (!q || String(c.full_name || '').toLowerCase().includes(q) || chRole(c.role).toLowerCase().includes(q)));
+  el.innerHTML = list.length ? list.map(c => { const on = CHAT.sel.has(c.id); return '<div class="chx-row" onclick="chatToggleSel(\'' + c.id + '\')"><div class="chx-av">' + chEsc(chInitials(c.full_name)) + '</div><div class="chx-mid"><div class="chx-name"><span>' + chEsc(c.full_name || 'Sin nombre') + '</span></div><div class="chx-prev">' + chEsc(chRole(c.role) + (c.producer_code ? ' · ' + c.producer_code : '')) + '</div></div><div class="chx-ck' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</div></div>'; }).join('')
+    : '<div class="chx-empty">No hay nadie con ese nombre.</div>';
+  const s = chEl('chx-sel');
+  if(s) s.innerHTML = CHAT.sel.size ? '<div class="chx-chips">' + Array.from(CHAT.sel).map(id => { const c = (CHAT.contacts || []).find(x => x.id === id); return '<span class="chx-chip">' + chEsc(c ? String(c.full_name || '').split(' ')[0] : '?') + '<button type="button" onclick="chatToggleSel(\'' + id + '\')">✕</button></span>'; }).join('') + '</div>' : '';
+}
+function chatToggleSel(id){ if(CHAT.sel.has(id)) CHAT.sel.delete(id); else CHAT.sel.add(id); chatPaintContacts(); chatPaintNewAct(); }
+function chatPaintNewAct(){
+  const el = chEl('chx-newact'); if(!el) return; const n = CHAT.sel.size;
+  if(CHAT.adding){ el.innerHTML = '<button type="button" class="chx-btn" ' + (n ? '' : 'disabled') + ' onclick="chatAddMembers()">' + (n ? 'Agregar ' + n + (n === 1 ? ' persona' : ' personas') : 'Elige a quién agregar') + '</button>'; return; }
+  const keep = chEl('chx-gt') ? chEl('chx-gt').value : CHAT.title;
+  el.innerHTML = (n >= 2 ? '<input type="text" id="chx-gt" maxlength="80" placeholder="Nombre del grupo (opcional)" value="' + chEsc(keep) + '" oninput="CHAT.title=this.value">' : '')
+    + '<button type="button" class="chx-btn" ' + (n ? '' : 'disabled') + ' onclick="chatStartFromSel()">' + (n === 0 ? 'Elige a quién escribirle' : n === 1 ? 'Abrir chat' : 'Crear grupo (tú + ' + n + ')') + '</button>';
+}
+async function chatStartFromSel(){
+  if(CHAT.busy || !CHAT.sel.size) return; CHAT.busy = true;
+  try{
+    const ids = Array.from(CHAT.sel);
+    const r = ids.length === 1 ? await sb.rpc('chat_start_direct', { p_user: ids[0] }) : await sb.rpc('chat_create_group', { p_title: (CHAT.title || '').trim() || null, p_users: ids });
+    if(r.error) throw r.error;
+    CHAT.sel = new Set(); CHAT.title = ''; CHAT.busy = false;
+    await chatRefreshInbox(); await chatOpenThread(r.data);
+  }catch(e){ CHAT.busy = false; chatAlert('No se pudo abrir el chat: ' + ((e && e.message) || e)); }
+}
+function chatAddOpen(){ if(!CHAT.thread) return; CHAT.view = 'new'; CHAT.adding = true; CHAT.sel = new Set(); chatPaint(); chatLoadContacts(); }
+async function chatAddMembers(){
+  if(CHAT.busy || !CHAT.sel.size || !CHAT.thread) return; CHAT.busy = true;
+  try{
+    const r = await sb.rpc('chat_add_members', { p_thread: CHAT.thread.thread_id, p_users: Array.from(CHAT.sel) }); if(r.error) throw r.error;
+    CHAT.sel = new Set(); CHAT.adding = false; CHAT.busy = false;
+    await chatRefreshInbox(); await chatOpenThread(CHAT.thread.thread_id);
+  }catch(e){ CHAT.busy = false; chatAlert('No se pudo agregar: ' + ((e && e.message) || e)); }
+}
+function chatAlert(t){ const p = chEl('chx-panel'); if(!p) return; let w = chEl('chx-alert'); if(!w){ w = document.createElement('div'); w.id = 'chx-alert'; w.className = 'chx-warn'; p.insertBefore(w, p.children[1] || null); } w.textContent = t; clearTimeout(w._t); w._t = setTimeout(() => { if(w.parentNode) w.remove(); }, 7000); }
+
+// ---------- Conversación ----------
+async function chatOpenThread(id){
+  const th = CHAT.inbox.find(t => t.thread_id === id); if(!th) return;
+  CHAT.readOnly = false; CHAT.thread = th; CHAT.view = 'thread'; CHAT.msgs = []; CHAT.files = []; CHAT.emoji = false; CHAT.hasMore = false;
+  chatPaint();
+  await chatLoadLatest();
+}
+async function chatLoadLatest(){
+  const th = CHAT.thread; if(!th) return;
+  const r = await sb.from('chat_messages').select('*').eq('thread_id', th.thread_id).order('created_at', { ascending: false }).limit(61);
+  if(r.error){ chatAlert('No se pudieron cargar los mensajes: ' + r.error.message); return; }
+  const rows = r.data || []; CHAT.hasMore = rows.length > 60; CHAT.msgs = rows.slice(0, 60).reverse();
+  chatPaintMsgs(true);
+  if(!CHAT.readOnly) chatMarkRead();
+}
+async function chatLoadOlder(){
+  const th = CHAT.thread; if(!th || !CHAT.msgs.length) return;
+  const r = await sb.from('chat_messages').select('*').eq('thread_id', th.thread_id).lt('created_at', CHAT.msgs[0].created_at).order('created_at', { ascending: false }).limit(61);
+  if(r.error) return; const rows = r.data || []; CHAT.hasMore = rows.length > 60;
+  const box = chEl('chx-msgs'), h0 = box ? box.scrollHeight : 0;
+  CHAT.msgs = rows.slice(0, 60).reverse().concat(CHAT.msgs); chatPaintMsgs(false);
+  if(box) box.scrollTop = box.scrollHeight - h0;
+}
+async function chatLoadNew(){
+  const th = CHAT.thread; if(!th || CHAT.readOnly) return;
+  const last = CHAT.msgs[CHAT.msgs.length - 1];
+  let q = sb.from('chat_messages').select('*').eq('thread_id', th.thread_id);
+  if(last) q = q.gt('created_at', last.created_at);
+  const r = await q.order('created_at', { ascending: true }).limit(100);
+  if(r.error || !(r.data || []).length){ if(!last && !r.error) chatPaintMsgs(true); return; }
+  chatAddMsgs(r.data); chatMarkRead();
+}
+function chatAddMsgs(rows){
+  const have = new Set(CHAT.msgs.map(m => m.id)); let added = false;
+  (rows || []).forEach(m => { if(!have.has(m.id)){ CHAT.msgs.push(m); have.add(m.id); added = true; } });
+  if(added){ CHAT.msgs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); const box = chEl('chx-msgs'); const near = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 140; chatPaintMsgs(near); }
+}
+function chatMarkRead(){
+  const th = CHAT.thread; if(!th || CHAT.readOnly) return;
+  th.unread = 0; CHAT.seen[th.thread_id] = 0;
+  sb.rpc('chat_mark_read', { p_thread: th.thread_id }).then(() => {}, () => {});
+  CHAT.unread = CHAT.inbox.reduce((s, t) => s + (t.thread_id === th.thread_id ? 0 : (t.unread || 0)), 0); chatPaintBadge();
+}
+function chatOnInsert(p){
+  try{
+    const m = p && p.new; if(!m) return;
+    if(CHAT.open && CHAT.view === 'thread' && CHAT.thread && CHAT.thread.thread_id === m.thread_id && !CHAT.readOnly){ chatAddMsgs([m]); if(m.sender_id !== CHAT.me) chatMarkRead(); }
+    clearTimeout(CHAT.rt); CHAT.rt = setTimeout(() => chatRefreshInbox(), 350);
+  }catch(e){}
+}
+function chatMsgHtml(m, prev, grp){
+  if(m.kind === 'system') return '<div class="chx-sys">' + chEsc(m.body) + '</div>';
+  const me = m.sender_id === CHAT.me, mem = (CHAT.thread.members || []).find(x => x.id === m.sender_id);
+  const big = chBigEmoji(m.body) && !(m.attachments || []).length;
+  const atts = (m.attachments || []).map(a => chIsImg(a) ? '<img class="chx-img" data-path="' + chEsc(a.path) + '" alt="' + chEsc(a.name) + '" onclick="chatOpenFile(\'' + chEsc(a.path).replace(/'/g, '') + '\')">' : '<div class="chx-file" onclick="chatOpenFile(\'' + chEsc(a.path).replace(/'/g, '') + '\')">📄 <span>' + chEsc(a.name) + (a.size ? ' · ' + chBytes(a.size) : '') + '</span></div>').join('');
+  return '<div class="chx-m ' + (me ? 'me' : 'ot') + (big ? ' big' : '') + '">' + (!me && (grp || CHAT.readOnly) ? '<span class="chx-who">' + chEsc(mem ? mem.name : 'Alguien') + '</span>' : (CHAT.readOnly && me ? '' : '')) + atts + (m.body ? chLinkify(chEsc(m.body)) : '') + '<span class="chx-tm">' + chEsc(chTime(m.created_at)) + '</span></div>';
+}
+function chatPaintMsgs(toBottom){
+  const box = chEl('chx-msgs'); if(!box || !CHAT.thread) return;
+  const grp = CHAT.thread.kind === 'group'; let h = '', lastDay = null;
+  if(CHAT.hasMore) h += '<button type="button" class="chx-more" onclick="chatLoadOlder()">Ver mensajes anteriores</button>';
+  if(!CHAT.msgs.length) h += '<div class="chx-empty">' + (CHAT.readOnly ? 'Sin mensajes.' : 'Escribe el primer mensaje 👋') + '</div>';
+  CHAT.msgs.forEach(m => { const d = chDay(m.created_at); if(d !== lastDay){ h += '<div class="chx-day">' + chEsc(chDayLabel(m.created_at)) + '</div>'; lastDay = d; } h += chatMsgHtml(m, null, grp); });
+  box.innerHTML = h; chatFillImages();
+  if(toBottom) box.scrollTop = box.scrollHeight;
+}
+async function chatSigned(path){
+  const c = CHAT.urls[path]; if(c && c.exp > Date.now()) return c.url;
+  const r = await sb.storage.from('chat-files').createSignedUrl(path, 3600); if(r.error || !r.data) throw (r.error || new Error('sin acceso'));
+  CHAT.urls[path] = { url: r.data.signedUrl, exp: Date.now() + 50 * 60000 }; return r.data.signedUrl;
+}
+function chatFillImages(){
+  document.querySelectorAll('#chx-msgs img.chx-img[data-path]:not([src])').forEach(img => {
+    chatSigned(img.getAttribute('data-path')).then(u => { img.src = u; const box = chEl('chx-msgs'); if(box && box.dataset.stick) box.scrollTop = box.scrollHeight; }, () => { img.alt = 'No se pudo cargar la imagen'; });
+  });
+}
+async function chatOpenFile(path){
+  const w = window.open('', '_blank');
+  try{ const u = await chatSigned(path); if(w){ w.opener = null; w.location = u; } else window.open(u, '_blank', 'noopener'); }
+  catch(e){ if(w) w.close(); chatAlert('No se pudo abrir el archivo: ' + ((e && e.message) || e)); }
+}
+
+// ---------- Escribir y enviar ----------
+function chatAutoGrow(t){ t.style.height = 'auto'; t.style.height = Math.min(110, t.scrollHeight) + 'px'; }
+function chatKeyDown(e){ if(e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)){ e.preventDefault(); chatSend(); } }
+function chatPickFiles(inp){ chatAddFiles(Array.from(inp.files || [])); inp.value = ''; }
+function chatPaste(e){ const fs = Array.from((e.clipboardData && e.clipboardData.files) || []); if(fs.length){ e.preventDefault(); chatAddFiles(fs); } }
+function chatAddFiles(list){
+  list.forEach(f => { if(!CHAT.files.some(x => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified)) CHAT.files.push(f); });
+  if(CHAT.files.length > CHAT_MAX_FILES){ CHAT.files = CHAT.files.slice(0, CHAT_MAX_FILES); chatAlert('Máximo ' + CHAT_MAX_FILES + ' archivos por mensaje.'); }
+  chatPaintComposerExtras();
+}
+function chatRemoveFile(i){ CHAT.files.splice(i, 1); chatPaintComposerExtras(); }
+function chatPaintComposerExtras(){
+  const pf = chEl('chx-pf'); if(pf) pf.innerHTML = CHAT.files.map((f, i) => '<span class="chx-chip">' + (/^image\//.test(f.type) ? '🖼️' : '📄') + ' <span>' + chEsc(f.name) + '</span> <small>' + chBytes(f.size) + '</small><button type="button" onclick="chatRemoveFile(' + i + ')">✕</button></span>').join('');
+  const em = chEl('chx-emo'); if(!em) return;
+  if(!CHAT.emoji){ em.innerHTML = ''; em.className = ''; return; }
+  em.className = 'chx-emo';
+  const tabs = CHAT_EMOJI.map((t, i) => '<button type="button" class="' + (CHAT.emojiTab === i ? 'on' : '') + '" onclick="chatEmojiTab(' + i + ')">' + t[0] + '</button>').join('') + '<button type="button" class="' + (CHAT.emojiTab === 99 ? 'on' : '') + '" onclick="chatEmojiTab(99)" title="Stickers">🎉✨</button>';
+  const grid = CHAT.emojiTab === 99 ? '<div class="chx-eg st">' + CHAT_STICKERS.map(s => '<button type="button" onclick="chatSendSticker(\'' + s + '\')">' + s + '</button>').join('') + '</div>'
+    : '<div class="chx-eg">' + CHAT_EMOJI[CHAT.emojiTab][1].split(' ').map(s => '<button type="button" onclick="chatInsertEmoji(\'' + s + '\')">' + s + '</button>').join('') + '</div>';
+  em.innerHTML = '<div class="chx-etabs">' + tabs + '</div>' + grid;
+}
+function chatToggleEmoji(){ CHAT.emoji = !CHAT.emoji; chatPaintComposerExtras(); }
+function chatEmojiTab(i){ CHAT.emojiTab = i; chatPaintComposerExtras(); }
+function chatInsertEmoji(s){ const ta = chEl('chx-ta'); if(!ta) return; const a = ta.selectionStart || 0, b = ta.selectionEnd || 0; ta.value = ta.value.slice(0, a) + s + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + s.length; chatAutoGrow(ta); }
+function chatSendSticker(s){ CHAT.emoji = false; chatPaintComposerExtras(); chatSend(s); }
+async function chatSend(stickerText){
+  const th = CHAT.thread; if(!th || CHAT.readOnly || CHAT.busy) return;
+  const ta = chEl('chx-ta'); const body = (typeof stickerText === 'string' ? stickerText : (ta ? ta.value : '')).trim();
+  const files = typeof stickerText === 'string' ? [] : CHAT.files.slice();
+  if(!body && !files.length) return;
+  if(body.length > 4000){ chatAlert('El mensaje es muy largo (máximo 4000 letras).'); return; }
+  const big = files.find(f => f.size > CHAT_FILE_MAX_MB * 1024 * 1024);
+  if(big){ chatAlert('«' + big.name + '» pesa más de ' + CHAT_FILE_MAX_MB + ' MB. Quítalo o manda uno más liviano.'); return; }
+  CHAT.busy = true; const sb_ = chEl('chx-send'); if(sb_) sb_.disabled = true;
+  const done = [];
+  try{
+    for(let i = 0; i < files.length; i++){
+      const f = files[i], path = th.thread_id + '/' + Date.now() + '_' + (i + 1) + '_' + f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const up = await sb.storage.from('chat-files').upload(path, f, { contentType: f.type || undefined });
+      if(up.error) throw new Error(/bucket not found|row-level security|policy|not authorized/i.test(up.error.message || '') ? 'Falta activar el chat de archivos: corre migracion_chat_interno.sql en Supabase.' : 'No se pudo subir «' + f.name + '»: ' + up.error.message);
+      done.push({ name: f.name, path, type: f.type || '', size: f.size });
+    }
+    const ins = await sb.from('chat_messages').insert({ thread_id: th.thread_id, sender_id: CHAT.me, body, attachments: done }).select('*').single();
+    if(ins.error) throw ins.error;
+    if(typeof stickerText !== 'string'){ if(ta){ ta.value = ''; chatAutoGrow(ta); } CHAT.files = []; }
+    CHAT.emoji = false; chatPaintComposerExtras();
+    chatAddMsgs([ins.data]); const box = chEl('chx-msgs'); if(box) box.scrollTop = box.scrollHeight;
+    chatRefreshInbox();
+  }catch(e){
+    try{ if(done.length) await sb.storage.from('chat-files').remove(done.map(d => d.path)); }catch(x){}
+    chatAlert((e && e.message) || 'No se pudo enviar.');
+  }
+  CHAT.busy = false; const s2 = chEl('chx-send'); if(s2) s2.disabled = false;
+}
+
+// ---------- Historial (solo administradoras) ----------
+async function chatAdminOpen(){ CHAT.view = 'admin'; CHAT.readOnly = false; CHAT.thread = null; chatPaint(); await chatAdminLoad(); }
+async function chatAdminLoad(){
+  const r = await sb.rpc('chat_admin_threads', { p_q: (CHAT.adminQ || '').trim() || null, p_limit: 200 });
+  const el = chEl('chx-alist'); if(!el) return;
+  if(r.error){ el.innerHTML = '<div class="chx-warn">' + chEsc('No se pudo cargar el historial: ' + r.error.message) + '</div>'; return; }
+  CHAT.adminList = r.data || []; chatPaintAdmin();
+}
+let chatAdminTimer = null;
+function chatAdminSearch(v){ CHAT.adminQ = v; clearTimeout(chatAdminTimer); chatAdminTimer = setTimeout(chatAdminLoad, 300); }
+function chatPaintAdmin(){
+  const el = chEl('chx-alist'); if(!el) return;
+  el.innerHTML = CHAT.adminList.length ? CHAT.adminList.map(t => '<div class="chx-row" onclick="chatAdminThread(\'' + t.thread_id + '\')"><div class="chx-av' + (t.kind === 'group' ? ' g' : '') + '">' + (t.kind === 'group' ? '👥' : '💬') + '</div><div class="chx-mid"><div class="chx-name"><span>' + chEsc(chAdminTitle(t)) + '</span><span class="chx-t">' + chEsc(chListTime(t.last_message_at)) + '</span></div><div class="chx-prev"><span style="overflow:hidden;text-overflow:ellipsis;">' + chEsc((t.last_sender_name ? String(t.last_sender_name).split(' ')[0] + ': ' : '') + (t.last_body || (t.last_files ? '📎 Archivo' : ''))) + '</span><span class="chx-t">' + t.message_count + ' msj</span></div></div></div>').join('')
+    : '<div class="chx-empty">No hay conversaciones' + (CHAT.adminQ ? ' con eso.' : ' todavía.') + '</div>';
+}
+async function chatAdminThread(id){
+  const t = CHAT.adminList.find(x => x.thread_id === id); if(!t) return;
+  CHAT.readOnly = true; CHAT.thread = t; CHAT.view = 'thread'; CHAT.msgs = []; CHAT.hasMore = false; chatPaint(); await chatLoadLatest();
+}
+// ===== CHAT-SHARED-END =====
+
 // ===== VIDASALUD-LINK-END =====
 
 // ===== PAGINA-UI-START =====
@@ -24409,6 +24828,7 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
 
   async function logout(){
     try{ stopRealtime(); }catch(e){}
+    try{ chatDestroy(); }catch(e){}
     await sb.auth.signOut();
     showView('login');
   }
