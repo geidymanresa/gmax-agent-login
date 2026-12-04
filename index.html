@@ -1290,7 +1290,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
           </div>
           <div class="sub" id="rn-prem-preview" style="margin:-6px 0 10px; font-size:12.5px;"></div>
           <div class="form-row"><label>Nuevo número de póliza <span class="sub" style="font-weight:400;">(solo si cambió)</span></label><input type="text" id="rn-newnumber" placeholder="Dejar vacío = el mismo"></div>
-          <div class="form-row"><label>Tarjeta de seguro / ID card con las fechas nuevas <span style="color:#C23B3B;">*</span> <span class="sub" style="font-weight:400;">(obligatoria · foto o PDF · si tiene varios vehículos, elige todas las tarjetas a la vez)</span></label><input type="file" id="rn-card" accept="image/*,.pdf" multiple><div id="rn-card-list" class="sub" style="margin-top:6px;"></div></div>
+          <div class="form-row"><label><span id="rn-card-label">Tarjetas de seguro (ID cards) con las fechas nuevas</span> <span style="color:#C23B3B;">*</span> <span class="sub" id="rn-card-hint" style="font-weight:400;">(obligatorias · foto o PDF · si hay una tarjeta por vehículo, elige todas a la vez)</span></label><input type="file" id="rn-card" accept="image/*,.pdf,.heic,.doc,.docx" multiple><div id="rn-card-list" class="sub" style="margin-top:6px;"></div></div>
           <p class="sub" style="margin-top:0;">La nueva fecha efectiva empieza igual que la fecha de expiración anterior (puedes cambiarla). Los pagos del nuevo periodo caen el mismo día de la fecha efectiva. La tarjeta se guarda en Documentos del cliente. La póliza sigue activa y vuelve a entrar a los recordatorios de pago y de revisión.</p>
           <div style="display:flex; gap:10px; margin-top:6px; flex-wrap:wrap;">
             <button type="button" class="btn-primary" style="width:auto; padding:11px 20px;" onclick="confirmPolicyRenewed()">✅ Confirmar renovación</button>
@@ -1987,11 +1987,11 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
                 <div class="form-row-2">
                   <div class="form-row">
                     <label>Tipo de seguro</label>
-                    <select id="nc-act-tipo" onchange="toggleOtherProductActiva()">
+                    <select id="nc-act-tipo" onchange="toggleOtherProductActiva(); renderActDocs('nc-act')">
                       <option value="">—</option>
                       <option value="__otro__">Otro (agregar nuevo producto)</option>
                     </select>
-                    <input type="text" id="nc-act-tipo-otro" placeholder="Nombre del nuevo producto" style="margin-top:8px; display:none;">
+                    <input type="text" id="nc-act-tipo-otro" placeholder="Nombre del nuevo producto" style="margin-top:8px; display:none;" oninput="renderActDocs('nc-act')">
                   </div>
                   <div class="form-row">
                     <label>Compañía aseguradora</label>
@@ -2039,6 +2039,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
                   <label>Notas de la póliza</label>
                   <textarea id="nc-act-notas" rows="2" style="width:100%; padding:12px; border:1.5px solid var(--line); border-radius:10px; font-family:inherit;"></textarea>
                 </div>
+                <div id="nc-act-docs"></div>
                 </div>
               </div>
 
@@ -2266,6 +2267,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
                   <label>Póliza sobre la que aplica</label>
                   <select id="tx-poliza" onchange="onServicePolicyChange()"><option value="">—</option></select>
                 </div>
+                <div id="tx-endosoDocsBlock" style="display:none;"></div>
                 <div class="form-row" id="tx-endosoSubtipoRow" style="display:none; background:#F7F5FC; border:1.5px solid #E1D6F2; border-radius:10px; padding:14px 16px;">
                   <label style="color:#6B3FA0;">Tipo de endorso <span style="color:#C23B3B;">*obligatorio</span></label>
                   <p class="sub" style="margin:2px 0 10px;">Marca todo lo que aplique — se puede cambiar vehículos, conductores, cobertura e información al mismo tiempo.</p>
@@ -2558,7 +2560,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
           <!-- Pólizas -->
           <div class="dash-card">
-            <h4>Pólizas</h4>
+            <h4>Pólizas de seguros generales (P&amp;C)</h4>
             <p class="sub" id="cd-polizas-nota">Esta información solo la puede editar la administradora principal.</p>
             <div class="dash-table-wrap">
               <table class="dash-table">
@@ -2567,6 +2569,17 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
               </table>
             </div>
           </div>
+
+          <!-- ===== VIDASALUD-CARD-START ===== -->
+          <div class="dash-card" id="cd-vidaSaludCard" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <h4 style="margin:0;">❤️ Vida, salud y suplementarios</h4>
+              <button type="button" class="btn-primary" style="width:auto; padding:9px 18px; margin:0;" id="cd-vidaSaludNewBtn" onclick="vsNewCaseForClient(currentClientId)">Nuevo caso</button>
+            </div>
+            <p class="sub">Pólizas y casos de Salud del Mercado, Vida, Suplementarios y Medicare. Los datos del cliente son los mismos; aquí solo se separan de las pólizas de seguros generales. «Abrir» te lleva a la página de Vida y Salud.</p>
+            <div id="cd-vidaSaludList"></div>
+          </div>
+          <!-- ===== VIDASALUD-CARD-END ===== -->
 
           <!-- Pago automático con tarjeta (solo pólizas de Venture) -->
           <div class="dash-card" id="cd-autoPayCard" style="display:none;">
@@ -2750,16 +2763,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
             </div>
           </div>
 <!-- ===== TRUCKING-CARD-END ===== -->
-          <!-- ===== VIDASALUD-CARD-START ===== -->
-          <div class="dash-card" id="cd-vidaSaludCard" style="display:none;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-              <h4 style="margin:0;">❤️ Vida y Salud</h4>
-              <button type="button" class="btn-primary" style="width:auto; padding:9px 18px; margin:0;" id="cd-vidaSaludNewBtn" onclick="vsNewCaseForClient(currentClientId)">Nuevo caso</button>
-            </div>
-            <p class="sub">Salud del Mercado, Vida, Suplementarios y Medicare de este cliente. «Abrir» te lleva a la página de Vida y Salud.</p>
-            <div id="cd-vidaSaludList"></div>
-          </div>
-          <!-- ===== VIDASALUD-CARD-END ===== -->
+
 
           <!-- Editar cotización — visible solo para la administradora suprema por ahora -->
           <div class="dash-card" id="cd-editQuoteCard" style="display:none;">
@@ -2983,6 +2987,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
                   <option value="Identificación">Identificación</option>
                   <option value="Foto de vehículo">Foto de vehículo</option>
                   <option value="Foto de propiedad">Foto de propiedad</option>
+                  <option value="ID cards">ID cards</option>
                   <option value="Tarjeta de seguro / ID card">Tarjeta de seguro / ID card</option>
                   <option value="Póliza">Póliza</option>
                   <option value="Seguro previo">Seguro previo</option>
@@ -3135,6 +3140,10 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
                     <label>Fecha de renovación (automática)</label>
                     <input type="text" id="ec-act-expiracion" readonly style="background:#F5F6F8;">
                   </div>
+                </div>
+                <div id="ec-act-docsWrap" style="display:none;">
+                  <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; margin:6px 0;"><input type="checkbox" id="ec-act-esauto" onchange="renderActDocs('ec-act')" style="width:auto; margin:0;"> Es una póliza de auto / moto (pide las ID cards además de la póliza)</label>
+                  <div id="ec-act-docs"></div>
                 </div>
                 <p class="sub" id="ec-activaPoliza-yaExiste" style="display:none; margin:0;">Este cliente ya tiene una póliza registrada — para editarla usa la sección "Pólizas" de su perfil.</p>
               </div>
@@ -6319,6 +6328,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     block.style.display = (status === 'activo' && isAdmin) ? 'block' : 'none';
     document.getElementById('ec-activaPoliza-fields').style.display = (status === 'activo' && isAdmin && !alreadyHasPolicy) ? 'block' : 'none';
     document.getElementById('ec-activaPoliza-yaExiste').style.display = (status === 'activo' && isAdmin && alreadyHasPolicy) ? 'block' : 'none';
+    { const w = document.getElementById('ec-act-docsWrap'); if(w){ const on = status === 'activo' && isAdmin && !alreadyHasPolicy; w.style.display = on ? 'block' : 'none'; if(on) renderActDocs('ec-act'); } }
     if(status === 'activo' && isAdmin && !alreadyHasPolicy) populateCompanyDropdown();
   }
 
@@ -7049,6 +7059,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
   function toggleNewClientRegistrationMode(){
     const mode = document.querySelector('input[name="nc-registro-tipo"]:checked').value;
     document.getElementById('nc-activaBlock').style.display = mode === 'activa' ? 'block' : 'none';
+    try{ renderActDocs('nc-act'); }catch(e){}
     // «Cotizar o cobrar ahora»: se guarda al cliente y se abre el formulario real de Nueva póliza
     const note = document.getElementById('nc-venderPolizaNote'); if(note && !venderPolizaMode) note.style.display = mode === 'cotizar' ? 'block' : 'none';
     const btn = document.getElementById('nc-submitBtn');
@@ -7088,6 +7099,11 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       showMsg('newClientMsg','error',msg);
       document.getElementById('newClientMsg').scrollIntoView({ behavior: 'smooth' });
       return;
+    }
+    // Póliza activa: documentos obligatorios (póliza; en auto también las ID cards).
+    if(!venderPolizaMode && document.querySelector('input[name="nc-registro-tipo"]:checked').value === 'activa'){
+      const ncDocErr = pdValidate('nc-act', actDocNeeds('nc-act'));
+      if(ncDocErr){ showMsg('newClientMsg','error', ncDocErr); document.getElementById('newClientMsg').scrollIntoView({ behavior: 'smooth' }); return; }
     }
     // Póliza activa con pago mensual: la fecha del primer pago tiene que ser válida, y la migración corrida.
     if(!venderPolizaMode && document.querySelector('input[name="nc-registro-tipo"]:checked').value === 'activa' && (parseFloat(document.getElementById('nc-act-pago').value) || 0) > 0){
@@ -7208,7 +7224,16 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
         notes: polNotas || null,
         created_by: session.user.id
       };
-      const { error: polError } = await sb.from('client_policies').insert(polPayload);
+      const { data: polRow, error: polError } = await sb.from('client_policies').insert(polPayload).select('id').single();
+      if(!polError){
+        const ncUp = await pdUpload('nc-act', actDocNeeds('nc-act'), inserted.id, polRow.id, polPayload.effective_date, mmddyyyyToISO(document.getElementById('nc-act-expiracion').value));
+        if(ncUp.error){
+          try{ await sb.from('client_policies').delete().eq('id', polRow.id); }catch(e){}
+          showMsg('newClientMsg','error','Cliente guardado, pero la póliza no se registró porque fallaron los documentos: ' + ncUp.error + ' Entra al cliente y regístrala de nuevo.');
+          await loadClients();
+          return;
+        }
+      }
       if(polError){
         showMsg('newClientMsg','error','Cliente guardado, pero no se pudo guardar la póliza: ' + polError.message);
         document.getElementById('newClientForm').reset();
@@ -7221,6 +7246,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       document.getElementById('newClientForm').reset();
       document.getElementById('nc-businessBlock').style.display = 'none';
       document.getElementById('nc-act-expiracion').value = '';
+      try{ renderActDocs('nc-act', true); }catch(e){}
       document.getElementById('nc-act-compania').style.display = 'none';
       document.getElementById('nc-act-tipo-otro').style.display = 'none';
       toggleNewClientRegistrationMode();
@@ -7520,6 +7546,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
                editar, restaurar, marcar cancelada directo, eliminar) vive en el
                menú de "⋯" para que la fila no se vea tan cargada de botones. -->
           ${!cancelled ? `<button class="btn-ghost" style="width:auto; padding:6px 10px;" title="Iniciar transacción sobre esta póliza (endorsement, pago asistido, cancelación o reinstalación)" onclick="quickTransactionFromPolicy('${p.id}')">⚡</button>` : ''}
+          <button type="button" class="btn-ghost" style="width:auto; padding:6px 10px;" title="Ver y descargar las ID cards de esta póliza" onclick="pdOpenCards('${p.id}')">🪪</button>
           <button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-weight:800; letter-spacing:1px;" title="Más opciones" onclick="togglePolicyMoreMenu(event, '${p.id}')">⋯</button>
         </td>
       </tr>
@@ -8120,6 +8147,8 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
         const ecFpCheck = validateFirstPayment('ec-act', true);
         if(ecFpCheck.error || !(await firstPaymentColumnReady())){ showMsg('clientDetailMsg','error', ecFpCheck.error || FIRST_PAY_MIGRATION_MSG); return; }
       }
+      const ecDocErr = pdValidate('ec-act', actDocNeeds('ec-act'));
+      if(ecDocErr){ showMsg('clientDetailMsg','error', ecDocErr); return; }
     }
 
     const tipo = document.getElementById('ec-tipo').value;
@@ -8230,8 +8259,9 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       const ecDeposito = parseFloat(document.getElementById('ec-act-deposito').value) || 0;
       const ecPagoMensual = parseFloat(pago) || 0;
       const ecTerminoMeses = parseInt(termino, 10) || 0;
-      const { error: polError } = await sb.from('client_policies').insert({
+      const { data: ecPolRow, error: polError } = await sb.from('client_policies').insert({
         client_id: currentClientId,
+        insurance_type: document.getElementById('ec-act-esauto') && document.getElementById('ec-act-esauto').checked ? 'auto_personal' : null,
         company_id: (companySelect && companySelect !== '__otra__') ? companySelect : null,
         company: companyNameSnapshot,
         policy_number: numero,
@@ -8242,9 +8272,15 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
         ...(ecPagoMensual > 0 ? { first_payment_date: mmddyyyyToISO(document.getElementById('ec-act-primer-pago').value.trim()) } : {}),
         effective_date: efectivaISO,
         created_by: session.user.id
-      });
+      }).select('id').single();
       if(polError) showMsg('clientDetailMsg','error','Los datos del cliente se guardaron, pero la póliza no se pudo guardar: ' + polError.message);
-      else await loadClientPolicies(currentClientId);
+      else {
+        const ecUp = await pdUpload('ec-act', actDocNeeds('ec-act'), currentClientId, ecPolRow.id, efectivaISO, mmddyyyyToISO(document.getElementById('ec-act-expiracion').value));
+        if(ecUp.error){
+          try{ await sb.from('client_policies').delete().eq('id', ecPolRow.id); }catch(e){}
+          showMsg('clientDetailMsg','error','Los datos del cliente se guardaron, pero la póliza no se registró porque fallaron los documentos: ' + ecUp.error + ' Vuelve a marcarlo Activo y súbelos de nuevo.');
+        } else await loadClientPolicies(currentClientId);
+      }
     }
 
     showMsg('clientDetailMsg','success','Cambios guardados.');
@@ -9016,6 +9052,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
   function resetTransactionForm(){
     document.getElementById('newTransactionForm').reset();
+    { const eb = document.getElementById('tx-endosoDocsBlock'); if(eb){ eb.dataset.key = ''; eb.innerHTML = ''; eb.style.display = 'none'; } }
     // Restaura la opción "Nueva Póliza" por si se había quitado en un inicio rápido anterior
     const tipoSelect = document.getElementById('tx-tipo');
     if(!tipoSelect.querySelector('option[value="nueva_poliza"]')){
@@ -9943,7 +9980,19 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
 
   function onDiscountChange(){ /* no afecta el cálculo, solo se usa al guardar */ }
 
+  function renderEndorsementDocs(){
+    const box = document.getElementById('tx-endosoDocsBlock'); if(!box) return;
+    const tipo = document.getElementById('tx-tipo').value, polId = (document.getElementById('tx-poliza') || {}).value;
+    if(tipo !== 'endorsement'){ box.style.display = 'none'; box.innerHTML = ''; box.dataset.key = ''; return; }
+    const pol = polId ? (currentClientPolicies || []).find(x => x.id === polId) : null;
+    const key = pol ? pol.id : 'none';
+    if(box.dataset.key === key && box.innerHTML) { box.style.display = 'block'; return; }   // no borrar lo que ya se eligió
+    box.dataset.key = key; box.style.display = 'block';
+    if(!pol){ box.innerHTML = '<p class="sub" style="margin:8px 0;">Elige la póliza: aquí te pediremos las ' + 'tarjetas nuevas (auto) o la póliza actualizada, obligatorias para emitir el recibo del endorsement.</p>'; return; }
+    box.innerHTML = pdBlockHtml('endo', pdNeeds('endorsement', pdIsVehicle(pol.insurance_type)), 'Documentos obligatorios para emitir el recibo del endorsement', pol.effective_date, pol.expiration_date);
+  }
   function onServicePolicyChange(){
+    renderEndorsementDocs();
     // Si ya se había elegido un subtipo de endorso, vuelve a evaluar la
     // sección de coberturas con el producto de la póliza recién elegida.
     if(document.getElementById('tx-endosoSubtipoRow').style.display !== 'none'){
@@ -10088,6 +10137,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     document.getElementById('tx-nuevaPolizaBlock').style.display = tipo === 'nueva_poliza' ? 'block' : 'none';
     document.getElementById('tx-servicioBlock').style.display = (tipo && tipo !== 'nueva_poliza') ? 'block' : 'none';
     document.getElementById('tx-endosoSubtipoRow').style.display = tipo === 'endorsement' ? 'block' : 'none';
+    renderEndorsementDocs();
 
     // Una cancelación no tiene costo — no se pide tarjeta ni método de pago,
     // solo (opcionalmente) un cargo que solo la administradora suprema puede fijar.
@@ -10948,8 +10998,19 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       created_by: session.user.id
     };
 
+    // Endorsement: las tarjetas nuevas (auto) o la póliza actualizada son obligatorias para emitir el recibo. Se suben antes de registrar.
+    let pdEndo = null;
+    if(tipo === 'endorsement'){
+      const polE = (currentClientPolicies || []).find(x => x.id === policyId);
+      const needsE = pdNeeds('endorsement', pdIsVehicle(polE && polE.insurance_type));
+      const errE = pdValidate('endo', needsE);
+      if(errE){ showMsg('newTransactionMsg', 'error', errE); return; }
+      pdEndo = await pdUpload('endo', needsE, currentClientId, policyId, polE && polE.effective_date, polE && polE.expiration_date);
+      if(pdEndo.error){ showMsg('newTransactionMsg', 'error', pdEndo.error + ' No se registró el endorsement.'); return; }
+    }
     const { data: insertedTx, error } = await sb.from('client_transactions').insert(payload).select().single();
     if(error){
+      if(pdEndo && pdEndo.undo) await pdEndo.undo();
       showMsg('newTransactionMsg','error','La transacción no se pudo registrar: ' + error.message);
       return;
     }
@@ -11103,6 +11164,7 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     document.getElementById('newTransactionForm').reset();
     resetNuevaPolizaPeople();
     document.getElementById('tx-resumen').style.display = 'none';
+    { const eb = document.getElementById('tx-endosoDocsBlock'); if(eb){ eb.dataset.key = ''; eb.innerHTML = ''; eb.style.display = 'none'; } }
     if(stripeCardElement) stripeCardElement.clear();
     await loadClientPolicies(currentClientId);
     await loadClientTransactions(currentClientId);
@@ -11247,25 +11309,25 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     if(!container) return;
     if(pendings.length === 0){ container.innerHTML = ''; return; }
 
-    container.innerHTML = pendings.map(t => `
+    window.__pdPending = {};
+    container.innerHTML = pendings.map(t => { const veh = pdIsVehicle(t.product); window.__pdPending[t.id] = pdNeeds('new', veh); return `
       <div class="dash-card" style="background:#FFF8EA; border:2px solid #E3B23C; margin-bottom:14px;">
-        <h4 style="margin-top:0; color:#8a6116;">⚠ Falta el número de póliza</h4>
+        <h4 style="margin-top:0; color:#8a6116;">⚠ Falta el número de póliza${veh ? ' y las ID cards' : ' y el documento de la póliza'}</h4>
         <p class="sub">
           Se cobró <strong>$${Number(t.total_reference || 0).toFixed(2)}</strong> por
           <strong>${INSURANCE_TYPE_LABELS[t.product] || t.product || 'un producto'}</strong>
           con <strong>${t.company_name || 'la aseguradora'}</strong> el ${formatDateUS(t.created_at?.split('T')[0])}.
-          Introduce el número de póliza para emitir el recibo.
+          Para emitir el recibo escribe el número de póliza y sube ${veh ? 'las tarjetas de seguro (ID cards) y el documento de la póliza' : 'el documento de la póliza'}.
         </p>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
-          <div class="form-row" style="margin-bottom:0; flex:1; min-width:200px;">
-            <label>Número de póliza</label>
-            <input type="text" id="pending-numero-${t.id}">
-          </div>
-          <button class="btn-primary" style="width:auto; padding:12px 22px;" onclick="issueReceipt('${t.id}','${t.policy_id}')">Emitir Recibo</button>
+        <div class="form-row" style="margin-bottom:0; max-width:420px;">
+          <label>Número de póliza <span style="color:#C23B3B;">*obligatorio</span></label>
+          <input type="text" id="pending-numero-${t.id}">
         </div>
+        ${pdBlockHtml('pend-' + t.id, window.__pdPending[t.id], 'Documentos obligatorios para emitir el recibo')}
+        <button class="btn-primary" style="width:auto; padding:12px 22px;" onclick="issueReceipt('${t.id}','${t.policy_id}')">Emitir Recibo</button>
         <div class="msg" id="pending-msg-${t.id}"></div>
       </div>
-    `).join('');
+    `; }).join('');
   }
 
   async function completePolicyNumberViaEdge(policyId, policyNumber, transactionId){
@@ -11297,8 +11359,19 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       showMsg('pending-msg-' + transactionId, 'error', 'Escribe el número de póliza.');
       return;
     }
+    const pdNeed = (window.__pdPending && window.__pdPending[transactionId]) || pdNeeds('new', false);
+    const pdErr = pdValidate('pend-' + transactionId, pdNeed);
+    if(pdErr){ showMsg('pending-msg-' + transactionId, 'error', pdErr); return; }
+    const issueBtn = document.querySelector('#cd-pendingTransactions button[onclick^="issueReceipt(\'' + transactionId + '\'"]'); if(issueBtn){ issueBtn.disabled = true; issueBtn.textContent = 'Guardando…'; }
+    const resetIssue = () => { if(issueBtn){ issueBtn.disabled = false; issueBtn.textContent = 'Emitir Recibo'; } };
+    // 1) los documentos van primero: si algo falla, no se emite el recibo
+    const pd = await pdFetchPolicyDates(policyId);
+    const upl = await pdUpload('pend-' + transactionId, pdNeed, currentClientId, policyId, pd.effective_date, pd.expiration_date);
+    if(upl.error){ resetIssue(); showMsg('pending-msg-' + transactionId, 'error', upl.error + ' No se emitió el recibo.'); return; }
+    // 2) número de póliza + recibo
     const { error } = await completePolicyNumberViaEdge(policyId, numero, transactionId);
     if(error){
+      await upl.undo(); resetIssue();
       showMsg('pending-msg-' + transactionId, 'error', 'No se pudo completar: ' + error.message);
       return;
     }
@@ -13306,6 +13379,9 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       document.getElementById('rn-newpay').value = '';
       document.getElementById('rn-newprem').value = '';
       document.getElementById('rn-card').value = ''; renewalCardListUpdate();
+      { const veh = pdIsVehicle(p.insurance_type); const l = document.getElementById('rn-card-label'), h = document.getElementById('rn-card-hint');
+        if(l) l.textContent = veh ? 'Tarjetas de seguro (ID cards) con las fechas nuevas' : 'Documento de la póliza renovada';
+        if(h) h.textContent = veh ? '(obligatorias · foto o PDF · si hay una tarjeta por vehículo, elige todas a la vez)' : '(obligatorio · PDF o foto de la póliza que mandó la aseguradora)'; }
       const prevMonthly = Number(p.monthly_payment) > 0, prevPrem = policyPremium(p);
       document.getElementById('rn-newpay').placeholder = prevMonthly ? 'Antes: $' + Number(p.monthly_payment).toFixed(2) : 'Vacío si paga en full';
       document.getElementById('rn-newprem').placeholder = prevPrem ? 'Antes: $' + prevPrem.toFixed(2) : '';
@@ -13370,9 +13446,10 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
     if(!parts){ showMsg('rn-msg', 'error', 'Escribe la prima total nueva' + (prevMonthly ? ' y la nueva mensualidad.' : '.')); return; }
     if(prevMonthly && !(parts.mon > 0)){ showMsg('rn-msg', 'error', 'Esta póliza pagaba mensual: escribe la nueva mensualidad.'); return; }
     if(parts.mon > 0 && parts.first <= 0){ showMsg('rn-msg', 'error', 'La prima total no alcanza para ' + parts.term + ' mensualidades de $' + parts.mon.toFixed(2) + '. Revisa la prima o la mensualidad.'); return; }
-    // Tarjeta de seguro con las fechas nuevas: obligatoria
+    // Tarjetas de seguro (auto) o documento de la póliza (lo demás), con las fechas nuevas: obligatorios
+    const renVeh = pdIsVehicle(p.insurance_type), renNeed = pdNeeds('renewal', renVeh)[0];
     const cardFiles = Array.from(document.getElementById('rn-card').files || []);
-    if(!cardFiles.length){ showMsg('rn-msg', 'error', 'Sube la tarjeta de seguro (ID card) con las fechas nuevas: es obligatoria. Si hay varios vehículos, sube una tarjeta por cada uno.'); return; }
+    if(!cardFiles.length){ showMsg('rn-msg', 'error', renVeh ? 'Sube las tarjetas de seguro (ID cards) con las fechas nuevas: es obligatorio. Si hay una tarjeta por vehículo, sube todas.' : 'Sube el documento de la póliza renovada: es obligatorio.'); return; }
     const tooBig = cardFiles.find(f => f.size > RENEWAL_CARD_MAX_MB * 1024 * 1024);
     if(tooBig){ showMsg('rn-msg', 'error', 'El archivo «' + tooBig.name + '» pesa más de ' + RENEWAL_CARD_MAX_MB + ' MB. Sube una foto más liviana o un PDF más pequeño.'); return; }
 
@@ -13408,8 +13485,8 @@ body.role-support .mc-tab-btn[data-mctab="documentos"], body.role-support .mc-ta
       uploadedPaths.push(cardPath);
       const ins = await sb.from('client_documents').insert({
         client_id: p.client_id, policy_id: p.id,
-        file_name: 'Tarjeta de seguro' + (cardFiles.length > 1 ? ' ' + (i + 1) + ' de ' + cardFiles.length : '') + ' (renovación ' + formatDateUS(newEff) + ') — ' + f.name,
-        storage_path: cardPath, category: 'Tarjeta de seguro / ID card', uploaded_by: session && session.user ? session.user.id : null
+        file_name: pdDocName(renNeed, i, cardFiles.length, newEff, newExp, f.name),
+        storage_path: cardPath, category: renNeed.cat, uploaded_by: session && session.user ? session.user.id : null
       }).select('id').single();
       if(ins.error){ await undoCards(); resetBtn(); showMsg('rn-msg', 'error', 'La tarjeta «' + f.name + '» se subió pero no se pudo guardar en Documentos: ' + ins.error.message + '. No se renovó nada.'); return; }
       insertedDocIds.push(ins.data.id);
@@ -22567,14 +22644,24 @@ async function vsLoadClientCard(clientId){
 function vsNewCaseForClient(clientId){ if(clientId) location.href = 'vida-salud.html?cliente=' + encodeURIComponent(clientId) + '&nuevo=1'; }
 // Los clientes que SOLO son de Vida y Salud (tienen casos allá y ninguna póliza de seguros generales aquí) se abren en la página de Vida y Salud,
 // no en la ficha del CRM. «Ver ficha» desde Vida y Salud trae ficha=1 y entra directo a la ficha del CRM.
+// ¿El texto del producto es de vida / salud / suplementario? (mismo criterio que la página de Vida y Salud)
+function vsIsLhProductText(text){
+  const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /medicare|medigap|dental|accident|hospital|indemniz|ataque al corazon|heart|cancer|anualidad|annuit|\biul\b|universal|entera|whole life|termino|term life|gastos finales|final expense|hipoteca|mortgage|\bvida\b|\blife\b|\baca\b|amaque|obamacare|marketplace|affordable care|salud|health|suplement|supplement/.test(t);
+}
 async function vsRedirectTarget(clientId){
   try{
     if(window.__vsForceFicha || !vsHasLicense()) return null;
-    const [c, p] = await Promise.all([
+    const [c, p, q, t] = await Promise.all([
       sb.from('lh_cases').select('id').eq('client_id', clientId).order('updated_at', { ascending: false }).limit(1),
-      sb.from('client_policies').select('id', { count: 'exact', head: true }).eq('client_id', clientId)
+      sb.from('client_policies').select('id', { count: 'exact', head: true }).eq('client_id', clientId),
+      sb.from('client_quotes').select('product, sold').eq('client_id', clientId).limit(200),
+      sb.from('client_transactions').select('id', { count: 'exact', head: true }).eq('client_id', clientId)
     ]);
     if(c.error || p.error || !(c.data || []).length || (p.count || 0) > 0) return null;
+    // Si además tiene una cotización de seguros generales (P&C) sin vender o movimientos de P&C, es un cliente mixto: se queda en el CRM principal.
+    if(!t.error && (t.count || 0) > 0) return null;
+    if(!q.error && (q.data || []).some(x => !x.sold && !vsIsLhProductText(x.product))) return null;
     return 'vida-salud.html?caso=' + encodeURIComponent(c.data[0].id);
   }catch(e){ return null; }
 }
@@ -23190,6 +23277,118 @@ async function chatAdminThread(id){
   CHAT.readOnly = true; CHAT.thread = t; CHAT.view = 'thread'; CHAT.msgs = []; CHAT.hasMore = false; chatPaint(); await chatLoadLatest();
 }
 // ===== CHAT-SHARED-END =====
+
+// ===== PD-DOCS-START =====
+// Documentos obligatorios de las pólizas de Property & Casualty:
+//   · Auto / moto (vehículos): ID cards (una o varias) + documento de la póliza. Endorsement y renovación: ID cards nuevas.
+//   · Cualquier otra póliza (casa, errores y omisiones, comercial…): documento de la póliza.
+// Todo se guarda en Documentos del cliente, ligado a la póliza, con la categoría «ID cards» o «Póliza» y las fechas de la vigencia en el nombre.
+const PD_MAX_FILES = 12, PD_FILE_MAX_MB = 15;
+const PD_ACCEPT = 'image/*,.pdf,.heic,.heif,.doc,.docx';
+function pdIsVehicle(x){ const s = String(x || ''); try{ return /auto|moto|vehic|veh[ií]culo|carro|truck|cami[oó]n/i.test(s) || productQualifiesForVehiclePhotos(s); }catch(e){ return /auto|moto/i.test(s); } }
+function pdNeeds(kind, vehicle){
+  const IDC = { key: 'idcards', cat: 'ID cards', label: 'Tarjetas de seguro (ID cards)', hint: 'Si la aseguradora da una tarjeta por cada vehículo, sube todas: puedes elegir varios archivos a la vez. Quedan en Documentos del cliente para enviárselas cuando las pida.' };
+  const POL = { key: 'policy', cat: 'Póliza', label: 'Documento de la póliza', hint: 'La póliza completa que mandó la aseguradora (declaraciones / dec page).' };
+  if(kind === 'endorsement') return vehicle ? [Object.assign({}, IDC, { label: 'Tarjetas de seguro NUEVAS (ID cards)', hint: 'Las tarjetas nuevas que emitió la aseguradora con este endorsement. Si hay una por vehículo, sube todas.' })] : [Object.assign({}, POL, { label: 'Póliza actualizada (con el endorsement)' })];
+  if(kind === 'renewal') return vehicle ? [Object.assign({}, IDC, { label: 'Tarjetas de seguro (ID cards) de la renovación', hint: 'Las tarjetas con las fechas nuevas. Si hay una por vehículo, sube todas.' })] : [Object.assign({}, POL, { label: 'Documento de la póliza renovada' })];
+  return vehicle ? [IDC, POL] : [POL];
+}
+function pdDatesText(start, end){ try{ return start && end ? formatDateUS(start) + ' – ' + formatDateUS(end) : (start ? formatDateUS(start) : ''); }catch(e){ return ''; } }
+function pdDocName(need, i, n, start, end, original){
+  const d = pdDatesText(start, end);
+  return need.cat + (d ? ' (' + d + ')' : '') + (n > 1 ? ' ' + (i + 1) + ' de ' + n : '') + ' — ' + original;
+}
+function pdBlockHtml(prefix, needs, title, start, end){
+  const d = pdDatesText(start, end);
+  return '<div id="' + prefix + '-pdbox" style="background:#FFF8EA; border:1.5px solid #E3B23C; border-radius:10px; padding:14px 16px; margin:12px 0;">'
+    + '<div style="font-weight:700; color:#8a6116; margin-bottom:4px;">' + escapeHtml(title || 'Documentos obligatorios') + '</div>'
+    + needs.map(n => '<div class="form-row" style="margin:10px 0 0;"><label>' + escapeHtml(n.label) + ' <span style="color:#C23B3B;">*obligatorio</span></label>'
+      + '<input type="file" id="' + prefix + '-' + n.key + '" multiple accept="' + PD_ACCEPT + '" onchange="pdListUpdate(\'' + prefix + '\',\'' + n.key + '\')">'
+      + '<div class="sub" style="margin:4px 0 0; font-size:12.5px;">' + escapeHtml(n.hint) + '</div><div class="sub" id="' + prefix + '-' + n.key + '-list" style="margin:4px 0 0; font-weight:600;"></div></div>').join('')
+    + '<div class="sub" id="' + prefix + '-pddates" style="margin:10px 0 0; font-size:12.5px;">' + (d ? 'Se guardan en Documentos del cliente con las fechas de la póliza: ' + escapeHtml(d) + '.' : 'Se guardan en Documentos del cliente con las fechas de la póliza.') + '</div></div>';
+}
+function pdListUpdate(prefix, key){
+  const inp = document.getElementById(prefix + '-' + key), box = document.getElementById(prefix + '-' + key + '-list'); if(!inp || !box) return;
+  const fs = Array.from(inp.files || []);
+  box.textContent = fs.length ? (fs.length === 1 ? '1 archivo: ' : fs.length + ' archivos: ') + fs.map(f => f.name).join(', ') : '';
+}
+function pdFiles(prefix, key){ const inp = document.getElementById(prefix + '-' + key); return inp ? Array.from(inp.files || []) : []; }
+function pdValidate(prefix, needs){
+  for(const n of needs){
+    const fs = pdFiles(prefix, n.key);
+    if(!fs.length) return 'Falta subir: ' + n.label + '. Es obligatorio para continuar.';
+    if(fs.length > PD_MAX_FILES) return 'Máximo ' + PD_MAX_FILES + ' archivos en «' + n.label + '».';
+    const big = fs.find(f => f.size > PD_FILE_MAX_MB * 1024 * 1024);
+    if(big) return 'El archivo «' + big.name + '» pesa más de ' + PD_FILE_MAX_MB + ' MB. Sube uno más liviano.';
+  }
+  return '';
+}
+async function pdFetchPolicyDates(policyId){
+  try{ const { data } = await sb.from('client_policies').select('effective_date, expiration_date, insurance_type').eq('id', policyId).single(); return data || {}; }catch(e){ return {}; }
+}
+// Sube los archivos y los registra en Documentos del cliente. Si algo falla se deshace todo y devuelve { error }.
+async function pdUpload(prefix, needs, clientId, policyId, start, end){
+  const { data: { session } } = await sb.auth.getSession();
+  const paths = [], ids = [];
+  const undo = async () => {
+    try{ if(ids.length) await sb.from('client_documents').delete().in('id', ids); }catch(e){}
+    try{ if(paths.length) await sb.storage.from('client-documents').remove(paths); }catch(e){}
+  };
+  for(const need of needs){
+    const fs = pdFiles(prefix, need.key);
+    for(let i = 0; i < fs.length; i++){
+      const f = fs[i], safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_'), path = clientId + '/' + Date.now() + '_' + need.key + '_' + (i + 1) + '_' + safe;
+      const up = await sb.storage.from('client-documents').upload(path, f);
+      if(up.error){ await undo(); return { error: 'No se pudo subir «' + f.name + '»: ' + up.error.message, undo: async () => {} }; }
+      paths.push(path);
+      const ins = await sb.from('client_documents').insert({ client_id: clientId, policy_id: policyId || null, file_name: pdDocName(need, i, fs.length, start, end, f.name), storage_path: path, category: need.cat, uploaded_by: session && session.user ? session.user.id : null }).select('id').single();
+      if(ins.error){ await undo(); return { error: '«' + f.name + '» se subió pero no se pudo guardar en Documentos: ' + ins.error.message, undo: async () => {} }; }
+      ids.push(ins.data.id);
+    }
+  }
+  return { error: null, ids, paths, undo };
+}
+// Botón «ID cards» en cada póliza: las tarjetas guardadas, para descargarlas y enviarlas al cliente.
+async function pdOpenCards(policyId){
+  const { data, error } = await sb.from('client_documents').select('*').eq('policy_id', policyId).in('category', ['ID cards', 'Tarjeta de seguro / ID card']).order('uploaded_at', { ascending: false });
+  if(error){ alert('No se pudieron cargar las tarjetas: ' + error.message); return; }
+  const list = data || [];
+  if(!list.length){ alert('Esta póliza todavía no tiene ID cards guardadas. Se suben al emitir el recibo, en un endorsement o al renovar.'); return; }
+  let ov = document.getElementById('pd-cards-ov'); if(ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'pd-cards-ov'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,10,20,.55);z-index:9100;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;';
+  ov.onclick = e => { if(e.target === ov) ov.remove(); };
+  ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:620px;width:100%;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><h4 style="margin:0;">🪪 ID cards de la póliza</h4><button type="button" class="btn-ghost" style="width:auto;padding:6px 14px;" onclick="document.getElementById(\'pd-cards-ov\').remove()">✕ Cerrar</button></div>'
+    + '<p class="sub" style="margin:0 0 10px;">Lo más reciente primero. Toca «Abrir» para verla o descargarla.</p>'
+    + list.map(d => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #eee;"><div style="min-width:0;word-break:break-word;"><div style="font-weight:600;">' + escapeHtml(d.file_name) + '</div><div class="sub" style="margin:0;font-size:12px;">Subida el ' + escapeHtml(formatDateUS(String(d.uploaded_at || '').slice(0, 10))) + '</div></div><button type="button" class="btn-primary" style="width:auto;padding:7px 16px;" onclick="pdViewDoc(\'' + String(d.id).replace(/[^a-zA-Z0-9-]/g, '') + '\')">Abrir</button></div>').join('') + '</div>';
+  document.body.appendChild(ov);
+  window.__pdCards = list;
+}
+async function pdViewDoc(id){
+  const d = (window.__pdCards || []).find(x => x.id === id); if(!d || !d.storage_path) return;
+  const w = window.open('', '_blank');
+  const { data, error } = await sb.storage.from('client-documents').createSignedUrl(d.storage_path, 3600);
+  if(error || !data){ if(w) w.close(); alert('No se pudo abrir: ' + ((error && error.message) || 'sin acceso')); return; }
+  if(w){ w.opener = null; w.location = data.signedUrl; } else window.open(data.signedUrl, '_blank', 'noopener');
+}
+
+// Pólizas que se registran ya activas (formulario de cliente nuevo y activación desde el perfil): documentos obligatorios.
+function actDocNeeds(prefix){
+  let veh = false;
+  if(prefix === 'nc-act'){
+    const sel = document.getElementById('nc-act-tipo'), other = document.getElementById('nc-act-tipo-otro');
+    const v = sel ? sel.value : '';
+    veh = pdIsVehicle(v === '__otro__' ? (other ? other.value : '') : v);
+  } else { const c = document.getElementById(prefix + '-esauto'); veh = !!(c && c.checked); }
+  return pdNeeds('new', veh);
+}
+function renderActDocs(prefix, force){
+  const box = document.getElementById(prefix + '-docs'); if(!box) return;
+  const needs = actDocNeeds(prefix), sig = needs.map(n => n.key).join('|');
+  if(!force && box.dataset.sig === sig && box.innerHTML) return;
+  box.dataset.sig = sig;
+  box.innerHTML = pdBlockHtml(prefix, needs, 'Documentos obligatorios de la póliza activa', '', '');
+}
+// ===== PD-DOCS-END =====
 
 // ===== VIDASALUD-LINK-END =====
 
