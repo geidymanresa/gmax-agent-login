@@ -2427,12 +2427,13 @@ async function vsCreateCase(){
 }
 
 // Desde el perfil del cliente
-async function vsNewCaseForClient(clientId){
+async function vsNewCaseForClient(clientId, product){
   if(!clientId) return;
   VS.view = 'leads'; VS.sel = null;
   switchTab('vidasalud');           // abre la pestaña (vsOpen carga los casos)
   try{ await VS.pending; }catch(e){}
-  await vsNewCaseFromLead(clientId, 'aca');
+  const k = product ? vsClassifyProduct(product) : null;   // el producto que se eligió en el CRM (vida, médico, dental…)
+  await vsNewCaseFromLead(clientId, k ? k.line : 'aca', k ? (k.type || '') : '');
 }
 async function vsOpenCase(caseId){
   VS.f = { cat: '', stage: '', agent: '', q: '', alert: '' }; VS.sel = caseId;
@@ -3185,7 +3186,7 @@ async function vspBoot(){
     const q = new URLSearchParams(location.search), caso = q.get('caso'), cliente = q.get('cliente');
     VS.pending = vsOpen(); try{ await VS.pending; }catch(e){}
     if(caso) await vsOpenCase(caso);
-    else if(cliente && q.get('nuevo')) await vsNewCaseForClient(cliente);
+    else if(cliente && q.get('nuevo')) await vsNewCaseForClient(cliente, q.get('producto'));
     else if(q.get('info')){ await vsShow('aseguradoras'); if(typeof ciEdit === 'function') ciEdit(q.get('info')); }
     else if(q.get('perfil')) await vsOpenProfile(q.get('perfil'));
     if(caso || cliente || q.get('info') || q.get('perfil')){ try{ history.replaceState(null, '', location.pathname); }catch(e){} }

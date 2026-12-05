@@ -2216,8 +2216,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
                   </div>
                 </div>
 
-                <!-- Descuentos + Coberturas: compacto, uno al lado del otro -->
-                <div class="form-row-2" id="tx-descCoberturaRow" style="display:none; align-items:stretch;">
+                <!-- Descuentos (las coberturas se eligen por vehículo, abajo) -->
+                <div class="form-row-2" id="tx-descCoberturaRow" style="display:none; align-items:stretch; grid-template-columns:1fr;">
                   <div id="tx-descuentosBlock" style="background:#F1E9FB; border:1.5px solid #D6C2EF; border-radius:10px; padding:14px 16px;">
                     <label style="color:#6B3FA0;">¿Descuentos aplicados? <span style="color:#C23B3B;">*obligatorio</span></label>
                     <label style="display:flex; align-items:center; gap:8px; font-weight:400; margin-top:8px;">
@@ -2227,11 +2227,6 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
                       <input type="checkbox" id="tx-desc-homeowner" onchange="onDiscountChange()"> Home Owner
                     </label>
                     <p class="sub" style="margin-top:6px; font-size:12.5px;">Si no aplica ninguno, deja las dos sin marcar.</p>
-                  </div>
-                  <div id="tx-coberturaNuevaBlock" style="background:#EAF1FB; border:1.5px solid #C7D9F3; border-radius:10px; padding:14px 16px;">
-                    <label style="color:#1E4FA0;">¿Qué coberturas se vendieron? <span style="color:#C23B3B;">*obligatorio</span></label>
-                    <p class="sub" style="margin:2px 0 4px; font-size:12.5px;">Marca aquí las que llevan <strong>todos</strong> los vehículos; abajo puedes ajustar cada vehículo por separado (por ejemplo, uno solo con Liability).</p>
-                    <div id="tx-cobertura-nueva-opciones" style="margin-top:6px;"></div>
                   </div>
                 </div>
 
@@ -2587,7 +2582,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           </div>
 
           <!-- Pólizas -->
-          <div class="dash-card pcx-card vsx-pc-only">
+          <div class="dash-card pcx-card vsx-pc-only" id="cd-pcPoliciesCard">
             <h4>Pólizas de seguros generales <span class="pcx-tag">P&amp;C</span></h4>
             <p class="sub" id="cd-polizas-nota">Esta información solo la puede editar la administradora principal.</p>
             <div class="dash-table-wrap">
@@ -2602,7 +2597,6 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           <div class="dash-card lhx-card" id="cd-vidaSaludCard" style="display:none;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
               <h4 style="margin:0;">❤️ Vida, salud y suplementarios <span class="lhx-tag">Vida y Salud</span></h4>
-              <button type="button" class="btn-primary" style="width:auto; padding:9px 18px; margin:0;" id="cd-vidaSaludNewBtn" onclick="vsNewCaseForClient(currentClientId)">Nuevo caso</button>
             </div>
             <p class="sub">Pólizas y casos de Salud del Mercado, Vida, Suplementarios y Medicare. Los datos del cliente son los mismos; aquí solo se separan de las pólizas de seguros generales. «Abrir» te lleva a la página de Vida y Salud.</p>
             <div id="cd-vidaSaludList"></div>
@@ -7334,7 +7328,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
 
   async function openClient(id){
-    currentClientId = id;
+    currentClientId = id; cdVsCaseCount = null;
+    { const pcc = document.getElementById('cd-pcPoliciesCard'); if(pcc) pcc.style.display = ''; }
     document.getElementById('clientsListView').style.display = 'none';
     document.getElementById('clientDetailView').style.display = 'block';
     document.getElementById('cd-editCard').style.display = 'none';
@@ -7532,6 +7527,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   async function loadClientPolicies(clientId){
     const { data: policies } = await sb.from('client_policies').select('*').eq('client_id', clientId).order('created_at', { ascending: false });
     currentClientPolicies = policies || [];
+    if(typeof cdUpdateCardsVisibility === 'function') cdUpdateCardsVisibility();
     if(typeof smsRefreshCardSoon === 'function') smsRefreshCardSoon(clientId);
     if(typeof tkRefreshCardSoon === 'function') tkRefreshCardSoon(clientId);
     if(typeof vsRefreshCardSoon === 'function') vsRefreshCardSoon(clientId);
@@ -9196,7 +9192,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       onModalidadPagoChange();
     }
     // Coberturas, descuentos, vehículos y conductores que se cotizaron
-    if(Array.isArray(q.coverages)) q.coverages.forEach(k => { const cb = document.querySelector('.tx-nueva-cov[value="' + k + '"]'); if(cb) cb.checked = true; });
+    // (las coberturas se aplican por vehículo más abajo)
     if(Array.isArray(q.discounts)){
       document.getElementById('tx-desc-prior').checked = q.discounts.includes('prior_insurance');
       document.getElementById('tx-desc-homeowner').checked = q.discounts.includes('home_owner');
@@ -9206,7 +9202,11 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(q.qty_drivers != null && document.getElementById('tx-nueva-qty-conductores')) document.getElementById('tx-nueva-qty-conductores').value = Math.max(0, Math.max(1, q.qty_drivers) - nuevaActiveDrivers().length);
     if(document.getElementById('tx-peopleBlock') && document.getElementById('tx-peopleBlock').style.display !== 'none'){
       renderNuevaPolizaPeople();
-      if(Array.isArray(q.coverages) && q.coverages.length) nuevaCardsSetCoverages(q.coverages);   // las coberturas cotizadas van en todos los vehículos
+      const qv = q.people && Array.isArray(q.people.vehicles) ? q.people.vehicles : [];
+      if(qv.length){   // cobertura de cada vehículo, como se cotizó
+        document.querySelectorAll('#tx-nueva-vehicleCards .tx-nveh-card').forEach((card, i) => { const cv = qv[i] && qv[i].coverages; if(!Array.isArray(cv)) return; card.dataset.touched = '1'; card.querySelectorAll('.tx-nveh-cov').forEach(cb => { cb.checked = cv.indexOf(cb.value) >= 0; }); });
+        nuevaSnapshotCards();
+      } else if(Array.isArray(q.coverages) && q.coverages.length) nuevaCardsSetCoverages(q.coverages);   // cotización vieja: las coberturas van en todos los vehículos
     }
 
     recalcTransaction();
@@ -9413,7 +9413,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     };
     const detail = {
       payment_mode: modalidad,
-      coverages: vehiculosAplica ? getCheckedCoverages('tx-nueva') : null,
+      coverages: vehiculosAplica ? nuevaUnionCoverages() : null,
       discounts: vehiculosAplica ? discounts : null,
       qty_vehicles: vehiculosAplica ? nuevaPeopleTotals().vehicles : null,
       qty_drivers: vehiculosAplica ? nuevaPeopleTotals().drivers : null,
@@ -9922,7 +9922,12 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   // ¿El cliente ya tiene conductores/vehículos guardados (o sea, ya se le vendió antes)? Solo entonces se habla de «siguen» y de «nuevos».
   // En la primera venta todo es nuevo: no se aclara, solo se pide la cantidad y la cobertura de cada auto.
   function nuevaTieneGuardados(){ return nuevaActiveDrivers().length > 0 || nuevaActiveVehicles().length > 0; }
-  function nuevaMasterCoverages(){ return getCheckedCoverages('tx-nueva'); }
+  function nuevaMasterCoverages(){ return []; }   // ya no hay casillas generales: cada vehículo elige las suyas
+  // Todas las coberturas que lleva alguno de los vehículos (se guarda en la cotización; el detalle por vehículo va en «people»)
+  function nuevaUnionCoverages(){
+    const u = new Set(); document.querySelectorAll('#tx-nueva-vehicleCards .tx-nveh-cov:checked').forEach(e => u.add(e.value));
+    return COVERAGE_OPTIONS.map(c => c.key).filter(k => u.has(k));
+  }
   function nuevaKeepAll(kind, on){
     document.querySelectorAll('.tx-nueva-keep-' + kind).forEach(cb => { cb.checked = on; });
     renderNuevaPolizaPeople();
@@ -9988,17 +9993,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     cards.forEach(c => { c.dataset.touched = '1'; c.querySelectorAll('.tx-nveh-cov').forEach(cb => { cb.checked = on.has(cb.value); }); });
     nuevaSnapshotCards();
   }
-  // Marcar una cobertura arriba la marca en todos los vehículos; después se ajusta cada uno por separado
+  // Cualquier cambio en la cobertura de un vehículo se recuerda (para no perderlo al redibujar)
   (function(){
-    const master = document.getElementById('tx-cobertura-nueva-opciones');
-    if(master) master.addEventListener('change', (e) => {
-      if(!e.target.classList || !e.target.classList.contains('tx-nueva-cov')) return;
-      document.querySelectorAll('#tx-nueva-vehicleCards .tx-nveh-card').forEach(card => {
-        card.dataset.touched = '1';
-        const cb = card.querySelector('.tx-nveh-cov[value="' + e.target.value + '"]'); if(cb) cb.checked = e.target.checked;
-      });
-      nuevaSnapshotCards();
-    });
     const cards = document.getElementById('tx-nueva-vehicleCards');
     if(cards) cards.addEventListener('change', (e) => {
       const card = e.target.closest && e.target.closest('.tx-nveh-card'); if(card){ card.dataset.touched = '1'; nuevaSnapshotCards(); }
@@ -10042,10 +10038,11 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
   function onNuevaPolizaProductChange(){
     const product = document.getElementById('tx-producto').value;
+    if(product && txRouteLhProduct(product)){ document.getElementById('tx-producto').value = ''; return; }
     const qualifies = productQualifiesForVehiclePhotos(product);
     document.getElementById('tx-descCoberturaRow').style.display = qualifies ? 'grid' : 'none';
     document.getElementById('tx-peopleBlock').style.display = qualifies ? 'block' : 'none';
-    if(qualifies){ renderCoverageCheckboxes('tx-cobertura-nueva-opciones', 'tx-nueva'); renderNuevaPolizaPeople(); }
+    if(qualifies){ renderNuevaPolizaPeople(); }
     recalcTransaction();
   }
 
@@ -12819,12 +12816,13 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   async function loadRenewals(){
     const hoy = new Date(); hoy.setHours(0,0,0,0);
     const limite = new Date(hoy); limite.setDate(limite.getDate() + 20);
-    const { data, error } = await sb.from('client_policies')
+    const { data: dataAll, error } = await sb.from('client_policies')
       .select('*, client:client_id(full_name)')
       .neq('status', 'cancelled')
       .gte('expiration_date', toISODateLocal(hoy))
       .lte('expiration_date', toISODateLocal(limite))
       .order('expiration_date', { ascending: true });
+    const data = (dataAll || []).filter(p => !isMonthToMonth(p));   // las de mes a mes no se avisan con 20 días: solo el día siguiente al pago
 
     const urgentCard = document.getElementById('renewalsUrgentCard');
     const urgentList = document.getElementById('renewalsUrgentList');
@@ -13156,6 +13154,17 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   const RENEWAL_CARD_MAX_MB = 15;
   let renewalFollowupCache = {};
 
+  // Póliza de mes a mes (término de 1 mes): cada mes se renueva sola cuando el cliente paga. No lleva aviso de «próximas renovaciones» ni de revisión de pago:
+  // el día siguiente al pago sale UN solo aviso de renovación para confirmar que se renovó, subir la nueva tarjeta de seguro y poner los valores nuevos.
+  function isMonthToMonth(p){
+    if(!p) return false;
+    const t = parseInt(p.term_months, 10);
+    if(t) return t === 1;
+    if(!p.effective_date || !p.expiration_date) return false;
+    const d = (isoToLocalDate(p.expiration_date) - isoToLocalDate(p.effective_date)) / 86400000;
+    return d >= 27 && d <= 32;
+  }
+
   function isoToLocalDate(iso){ return new Date(iso + 'T00:00:00'); }
 
   function addMonthsISO(iso, months){
@@ -13401,13 +13410,15 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     list.innerHTML = (ackError ? ACK_MIGRATION_WARNING : '') + pending.map(p => {
       const dias = Math.round((hoy - isoToLocalDate(p.expiration_date)) / 86400000);
       const cuando = dias <= 1 ? 'se renovaba ayer' : `se renovaba hace ${dias} días`;
+      const m2m = isMonthToMonth(p);
       return `
       <div style="padding:10px 0; border-bottom:1px solid #E39C9C;">
         <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${p.client_id}')">
           <strong>${escapeHtml(p.client ? p.client.full_name : 'Cliente')}</strong> — ${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || ''}
           con ${escapeHtml(p.company || '—')} ${p.policy_number ? '(#' + escapeHtml(p.policy_number) + ')' : ''}
+          ${m2m ? '<span class="badge blue" title="Póliza de mes a mes: se renueva cada mes cuando el cliente paga">🔁 Mes a mes</span>' : ''}
           <span style="font-weight:700; color:#8a3030;">— ${cuando} (${formatDateUS(p.expiration_date)})</span>
-          <div class="sub" style="font-size:12px; margin-top:2px;">Entra a la aseguradora: mira si el cliente pagó la renovación o si hay algún problema. Después toca «Se renovó» y pon la prima nueva, las fechas y la tarjeta de seguro.</div>
+          <div class="sub" style="font-size:12px; margin-top:2px;">${m2m ? 'Póliza de mes a mes: entra a la aseguradora y confirma que el cliente pagó y que se renovó. Después toca «Se renovó», sube la nueva tarjeta de seguro y revisa los valores (vienen como estaban; cámbialos solo si la prima cambió).' : 'Entra a la aseguradora: mira si el cliente pagó la renovación o si hay algún problema. Después toca «Se renovó» y pon la prima nueva, las fechas y la tarjeta de seguro.'}</div>
         </div>
         ${contactStatusHtml(contactMap[p.id + '|' + p.expiration_date])}
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
@@ -13457,6 +13468,16 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       document.getElementById('rn-newpay').placeholder = prevMonthly ? 'Antes: $' + Number(p.monthly_payment).toFixed(2) : 'Vacío si paga en full';
       document.getElementById('rn-newprem').placeholder = prevPrem ? 'Antes: $' + prevPrem.toFixed(2) : '';
       document.getElementById('rn-newpay-req').textContent = prevMonthly ? '*' : '';
+      // Mes a mes: los valores vienen como estaban (la prima del mes = la mensualidad); se cambian solo si la aseguradora los cambió.
+      const m2m = isMonthToMonth(p);
+      document.getElementById('rn-term').dataset.m2m = m2m ? '1' : '';
+      if(m2m){
+        document.getElementById('rn-term').value = 1;
+        const mon = Number(p.monthly_payment) > 0 ? Number(p.monthly_payment) : (prevPrem || 0);
+        if(mon > 0){ document.getElementById('rn-newpay').value = mon.toFixed(2); document.getElementById('rn-newprem').value = mon.toFixed(2); }
+        document.getElementById('rn-newpay-req').textContent = '*';
+        document.getElementById('rn-subtitle').textContent += ' · 🔁 póliza de mes a mes';
+      }
       updateRenewalNewExpiration(); updateRenewalPremPreview();
     } else {
       document.querySelectorAll('input[name="rn-reason"]').forEach(r => { r.checked = false; });
@@ -13487,6 +13508,11 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     el.textContent = r.mon > 0 ? 'Prima total $' + r.prem.toFixed(2) + ' = primer pago $' + r.first.toFixed(2) + ' + ' + Math.max(0, r.term - 1) + ' mensualidad(es) de $' + r.mon.toFixed(2) : 'Pago en full: $' + r.prem.toFixed(2);
   }
 
+  document.addEventListener('input', e => {
+    if(e.target && e.target.id === 'rn-newpay' && document.getElementById('rn-term') && document.getElementById('rn-term').dataset.m2m === '1'){
+      document.getElementById('rn-newprem').value = e.target.value; updateRenewalPremPreview();   // mes a mes: prima del mes = mensualidad
+    }
+  });
   function renewalCardListUpdate(){
     const inp = document.getElementById('rn-card'), box = document.getElementById('rn-card-list'); if(!inp || !box) return;
     const fs = Array.from(inp.files || []);
@@ -13620,6 +13646,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     data.forEach(p => {
       if(!p.effective_date || !p.client) return;
       if(!admin && (!currentProfile || p.client.assigned_agent_id !== currentProfile.id)) return;
+      if(isMonthToMonth(p)) return;                                                    // mes a mes: manda el aviso de renovación del día siguiente al pago
       if(p.auto_pay_enabled) return;                                                   // lo cobra el sistema
       const isVenture = (p.company || '').toLowerCase().includes('venture');
       if(isVenture && !p.eft_enrolled) return;                                         // ya tiene su propio aviso
@@ -22761,8 +22788,10 @@ async function vsLoadClientCard(clientId){
   const r = await sb.from('lh_cases').select('*').eq('client_id', clientId).order('updated_at', { ascending: false });
   if(r.error){ card.style.display = 'none'; return; }
   const list = r.data || [];
-  if(!list.length && !vsHasLicense()){ card.style.display = 'none'; return; }
+  cdVsCaseCount = list.length;
+  if(!list.length){ card.style.display = 'none'; if(typeof cdUpdateCardsVisibility === 'function') cdUpdateCardsVisibility(); return; }   // sin casos de Vida y Salud no sale esa tarjeta
   card.style.display = 'block';
+  if(typeof cdUpdateCardsVisibility === 'function') cdUpdateCardsVisibility();
   try{ await ciLoad(false); }catch(e){}
   const btn = document.getElementById('cd-vidaSaludNewBtn'); if(btn) btn.style.display = vsHasLicense() ? '' : 'none';
   const fd = d => { try{ return d ? formatDateUS(d) : ''; }catch(e){ return d || ''; } };
@@ -22860,28 +22889,35 @@ async function vsxApplyMode(id, client){
   }
   return { st, pure };
 }
-function vsxNewPolicyDialog(){
+// Cada tarjeta sale solo si el cliente tiene de eso: pólizas de P&C → tarjeta P&C; casos de Vida y Salud → tarjeta de Vida y Salud.
+// (Un cliente sin nada todavía conserva la tarjeta P&C de siempre; la de Vida y Salud solo aparece cuando hay casos.)
+let cdVsCaseCount = null;   // null = todavía no se sabe
+function cdUpdateCardsVisibility(){
+  const pc = document.getElementById('cd-pcPoliciesCard'), vs = document.getElementById('cd-vidaSaludCard');
+  const hasPc = (typeof currentClientPolicies !== 'undefined' && (currentClientPolicies || []).length > 0);
+  if(pc) pc.style.display = (hasPc || !(cdVsCaseCount > 0)) ? '' : 'none';
+  if(vs && cdVsCaseCount === 0) vs.style.display = 'none';
+}
+// «+ Nueva póliza» (perfil de Vida y Salud): abre el mismo formulario de transacciones con «Nueva Póliza» ya elegida; ahí se escoge el producto.
+// Si el producto es de Vida y Salud, se registra en la sección de Vida y Salud; si no, sigue aquí.
+async function vsxNewPolicyDialog(){
   if(!currentClientId) return;
-  const old = document.getElementById('vsx-modal'); if(old) old.remove();
-  const canVs = typeof vsHasLicense === 'function' && vsHasLicense(), canPc = !isSupportUser();
-  const m = document.createElement('div'); m.className = 'vsx-modal'; m.id = 'vsx-modal';
-  m.innerHTML = '<div class="box"><h3 style="margin:0 0 4px;">Nueva póliza</h3><p class="sub" style="margin:0 0 6px;">¿De qué tipo? A un mismo cliente se le pueden agregar pólizas de cualquier ramo (venta cruzada).</p>'
-    + (canVs ? '<button type="button" class="vsx-choice" id="vsx-pick-vs" style="border-color:#6B3FA0; color:#4A2478; background:#F1E8FA;"><b>💜 Vida y Salud</b><br><span class="sub" style="margin:0;">Seguro médico (ACA), vida, Medicare, dental, accidente, hospitalización…</span></button>' : '')
-    + (canPc ? '<button type="button" class="vsx-choice" id="vsx-pick-pc" style="border-color:#2F6FB3; color:#1F5A99; background:#F3F8FE;"><b>🔵 Auto, casa, negocio… (seguros generales P&amp;C)</b><br><span class="sub" style="margin:0;">Abre «Nueva póliza» del CRM para este mismo cliente.</span></button>' : '')
-    + (!canVs && !canPc ? '<p class="sub">Tu usuario no puede crear pólizas.</p>' : '')
-    + '<div style="text-align:right; margin-top:8px;"><button type="button" class="btn-ghost" id="vsx-cancel" style="width:auto; padding:8px 18px;">Cancelar</button></div></div>';
-  document.body.appendChild(m);
-  const close = () => { const x = document.getElementById('vsx-modal'); if(x) x.remove(); };
-  m.addEventListener('click', e => { if(e.target === m) close(); });
-  document.getElementById('vsx-cancel').onclick = close;
-  const bv = document.getElementById('vsx-pick-vs'); if(bv) bv.onclick = () => { close(); vsNewCaseForClient(currentClientId); };
-  const bp = document.getElementById('vsx-pick-pc'); if(bp) bp.onclick = async () => {
-    close();
-    const card = document.getElementById('newTransactionCard');
-    if(card && card.style.display === 'none') await toggleNewTransaction();
-    const sel = document.getElementById('tx-tipo'); if(sel){ sel.value = 'nueva_poliza'; try{ onTransactionTypeChange(); }catch(e){} }
-    if(card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  if(isSupportUser()){ vsNewCaseForClient(currentClientId); return; }   // Atención al cliente solo registra casos de Vida y Salud
+  const card = document.getElementById('newTransactionCard');
+  if(card && card.style.display === 'none') await toggleNewTransaction();
+  const sel = document.getElementById('tx-tipo'); if(sel){ sel.value = 'nueva_poliza'; try{ onTransactionTypeChange(); }catch(e){} }
+  if(card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// ¿El producto elegido en «Nueva póliza» es de Vida y Salud? Entonces se registra allá, con el producto ya escogido.
+function txRouteLhProduct(product){
+  try{
+    if(!product || !currentClientId) return false;
+    if(typeof vsIsLhProductText !== 'function' || !vsIsLhProductText(product)) return false;
+    if(typeof vsHasLicense !== 'function' || !vsHasLicense()) return false;
+    if(!confirm('«' + product + '» es un producto de Vida y Salud.\n\nSe registra en la sección de Vida y Salud (con su aseguradora, etapas y requerimientos). ¿Continuar allá?')) return false;
+    vsxTop('vida-salud.html?cliente=' + encodeURIComponent(currentClientId) + '&nuevo=1&producto=' + encodeURIComponent(product));
+    return true;
+  }catch(e){ return false; }
 }
 // ===== VS-MODE-JS-END =====
 // Los clientes que SOLO son de Vida y Salud (tienen casos allá y ninguna póliza de seguros generales aquí) se abren en la página de Vida y Salud,
