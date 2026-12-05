@@ -3673,6 +3673,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
               <select id="ec-pr-categoria">
                 <option value="personal">Personal</option>
                 <option value="comercial">Comercial</option>
+                <option value="vida_salud">Vida y Salud (no se cobra)</option>
               </select>
             </div>
             <div class="form-row">
@@ -3709,7 +3710,32 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             <h2>Service Fees</h2>
             <p class="sub">Monto que se cobra según el producto y el tipo de servicio. Solo tú puedes verlo y editarlo.</p>
           </div>
-          <button class="btn-primary" style="width:auto; padding:12px 22px;" onclick="toggleNewServiceFee()">+ Agregar Service Fee</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-ghost" style="width:auto; padding:12px 22px;" onclick="focusAddProduct()">+ Agregar producto</button>
+            <button class="btn-primary" style="width:auto; padding:12px 22px;" onclick="toggleNewServiceFee()">+ Agregar Service Fee</button>
+          </div>
+        </div>
+
+        <div class="dash-card" id="sfAddProductCard" style="border:2px solid #C9D6EA;">
+          <h4 style="margin:0 0 4px;">➕ Agregar productos</h4>
+          <p class="sub" style="margin:0 0 12px;">Aquí creas los productos que se pueden vender. <strong>Seguros generales</strong> (auto, casa, negocio…): se cobran, y luego les pones su monto en «+ Agregar Service Fee». <strong>Vida y Salud</strong> (médico, dental, vida, Medicare…): <strong>no se cobran</strong>, así que no llevan service fee ni salen para procesar el pago; se registran en la sección de Vida y Salud.</p>
+          <div class="msg" id="sfAddProductMsg"></div>
+          <form id="sfAddProductForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+            <div class="form-row" style="flex:2 1 240px; margin:0;"><label>Nombre del producto</label><input type="text" id="sfap-nombre" required placeholder="Ej: Seguro dental" oninput="sfApAutoLine()"></div>
+            <div class="form-row" style="flex:2 1 260px; margin:0;"><label>Tipo de producto</label>
+              <select id="sfap-categoria">
+                <option value="personal">Seguro general — Personal (se cobra)</option>
+                <option value="comercial">Seguro general — Comercial (se cobra)</option>
+                <option value="vida_salud">Vida y Salud (NO se cobra)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-primary" style="width:auto; padding:12px 22px;">+ Agregar producto</button>
+          </form>
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border, #E3E8EF);">
+            <div style="font-weight:600; margin-bottom:4px;">Productos del botón «Cotizar»</div>
+            <p class="sub" id="sfCotizarInfo" style="margin:0 0 10px;"></p>
+            <button type="button" class="btn-ghost" id="sfCotizarBtn" style="width:auto; padding:10px 18px;" onclick="addCotizarProducts()">Agregar los productos de Cotizar que faltan</button>
+          </div>
         </div>
 
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin:16px 0;">
@@ -6471,6 +6497,13 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   // ===================== PRODUCTOS =====================
   let allProducts = [];
 
+  // Producto de Vida y Salud: no se cobra aquí (sin service fee, no sale para procesar pagos). Se marca con categoría «vida_salud»
+  // o, si no, se reconoce por el nombre (dental, Medicare, vida, ACA…).
+  function productIsLh(p){
+    if(!p) return false;
+    if(p.category === 'vida_salud') return true;
+    try{ return typeof vsIsLhProductText === 'function' && vsIsLhProductText(p.name); }catch(e){ return false; }
+  }
   async function loadProducts(){
     const { data: products, error } = await sb.from('products').select('*').order('name', { ascending: true });
     if(error){ console.error(error); allProducts = []; }
@@ -6482,6 +6515,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
     renderProductsList();
     renderProductCatalog();
+    renderCotizarProductsInfo();
     populateProductSelects();
     renderBonProductChecklist();
   }
@@ -6519,7 +6553,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     }
     tbody.innerHTML = allProducts.map(p => `
       <tr>
-        <td>${p.name}${p.requires_documents ? ' <span class="badge blue">Requiere documentos</span>' : ''}</td>
+        <td>${p.name}${productIsLh(p) ? ' <span class="badge purple">Vida y Salud · no se cobra</span>' : ''}${p.requires_documents ? ' <span class="badge blue">Requiere documentos</span>' : ''}</td>
         <td><span class="badge ${p.active === false ? 'gray' : 'active'}">${p.active === false ? 'Inactivo' : 'Activo'}</span></td>
         <td style="white-space:nowrap;">
           <button class="btn-ghost" style="width:auto; padding:6px 14px;" onclick="toggleProductActive('${p.id}', ${p.active === false})">${p.active === false ? 'Activar' : 'Desactivar'}</button>
@@ -6549,11 +6583,12 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   function populateProductSelects(){
     const active = allProducts.filter(p => p.active !== false);
     const options = active.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
+    const pcOptions = active.filter(p => !productIsLh(p)).map(p => `<option value="${p.name}">${p.name}</option>`).join('');   // los de Vida y Salud no se cobran
 
     const clientFilterSelect = document.getElementById('clientProductFilter');
     if(clientFilterSelect){
       const current = clientFilterSelect.value;
-      clientFilterSelect.innerHTML = '<option value="">Todos los productos</option><optgroup label="Seguros generales (P&C)">' + options + '</optgroup>' + lhFilterOptionsHtml();
+      clientFilterSelect.innerHTML = '<option value="">Todos los productos</option><optgroup label="Seguros generales (P&C)">' + pcOptions + '</optgroup>' + lhFilterOptionsHtml();
       clientFilterSelect.value = current || '';
     }
 
@@ -6578,7 +6613,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const sfSelect = document.getElementById('sf-producto');
     if(sfSelect){
       const current = sfSelect.value;
-      sfSelect.innerHTML = '<option value="">—</option>' + options + '<option value="__nuevo__">✎ Escribir nuevo producto...</option>';
+      sfSelect.innerHTML = '<option value="">—</option>' + pcOptions + '<option value="__nuevo__">✎ Escribir nuevo producto...</option>';
       sfSelect.value = current || '';
     }
   }
@@ -6604,6 +6639,72 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     return name;
   }
 
+  // Productos que ofrece el botón «Cotizar» (mismos nombres que la lista de cotizar.html / cotizar-interno.html)
+  const COTIZAR_PRODUCTS = [
+    ['Auto personal','personal'], ['Auto comercial / Trucking','comercial'], ['Motocicleta','personal'], ['Casa (Home)','personal'],
+    ['Inquilinos','personal'], ['Errores y Omisiones (E&O)','comercial'], ['Seguro comercial para negocios','comercial'],
+    ['Worker Compensation','comercial'],
+    ['Seguro médico ACA (Obamacare)','vida_salud'], ['Seguro médico privado','vida_salud'], ['Medicare','vida_salud'], ['Seguro dental','vida_salud'],
+    ['Indemnización hospitalaria','vida_salud'], ['Seguro de accidente','vida_salud'], ['Seguro de ataque al corazón (Heart attack)','vida_salud'],
+    ['Vida a término','vida_salud'], ['Vida entera','vida_salud'], ['IUL (Index Universal Life)','vida_salud'], ['Anualidad indexada','vida_salud']
+  ];
+  function sfNormName(x){ return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function cotizarMissingProducts(){
+    const have = new Set(allProducts.map(p => sfNormName(p.name)));
+    return COTIZAR_PRODUCTS.filter(([n]) => !have.has(sfNormName(n)));
+  }
+  function renderCotizarProductsInfo(){
+    const info = document.getElementById('sfCotizarInfo'), btn = document.getElementById('sfCotizarBtn');
+    if(!info || !btn) return;
+    const miss = cotizarMissingProducts();
+    if(!miss.length){
+      info.textContent = 'Ya tienes en el catálogo los ' + COTIZAR_PRODUCTS.length + ' productos del botón Cotizar.';
+      btn.style.display = 'none';
+    } else {
+      info.textContent = 'Faltan ' + miss.length + ' de ' + COTIZAR_PRODUCTS.length + ': ' + miss.map(m => m[0]).join(', ') + '.';
+      btn.style.display = 'inline-block';
+      btn.textContent = 'Agregar los ' + miss.length + ' productos que faltan';
+    }
+  }
+  async function addCotizarProducts(){
+    const miss = cotizarMissingProducts();
+    if(!miss.length){ renderCotizarProductsInfo(); return; }
+    if(!confirm('Se agregarán ' + miss.length + ' productos al catálogo:\n\n• ' + miss.map(m => m[0]).join('\n• ') + '\n\nLuego les pones su service fee. ¿Continuar?')) return;
+    const { data: { session } } = await sb.auth.getSession();
+    const rows = miss.map(([name, category]) => ({ name, category, created_by: session.user.id }));
+    let { error } = await sb.from('products').insert(rows);
+    // Si la base de datos todavía no acepta la categoría «vida_salud», se guardan como «personal» (igual se reconocen por el nombre)
+    if(error && (error.code === '23514' || /category/i.test(error.message || ''))) ({ error } = await sb.from('products').insert(rows.map(r => ({ ...r, category: r.category === 'vida_salud' ? 'personal' : r.category }))));
+    if(error){ showMsg('sfAddProductMsg','error','No se pudieron agregar: ' + error.message); return; }
+    showMsg('sfAddProductMsg','success', miss.length + ' productos agregados. Los de seguros generales ya salen para ponerles service fee; los de Vida y Salud no se cobran y se registran en Vida y Salud.');
+    await loadProducts();
+  }
+  document.getElementById('sfAddProductForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const name = document.getElementById('sfap-nombre').value.trim();
+    if(!name) return;
+    if(allProducts.some(p => sfNormName(p.name) === sfNormName(name))){ showMsg('sfAddProductMsg','error','Ese producto ya existe.'); return; }
+    const { data: { session } } = await sb.auth.getSession();
+    const cat = document.getElementById('sfap-categoria').value;
+    let { error } = await sb.from('products').insert({ name, category: cat, created_by: session.user.id });
+    let fallback = false;
+    if(error && cat === 'vida_salud' && (error.code === '23514' || /category/i.test(error.message || ''))){ fallback = true; ({ error } = await sb.from('products').insert({ name, category: 'personal', created_by: session.user.id })); }
+    if(error){ showMsg('sfAddProductMsg','error', error.code === '23505' ? 'Ese producto ya existe.' : 'No se pudo guardar: ' + error.message); return; }
+    showMsg('sfAddProductMsg','success', cat === 'vida_salud'
+      ? '«' + name + '» agregado como Vida y Salud: no se cobra, no lleva service fee y no sale para procesar el pago.' + (fallback ? ' (Para que cualquier nombre se reconozca como Vida y Salud, corre migracion_productos_vida_salud.sql.)' : '')
+      : '«' + name + '» agregado. Ahora ponle su monto con «+ Agregar Service Fee».');
+    this.reset();
+    await loadProducts();
+  });
+
+  function sfApAutoLine(){
+    const n = document.getElementById('sfap-nombre').value, sel = document.getElementById('sfap-categoria');
+    try{ if(typeof vsIsLhProductText === 'function' && vsIsLhProductText(n)) sel.value = 'vida_salud'; else if(sel.value === 'vida_salud') sel.value = 'personal'; }catch(e){}
+  }
+  function focusAddProduct(){
+    const c = document.getElementById('sfAddProductCard'); if(c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const i = document.getElementById('sfap-nombre'); if(i) setTimeout(() => i.focus(), 300);
+  }
   function toggleNewProduct(){
     const card = document.getElementById('newProductCard');
     card.style.display = card.style.display === 'none' ? 'block' : 'none';
@@ -6629,7 +6730,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.getElementById('ec-pr-id').value = p.id;
     document.getElementById('ec-pr-nombre').value = p.name;
     document.getElementById('ec-pr-activo').value = p.active === false ? 'false' : 'true';
-    document.getElementById('ec-pr-categoria').value = p.category || 'personal';
+    document.getElementById('ec-pr-categoria').value = productIsLh(p) ? 'vida_salud' : (p.category || 'personal');
     document.getElementById('ec-pr-reqdocs').value = p.requires_documents ? 'true' : 'false';
     document.getElementById('ec-pr-doctype').value = p.document_type || 'vehicle_photos_6';
     document.getElementById('ec-pr-doctypeRow').style.display = p.requires_documents ? 'block' : 'none';
@@ -9102,7 +9203,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     // Producto: catálogo activo
     const prodSelect = document.getElementById('tx-producto');
     const activeProducts = allProducts.filter(p => p.active !== false);
-    prodSelect.innerHTML = '<option value="">—</option>' + activeProducts.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
+    const pcP = activeProducts.filter(p => !productIsLh(p)), lhP = activeProducts.filter(p => productIsLh(p));
+    prodSelect.innerHTML = '<option value="">—</option>' + pcP.map(p => `<option value="${p.name}">${p.name}</option>`).join('')
+      + (lhP.length ? '<optgroup label="Vida y Salud (no se cobra aquí: se registra en Vida y Salud)">' + lhP.map(p => `<option value="${p.name}">${p.name}</option>`).join('') + '</optgroup>' : '');
 
     // Compañías activas (con collects_deposit, vía función segura)
     const { data: companies } = await sb.rpc('list_active_companies');
@@ -9649,7 +9752,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const q = currentClientQuotes.find(x => x.id === id);
     if(!q) return;
     const select = document.getElementById('eq-producto');
-    const activeProducts = allProducts.filter(p => p.active !== false);
+    const activeProducts = allProducts.filter(p => p.active !== false && (!productIsLh(p) || p.name === q.product));
     select.innerHTML = '<option value="">—</option>' + activeProducts.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
     select.value = q.product || '';
     document.getElementById('eq-id').value = q.id;
@@ -15313,7 +15416,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   function renderBonProductChecklist(){
     const container = document.getElementById('bon-prod-list');
     if(!container) return;
-    const active = allProducts.filter(p => p.active !== false);
+    const active = allProducts.filter(p => p.active !== false && !productIsLh(p));
     const lab = (val, txt) => `
       <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:13.5px;">
         <input type="checkbox" class="bon-prod-item" value="${String(val).replace(/"/g, '&quot;')}" checked onchange="onBonProductoItemChange()">
