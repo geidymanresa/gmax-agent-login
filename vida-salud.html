@@ -1567,6 +1567,12 @@ function ciParseContacts(text){
 }
 function ciLinksToText(list){ return (Array.isArray(list) ? list : []).map(x => (x.label ? x.label + ' | ' : '') + x.url).join('\n'); }
 function ciContactsToText(list){ return (Array.isArray(list) ? list : []).map(x => [x.name, x.value, x.note].filter(v => v !== undefined && v !== null && v !== '').join(' | ')).join('\n'); }
+// «Agency Code: 005123-000» escrito en una línea de texto → { code, rest } (rest = el texto sin esa línea)
+function ciExtractAgencyCode(text){
+  const lines = String(text || '').split(/\r?\n/); let code = '';
+  const rest = lines.filter(l => { const m = /^\s*(?:agency\s*code|c[oó]digo\s+de\s+agencia)\s*[:#=\-]?\s*([A-Za-z0-9][A-Za-z0-9\-_.\/ ]{0,58})\s*$/i.exec(l); if(m){ if(!code) code = m[1].trim(); return false; } return true; });
+  return { code, rest: rest.join('\n') };
+}
 function ciHasSecret(texts){ return texts.some(t => CI_SECRET_RE.test(String(t || ''))); }
 // Arma la fila a guardar a partir de lo escrito en el formulario (devuelve {row} o {errors})
 function ciBuildRow(f){
@@ -1577,6 +1583,7 @@ function ciBuildRow(f){
   const L = ciParseLinks(f.extra_links), C = ciParseContacts(f.extra_contacts);
   errors.push(...L.errors, ...C.errors); row.extra_links = L.list; row.extra_contacts = C.list;
   row.notes = String(f.notes || '').trim().slice(0, 4000) || null;
+  row.agency_code = String(f.agency_code || '').replace(/\s+/g, ' ').trim().slice(0, 60) || null;
   if(ciHasSecret([f.notes, f.extra_links, f.extra_contacts])) errors.push('Aquí no se guardan contraseñas. Quita esa información (usa tu administrador de contraseñas).');
   return errors.length ? { errors } : { row };
 }
@@ -1585,7 +1592,7 @@ function ciBuildRow(f){
 function ciFilter(companies, info, q, group){
   const n = ciNorm(q);
   return (companies || []).filter(c => c && c.name && c.active !== false && (group === 'lh' ? c.is_lh === true : (c.is_pc === true || (!c.is_lh && !c.is_pc))))
-    .filter(c => { if(!n) return true; const i = info[c.id] || {}; return ciNorm([c.name, i.phone_main, i.phone_claims, i.email_clients, i.email_claims, i.notes, ciLinksToText(i.extra_links), ciContactsToText(i.extra_contacts)].join(' ')).includes(n); })
+    .filter(c => { if(!n) return true; const i = info[c.id] || {}; return ciNorm([c.name, i.phone_main, i.phone_claims, i.email_clients, i.email_claims, i.agency_code, i.notes, ciLinksToText(i.extra_links), ciContactsToText(i.extra_contacts)].join(' ')).includes(n); })
     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { sensitivity: 'base' }));
 }
 // ---- datos ----
@@ -1609,22 +1616,25 @@ function ciCard(c){
   const mail = (m, l) => m ? '<div class="ci-line"><span>' + l + '</span> <a href="mailto:' + ciEsc(m) + '">' + ciEsc(m) + '</a></div>' : '';
   const extras = has ? (i.extra_links || []).map(x => ciLinkBtn(x.url, x.label || 'Enlace', 'web')).join('') : '';
   const contacts = has ? (i.extra_contacts || []).map(x => '<div class="ci-line"><span>' + ciEsc(x.name) + '</span> ' + (String(x.value).indexOf('@') >= 0 ? '<a href="mailto:' + ciEsc(x.value) + '">' + ciEsc(x.value) + '</a>' : '<a href="tel:' + ciEsc(ciDigits(x.value)) + '">' + ciEsc(ciFmtPhone(x.value)) + '</a>') + (x.note ? ' <em>' + ciEsc(x.note) + '</em>' : '') + '</div>').join('') : '';
+  const code = has && i.agency_code ? '<div class="ci-line ci-code"><span>Agency Code</span> <b>' + ciEsc(i.agency_code) + '</b> <button type="button" class="ci-copy" onclick="ciCopy(this, \'' + ciEsc(String(i.agency_code).replace(/\\/g, '').replace(/'/g, '')) + '\')" title="Copiar el código">Copiar</button></div>' : '';
   const kind = c.is_lh && c.is_pc ? 'Vida y Salud · P&C' : c.is_lh ? 'Vida y Salud' : c.is_pc ? 'Property & Casualty' : '';
   const buttons = has ? ciLinkBtn(i.agent_portal_url, 'Portal del agente', 'agent') + ciLinkBtn(i.client_portal_url, 'Portal del cliente', 'client') + ciLinkBtn(i.payment_url, 'Pagar prima', 'pay') + ciLinkBtn(i.website_url, 'Sitio web', 'web') + extras : '';
   return '<div class="ci-card" data-company="' + ciEsc(c.id) + '"><div class="ci-head"><h4>' + ciEsc(c.name) + '</h4>' + (kind ? '<span class="ci-kind">' + ciEsc(kind) + '</span>' : '') + '</div>'
-    + (has ? (buttons ? '<div class="ci-btns">' + buttons + '</div>' : '') + tel(i.phone_main, 'Servicio') + tel(i.phone_claims, 'Reclamos') + mail(i.email_clients, 'Correo') + mail(i.email_claims, 'Reclamos') + contacts + (i.notes ? '<p class="ci-notes">' + ciEsc(i.notes) + '</p>' : '')
+    + (has ? (buttons ? '<div class="ci-btns">' + buttons + '</div>' : '') + code + tel(i.phone_main, 'Servicio') + tel(i.phone_claims, 'Reclamos') + mail(i.email_clients, 'Correo') + mail(i.email_claims, 'Reclamos') + contacts + (i.notes ? '<p class="ci-notes">' + ciEsc(i.notes) + '</p>' : '')
       : '<p class="ci-empty">Todavía no hay información de esta compañía.</p>')
     + (ciIsAdmin() ? '<div class="ci-foot"><button type="button" class="btn-ghost ci-mini" onclick="ciEdit(\'' + ciEsc(c.id) + '\')">' + (has ? 'Editar' : 'Agregar información') + '</button></div>' : '') + '</div>';
 }
 function ciField(id, label, val, ph){ return '<div><label for="' + id + '">' + label + '</label><input type="text" id="' + id + '" value="' + ciEsc(val || '') + '" placeholder="' + ciEsc(ph || '') + '" maxlength="600"></div>'; }
 function ciEditForm(c){
   const i = CI.info[c.id] || {};
+  const linksTxt = ciLinksToText(i.extra_links), ex = ciExtractAgencyCode(linksTxt), codeVal = i.agency_code || ex.code || '';
   return '<div class="ci-card ci-edit" id="ci-edit"><h4 style="margin:0 0 6px;">' + ciEsc(c.name) + '</h4><p class="ci-sub">Pon solo lo que tengas. Los enlaces deben empezar con https://. <b>Aquí no guardes contraseñas.</b></p>'
     + '<div class="ci-grid">' + ciField('ci-f-agent', 'Portal del agente (donde entras tú)', i.agent_portal_url, 'https://…') + ciField('ci-f-client', 'Portal del cliente', i.client_portal_url, 'https://…')
     + ciField('ci-f-pay', 'Enlace para pagar la prima', i.payment_url, 'https://…') + ciField('ci-f-web', 'Sitio web', i.website_url, 'https://…')
     + ciField('ci-f-ph1', 'Teléfono de servicio', i.phone_main, '800-555-1234') + ciField('ci-f-ph2', 'Teléfono de reclamos', i.phone_claims, '800-555-1234')
-    + ciField('ci-f-em1', 'Correo de servicio', i.email_clients, 'servicio@…') + ciField('ci-f-em2', 'Correo de reclamos', i.email_claims, 'reclamos@…') + '</div>'
-    + '<label for="ci-f-links" style="margin-top:10px;">Otros enlaces (uno por línea: <i>Nombre | https://…</i>)</label><textarea id="ci-f-links" rows="3" maxlength="3000">' + ciEsc(ciLinksToText(i.extra_links)) + '</textarea>'
+    + ciField('ci-f-em1', 'Correo de servicio', i.email_clients, 'servicio@…') + ciField('ci-f-em2', 'Correo de reclamos', i.email_claims, 'reclamos@…')
+    + ciField('ci-f-code', 'Código de agencia (Agency Code)', codeVal, 'Ej. 005123-000') + '</div>'
+    + '<label for="ci-f-links" style="margin-top:10px;">Otros enlaces (uno por línea: <i>Nombre | https://…</i>)</label><textarea id="ci-f-links" rows="3" maxlength="3000">' + ciEsc(ex.rest) + '</textarea>'
     + '<label for="ci-f-contacts" style="margin-top:10px;">Otros contactos (uno por línea: <i>Nombre | teléfono o correo | nota</i>)</label><textarea id="ci-f-contacts" rows="3" maxlength="3000">' + ciEsc(ciContactsToText(i.extra_contacts)) + '</textarea>'
     + '<label for="ci-f-notes" style="margin-top:10px;">Notas (horarios, número de agente, cómo pedir ayuda…)</label><textarea id="ci-f-notes" rows="3" maxlength="4000">' + ciEsc(i.notes || '') + '</textarea>'
     + '<div class="ci-foot"><button type="button" class="btn-primary ci-mini" onclick="ciSave(\'' + ciEsc(c.id) + '\')">Guardar</button> <button type="button" class="btn-ghost ci-mini" onclick="ciCancel()">Cancelar</button></div></div>';
@@ -1648,7 +1658,7 @@ const CI_CSS = '.ci-wrap{max-width:1200px}.ci-sub{color:#7A6672;font-size:13.5px
   + '.ci-btn{display:inline-block;background:var(--ci-main);color:#fff!important;text-decoration:none;font-weight:700;font-size:13.5px;padding:8px 13px;border-radius:10px}.ci-btn:hover{background:var(--ci-dark)}'
   + '.ci-btn.ci-client{background:#15803D}.ci-btn.ci-client:hover{background:#0F5F2C}.ci-g-pc{--ci-main:#1F4E9E;--ci-dark:#163A78;--ci-line:#BBCDEB;--ci-soft:#F2F6FC}.ci-g-lh{--ci-main:#6B1D45;--ci-dark:#4A1230;--ci-line:#D8B7C8;--ci-soft:#FAF4F7}'
   + '.ci-line{font-size:14px;margin:4px 0}.ci-line span{display:inline-block;min-width:78px;color:#7A6672;font-size:12.5px}.ci-line a{color:var(--ci-main);font-weight:600;text-decoration:none}.ci-line em{color:#7A6672;font-size:12.5px}'
-  + '.ci-notes{font-size:13px;background:var(--ci-soft);border-radius:10px;padding:9px 11px;margin:10px 0 0;white-space:pre-wrap}.ci-empty{color:#7A6672;font-size:13.5px}.ci-foot{margin-top:12px;display:flex;gap:8px}.ci-mini{width:auto;padding:7px 14px;margin:0;font-size:13px}'
+  + '.ci-notes{font-size:13px;background:var(--ci-soft);border-radius:10px;padding:9px 11px;margin:10px 0 0;white-space:pre-wrap}.ci-code b{font-size:15px;letter-spacing:.02em}.ci-copy{border:1px solid var(--ci-line,#E3C6D5);background:#fff;border-radius:8px;padding:2px 9px;font-size:12px;cursor:pointer;margin-left:6px}.ci-empty{color:#7A6672;font-size:13.5px}.ci-foot{margin-top:12px;display:flex;gap:8px}.ci-mini{width:auto;padding:7px 14px;margin:0;font-size:13px}'
   + '.ci-alert{background:#FFF5F5;border:1px solid #E39C9C;color:#9B2222;border-radius:10px;padding:10px 14px;font-size:14px}.ci-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}'
   + '.ci-edit label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}.ci-edit input[type=text],.ci-edit textarea{width:100%;padding:8px 10px;border:1.5px solid #D9DCE4;border-radius:9px;font-size:14px;font-family:inherit;background:#fff}';
 async function ciOpen(hostId, msgFn, opts){
@@ -1659,18 +1669,31 @@ async function ciOpen(hostId, msgFn, opts){
   try{ await ciLoad(true); ciPaint(); }
   catch(e){ if(host) host.innerHTML = ''; ciSay('error', 'No se pudo cargar: ' + ((e && e.message) || e)); }
 }
+function ciCopy(btn, text){
+  const done = () => { if(btn){ const t = btn.textContent; btn.textContent = '¡Copiado!'; setTimeout(() => { btn.textContent = t; }, 1500); } };
+  try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, done); return; } }catch(e){}
+  try{ const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }catch(e){}
+  done();
+}
 function ciSearch(v){ CI.q = v; const pos = (document.getElementById('ci-q') || {}).selectionStart; ciPaint(); const el = document.getElementById('ci-q'); if(el){ el.focus(); try{ el.setSelectionRange(pos, pos); }catch(e){} } }
 function ciEdit(id){ if(!ciIsAdmin()) return; CI.editing = id; ciPaint(); const el = document.getElementById('ci-edit'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function ciCancel(){ CI.editing = null; ciPaint(); }
 async function ciSave(companyId){
   if(!ciIsAdmin()) return;
   const v = id => (document.getElementById(id) || { value: '' }).value;
-  const built = ciBuildRow({ agent_portal_url: v('ci-f-agent'), client_portal_url: v('ci-f-client'), payment_url: v('ci-f-pay'), website_url: v('ci-f-web'), phone_main: v('ci-f-ph1'), phone_claims: v('ci-f-ph2'),
-    email_clients: v('ci-f-em1'), email_claims: v('ci-f-em2'), extra_links: v('ci-f-links'), extra_contacts: v('ci-f-contacts'), notes: v('ci-f-notes') });
+  const fromLinks = ciExtractAgencyCode(v('ci-f-links')), fromNotes = ciExtractAgencyCode(v('ci-f-notes'));
+  const built = ciBuildRow({ agency_code: v('ci-f-code') || fromLinks.code || fromNotes.code, agent_portal_url: v('ci-f-agent'), client_portal_url: v('ci-f-client'), payment_url: v('ci-f-pay'), website_url: v('ci-f-web'), phone_main: v('ci-f-ph1'), phone_claims: v('ci-f-ph2'),
+    email_clients: v('ci-f-em1'), email_claims: v('ci-f-em2'), extra_links: fromLinks.rest, extra_contacts: v('ci-f-contacts'), notes: fromNotes.rest });
   if(built.errors){ ciSay('error', built.errors.join(' ')); return; }
-  const r = await sb.from('company_info').upsert(Object.assign({ company_id: companyId }, built.row), { onConflict: 'company_id' }).select('*').single();
+  let r = await sb.from('company_info').upsert(Object.assign({ company_id: companyId }, built.row), { onConflict: 'company_id' }).select('*').single();
+  let noCol = false;
+  if(r.error && /agency_code/i.test(r.error.message || '')){   // la base de datos todavía no tiene la columna: se guarda todo lo demás
+    noCol = true; const row = Object.assign({ company_id: companyId }, built.row); delete row.agency_code;
+    r = await sb.from('company_info').upsert(row, { onConflict: 'company_id' }).select('*').single();
+  }
   if(r.error){ ciSay('error', 'No se pudo guardar: ' + r.error.message); return; }
-  CI.info[companyId] = r.data; CI.editing = null; ciPaint(); ciSay('success', 'Información guardada.');
+  CI.info[companyId] = r.data; CI.editing = null; ciPaint();
+  ciSay(noCol && built.row.agency_code ? 'error' : 'success', noCol && built.row.agency_code ? 'Se guardó todo MENOS el código de agencia: falta correr migracion_agency_code.sql en Supabase.' : 'Información guardada.');
   try{ if(typeof ciOnSaved === 'function') ciOnSaved(companyId); }catch(e){}
 }
 // Enlace del portal del agente de una compañía (para los botones rápidos). Devuelve la dirección o null.
