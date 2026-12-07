@@ -1168,6 +1168,360 @@ function vsRenderProfile(){
     + '<iframe id="vs-profile-frame" title="Perfil del cliente" style="width:100%; height:calc(100vh - 170px); min-height:560px; border:0; border-radius:14px; background:#fff; box-shadow:0 1px 6px rgba(0,0,0,.08);" src="index.html?cliente=' + encodeURIComponent(VS.profileId) + '&ficha=1&modo=vs&embed=1"></iframe>';
 }
 // ===== FIN VS-PERFIL =====
+// ===== VS-AGENCIA-START =====
+// Solo para la administradora: sube los reportes que HealthSherpa deja exportar a la AGENCIA (Inscripciones, Lista de agentes, Seguimientos DMI/SVI,
+// AOR en riesgo, Perdieron permiso EDE, Renovación activa APTC) y el CRM crea o actualiza los clientes y sus casos de Salud, sin repetirlos,
+// guardando de qué agente de HealthSherpa es cada uno y a qué usuario del CRM le toca.
+const VS_AG_KINDS = [
+  ['inscripciones', 'Inscripciones (todas las pólizas de la agencia)'],
+  ['dmi', 'Seguimientos de DMI (documentos por resolver)'],
+  ['svi', 'Seguimiento de verificaciones del SEP (SVI)'],
+  ['aor', 'Clientes con AOR en riesgo'],
+  ['ede', 'Clientes que perdieron el permiso EDE'],
+  ['aptc', 'Active Renewal Required for APTC (renovación activa)'],
+  ['agentes', 'Lista de agentes']
+];
+const VS_AG_FLAGS = { dmi: 'Documentos DMI por resolver', svi: 'Verificación SEP por resolver', aor: 'AOR en riesgo', ede: 'Perdió el permiso EDE', aptc: 'Renovación activa requerida (APTC)' };
+const VS_AG_AGENT_FIELDS = [
+  ['agent', 'Agente (nombre completo)', ['agentname', 'agentfullname', 'writingagent', 'writingagentname', 'servicingagent', 'agentofrecord', 'agent', 'assignedagent', 'agentassigned', 'agentowner', 'clientowner']],
+  ['agentfirst', 'Agente: nombre', ['agentfirstname', 'agentfirst']],
+  ['agentlast', 'Agente: apellido', ['agentlastname', 'agentlast']],
+  ['npn', 'NPN del agente', ['npn', 'agentnpn', 'nationalproducernumber', 'agentnationalproducernumber', 'writingagentnpn', 'producernpn']],
+  ['agentemail', 'Correo del agente', ['agentemail', 'agentemailaddress', 'writingagentemail']]
+];
+
+function vsAgGuessKind(fileName){
+  const n = String(fileName || '').toLowerCase();
+  if(/agent.?list|roster|lista.?de.?agentes|agent_roster/.test(n)) return 'agentes';
+  if(/dmi/.test(n)) return 'dmi';
+  if(/svi|sep.?verif/.test(n)) return 'svi';
+  if(/aor/.test(n)) return 'aor';
+  if(/\bede\b|ede.?permission|permiso/.test(n)) return 'ede';
+  if(/aptc|active.?renewal/.test(n)) return 'aptc';
+  return 'inscripciones';
+}
+
+// Columnas del agente (primero, para que las columnas de «nombre / correo» del cliente no se las lleven)
+function vsAgDetectAgentCols(headers){
+  const keys = headers.map(vsHeaderKey), map = {}, used = new Set();
+  VS_AG_AGENT_FIELDS.forEach(([f, , aliases]) => { for(const a of aliases){ const i = keys.indexOf(a); if(i >= 0 && !used.has(i)){ map[f] = i; used.add(i); break; } } });
+  VS_AG_AGENT_FIELDS.forEach(([f, , aliases]) => {
+    if(map[f] !== undefined) return;
+    for(const a of aliases){ if(a.length < 8) continue; const i = keys.findIndex((k, j) => !used.has(j) && k.includes(a)); if(i >= 0){ map[f] = i; used.add(i); break; } }
+  });
+  return map;
+}
+function vsAgDetect(headers, kind){
+  if(kind === 'agentes'){
+    // En la lista de agentes las columnas de persona SON del agente: nombre, correo y NPN
+    const map = vsDetectColumns(headers); const nk = vsAgDetectAgentCols(headers);
+    if(nk.npn !== undefined) map.npn = nk.npn;
+    return map;
+  }
+  const ag = vsAgDetectAgentCols(headers); const used = new Set(Object.values(ag));
+  const map = vsDetectColumns(headers.map((h, i) => used.has(i) ? '' : h));
+  return Object.assign(map, ag);
+}
+function vsAgReadRow(row, map){
+  const r = vsReadHsRow(row, map);
+  const g = f => (map[f] === undefined || map[f] === null || map[f] === '' ? '' : String(row[map[f]] || '').trim());
+  let name = g('agent'); if(!name && (g('agentfirst') || g('agentlast'))) name = (g('agentfirst') + ' ' + g('agentlast')).trim();
+  if(name.includes(',')){ const [l, f] = name.split(','); name = ((f || '') + ' ' + l).trim(); }
+  const npn = g('npn').replace(/\D/g, '') || null;
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g('agentemail')) ? g('agentemail').toLowerCase() : null;
+  r.agentName = name || null; r.agentNpn = npn; r.agentEmail = email;
+  r.agentKey = vsAgKey(npn, name);
+  return r;
+}
+function vsAgKey(npn, name){ return npn ? 'npn:' + npn : (name && vsNorm(name) ? 'n:' + vsNorm(name) : ''); }
+
+// A qué usuario del CRM corresponde un agente de HealthSherpa: lo guardado → código de productor = NPN → mismo nombre
+function vsAgAutoMatch(a, agents){
+  const nm = vsNorm(a.name || '');
+  if(a.npn){ const p = agents.find(x => String(x.producer_code || '').replace(/\D/g, '') === a.npn); if(p) return p.id; }
+  if(nm){
+    const eq = agents.filter(x => vsNorm(x.full_name) === nm); if(eq.length === 1) return eq[0].id;
+    const tk = nm.split(' ').filter(Boolean);
+    if(tk.length >= 2){
+      const part = agents.filter(x => { const t2 = vsNorm(x.full_name).split(' ').filter(Boolean); return tk.every(w => t2.includes(w)) || t2.every(w => tk.includes(w)); });
+      if(part.length === 1) return part[0].id;
+    }
+  }
+  return '';
+}
+function vsAgChoice(imp, key, a){
+  if(imp.agentChoice && imp.agentChoice[key] !== undefined) return imp.agentChoice[key];
+  const map = VS.agMap || {};
+  let sv = map[key];
+  if(!sv){ const nm = vsNorm(a.name || ''); sv = Object.values(map).find(x => (a.npn && x.hs_npn && String(x.hs_npn) === String(a.npn)) || (nm && x.hs_name && vsNorm(x.hs_name) === nm)); }
+  if(sv && sv.crm_agent_id) return sv.crm_agent_id;
+  return vsAgAutoMatch(a, VS.agents || []);
+}
+// Dueño del caso según la fila: { id (usuario del CRM o ''), mapped, newAgent (a quién se le crea un caso nuevo) }
+function vsAgTarget(imp, r){
+  const me = vsUid();
+  if(r.agentKey){ const id = vsAgChoice(imp, r.agentKey, { name: r.agentName, npn: r.agentNpn }); return { id, mapped: !!id, newAgent: id || me }; }
+  return { id: imp.defAgent || '', mapped: !!imp.defAgent, newAgent: imp.defAgent || me };
+}
+
+// Busca el caso de esa fila: por ID de HealthSherpa / FFM (cualquier agente); si no hay ID, por nombre solo entre los casos de ese mismo agente
+// (o sin dueño todavía) y del mismo año del plan, para no confundir a dos personas ni pisar el año anterior.
+function vsAgMatch(r, cases, tgt){
+  if(r.hsid){ const c = cases.find(x => x.healthsherpa_id && String(x.healthsherpa_id) === String(r.hsid)); if(c) return { c, by: 'HealthSherpa ID' }; }
+  if(r.ffm){ const c = cases.find(x => x.ffm_app_id && String(x.ffm_app_id) === String(r.ffm)); if(c) return { c, by: 'FFM ID' }; }
+  const me = vsUid();
+  const cand = cases.filter(x => x.product_line === 'aca' && (!x.plan_year || !r.planYear || +x.plan_year === +r.planYear)
+    && (x.agent_id === tgt.newAgent || !x.agent_id || x.agent_id === me || (r.agentNpn && x.hs_agent_npn && String(x.hs_agent_npn) === String(r.agentNpn))));
+  return vsMatchCase(Object.assign({}, r, { hsid: null, ffm: null }), cand);
+}
+function vsAgPatch(r, c, tgt, flag){
+  const p = vsHsPatch(r, c);
+  if(tgt.mapped && tgt.id && c.agent_id !== tgt.id) p.agent_id = tgt.id;
+  if(r.agentName && c.hs_agent_name !== r.agentName) p.hs_agent_name = r.agentName.slice(0, 160);
+  if(r.agentNpn && String(c.hs_agent_npn || '') !== r.agentNpn) p.hs_agent_npn = r.agentNpn;
+  if(flag){ const cur = Array.isArray(c.hs_flags) ? c.hs_flags : []; if(!cur.includes(flag)) p.hs_flags = cur.concat([flag]); }
+  return p;
+}
+function vsAgNewKey(r){ return r.hsid ? 'h:' + r.hsid : r.ffm ? 'f:' + r.ffm : ['n', vsNorm(r.name), r.dob || '', r.planYear || '', vsNorm(r.carrier || ''), vsNorm(r.plan || '')].join('|'); }
+
+function vsAgCompute(){
+  const imp = VS.ag; if(!imp || imp.kind === 'agentes') return;
+  const seen = new Set(), seenNew = new Set(); const flag = imp.kind in VS_AG_FLAGS ? imp.kind : null;
+  imp.items = imp.rows.map((row, i) => {
+    const r = vsAgReadRow(row, imp.map), tgt = vsAgTarget(imp, r);
+    if(!r.name && !r.hsid && !r.ffm) return { i, r, tgt, action: 'skip', why: 'Sin nombre ni ID' };
+    const m = vsAgMatch(r, VS.cases, tgt);
+    if(m){
+      if(seen.has(m.c.id)) return { i, r, tgt, action: 'skip', why: 'Repetido en el archivo (ya se usa otra fila para este caso)' };
+      seen.add(m.c.id);
+      const patch = vsAgPatch(r, m.c, tgt, flag);
+      return Object.keys(patch).length ? { i, r, tgt, action: 'update', c: m.c, by: m.by, patch } : { i, r, tgt, action: 'same', c: m.c, by: m.by };
+    }
+    if(flag) return { i, r, tgt, action: 'skip', why: 'Todavía no está en el CRM: importa primero el archivo de «Inscripciones»' };
+    if(!r.first || !r.last) return { i, r, tgt, action: 'skip', why: 'Falta nombre o apellido' };
+    if(!r.phone && !r.email && !r.dob) return { i, r, tgt, action: 'skip', why: 'Falta teléfono, correo y fecha de nacimiento' };
+    const k = vsAgNewKey(r); if(seenNew.has(k)) return { i, r, tgt, action: 'skip', why: 'Repetido en el archivo' }; seenNew.add(k);
+    if(imp.create[i] === undefined) imp.create[i] = true;
+    return { i, r, tgt, action: 'new' };
+  });
+  imp.removals = flag ? VS.cases.filter(c => Array.isArray(c.hs_flags) && c.hs_flags.includes(flag) && !seen.has(c.id)) : [];
+  if(imp.removeOld === undefined) imp.removeOld = true;
+  // agentes distintos que trae el archivo
+  const ag = {};
+  imp.items.forEach(x => { if(!x.r.agentKey) return; const a = ag[x.r.agentKey] = ag[x.r.agentKey] || { key: x.r.agentKey, name: x.r.agentName, npn: x.r.agentNpn, email: x.r.agentEmail, rows: 0 }; a.rows++; });
+  imp.agents = Object.values(ag).sort((a, b) => b.rows - a.rows);
+}
+
+// ---------- Datos guardados (vínculos de agentes) y comprobación de la migración ----------
+async function vsAgInit(){
+  VS.agDb = { ok: null, err: '' };
+  try{
+    const a = await sb.from('lh_hs_agents').select('*').limit(1000);
+    if(a.error) throw a.error;
+    VS.agMap = {}; (a.data || []).forEach(x => { VS.agMap[x.hs_key] = x; });
+    const c = await sb.from('lh_cases').select('hs_agent_npn, hs_agent_name, hs_flags').limit(1);
+    if(c.error) throw c.error;
+    VS.agDb.ok = true;
+  }catch(e){ VS.agDb = { ok: false, err: (e && e.message) || String(e) }; VS.agMap = VS.agMap || {}; }
+  vsAgPaint();
+}
+function vsAgCard(){
+  return '<div class="dash-card" id="vs-ag-card" style="border:2px solid #C9A3B8;"><h4 style="margin:0 0 4px;">🏢 Agencia: importar reportes de HealthSherpa <span class="vs-chip" style="color:#8A2A5B; border-color:#8A2A5B55; background:#8A2A5B14;">solo administradora</span></h4>'
+    + '<p class="sub" style="margin:0 0 8px;">En HealthSherpa abre <b>Agencia → Exportar</b>, genera el reporte y súbelo aquí (CSV). El CRM <b>crea o actualiza</b> cada cliente y su caso de Salud <b>sin repetirlos</b> (primero por ID de HealthSherpa / FFM; si no hay ID, por nombre y fecha de nacimiento del mismo agente y del mismo año del plan) y guarda <b>de qué agente es cada uno</b>. Antes de cambiar nada te enseño todo.</p>'
+    + '<div id="vs-ag-db"></div>'
+    + '<div class="vs-row-flex" style="align-items:flex-end;"><div><label>¿Qué reporte es?</label><select id="vs-ag-kind" onchange="vsAgSetKind(this.value)" style="max-width:380px;">' + VS_AG_KINDS.map(k => '<option value="' + k[0] + '">' + vsEsc(k[1]) + '</option>').join('') + '</select></div>'
+    + '<div><label>Archivo (.csv)</label><input type="file" id="vs-ag-file" accept=".csv,text/csv" onchange="vsAgRead(this)"></div></div>'
+    + '<div id="vs-ag-out"></div>'
+    + '<details style="margin-top:12px;"><summary>Agentes de HealthSherpa vinculados</summary><div id="vs-ag-saved" class="sub" style="margin-top:8px;"></div></details></div>';
+}
+function vsAgSaved(){
+  const el = document.getElementById('vs-ag-saved'); if(!el) return;
+  const list = Object.values(VS.agMap || {});
+  el.innerHTML = list.length ? '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Agente en HealthSherpa</th><th>NPN</th><th>Usuario del CRM</th></tr></thead><tbody>' + list.map(a => '<tr><td>' + vsEsc(a.hs_name || '—') + '</td><td>' + vsEsc(a.hs_npn || '—') + '</td><td>' + (a.crm_agent_id ? vsEsc(vsAgentName(a.crm_agent_id)) : '<span class="sub">sin usuario (sus clientes quedan a tu nombre)</span>') + '</td></tr>').join('') + '</tbody></table></div>' : 'Todavía no hay vínculos guardados. Se guardan al aplicar un archivo.';
+}
+function vsAgSetKind(k){
+  if(!VS.ag) return; VS.ag.kind = k; VS.ag.map = vsAgDetect(VS.ag.headers, k); VS.ag.create = {}; VS.ag.removeOld = undefined; VS.ag.agentChoice = {};
+  vsAgCompute(); vsAgPaint();
+}
+function vsAgRead(input){
+  const f = input.files && input.files[0]; if(!f) return;
+  if(f.size > 10 * 1024 * 1024){ vsMsg('error', 'El archivo pesa más de 10 MB.'); return; }
+  const rd = new FileReader();
+  rd.onload = async () => {
+    const text = String(rd.result || ''), parsed = vsParseCSV(text);
+    if(!parsed.headers.length || !parsed.rows.length){ vsMsg('error', 'El archivo está vacío o no es un CSV.'); return; }
+    if(parsed.rows.length > 5000){ vsMsg('error', 'El archivo tiene más de 5,000 filas; divídelo en partes.'); return; }
+    const kind = vsAgGuessKind(f.name);
+    VS.ag = { fileName: f.name, hash: await vsFileHash(text), headers: parsed.headers, rows: parsed.rows, kind, map: vsAgDetect(parsed.headers, kind), create: {}, agentChoice: {}, defAgent: '' };
+    const sel = document.getElementById('vs-ag-kind'); if(sel) sel.value = kind;
+    vsMsg('', ''); vsAgCompute(); vsAgPaint();
+  };
+  rd.onerror = () => vsMsg('error', 'No se pudo leer el archivo.');
+  rd.readAsText(f);
+}
+function vsAgMap(field, val){ VS.ag.map[field] = val === '' ? undefined : +val; VS.ag.mapOpen = true; vsAgCompute(); vsAgPaint(); }
+function vsAgPick(key, val){ VS.ag.agentChoice[key] = val; vsAgCompute(); vsAgPaint(); }
+function vsAgDef(val){ VS.ag.defAgent = val; vsAgCompute(); vsAgPaint(); }
+
+function vsAgAgentSelect(cur, onchange){
+  return '<select onchange="' + onchange + '" style="width:auto; padding:5px 8px; font-size:13px;"><option value=""' + (!cur ? ' selected' : '') + '>— Sin usuario en el CRM —</option>' + (VS.agents || []).map(a => '<option value="' + vsEsc(a.id) + '"' + (a.id === cur ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + '</select>';
+}
+function vsAgPaint(){
+  const db = document.getElementById('vs-ag-db'), out = document.getElementById('vs-ag-out'); if(!out) return;
+  vsAgSaved();
+  if(db) db.innerHTML = VS.agDb && VS.agDb.ok === false ? '<div class="vs-alert">Falta una parte en la base de datos: corre <b>migracion_agencia_healthsherpa.sql</b> en Supabase y recarga. (' + vsEsc(VS.agDb.err) + ')</div>' : '';
+  const imp = VS.ag; if(!imp){ out.innerHTML = ''; return; }
+  if(imp.kind === 'agentes') return vsAgPaintAgents(out, imp);
+  const flag = imp.kind in VS_AG_FLAGS ? imp.kind : null, n = a => imp.items.filter(x => x.action === a).length;
+  const willCreate = imp.items.filter(x => x.action === 'new' && imp.create[x.i]).length, reassign = imp.items.filter(x => x.action === 'update' && x.patch.agent_id).length;
+  const dupe = (VS.imports || []).find(x => x.file_hash === imp.hash);
+  const colOpts = cur => '<option value="">— no usar —</option>' + imp.headers.map((hd, i) => '<option value="' + i + '"' + (String(cur) === String(i) ? ' selected' : '') + '>' + vsEsc(hd || '(columna ' + (i + 1) + ')') + '</option>').join('');
+  let h = '<div class="vs-info" style="margin-top:12px;">Archivo <b>' + vsEsc(imp.fileName) + '</b>: ' + imp.rows.length + ' filas · <b>' + n('update') + '</b> casos para actualizar' + (reassign ? ' (' + reassign + ' cambian de agente)' : '') + ' · <b>' + n('new') + '</b> sin caso' + (flag ? '' : ' (' + willCreate + ' se crean)') + ' · ' + n('same') + ' sin cambios · ' + n('skip') + ' omitidos.'
+    + (flag ? ' A los casos de este reporte se les pone la alerta «' + vsEsc(VS_AG_FLAGS[flag]) + '».' : '') + '</div>';
+  if(dupe) h += '<div class="vs-alert">Este mismo archivo ya se importó el ' + vsEsc(vsWhen(dupe.imported_at)) + '. Si lo vuelves a aplicar no pasa nada malo, pero normalmente no hace falta.</div>';
+  if(imp.map.first === undefined && imp.map.name === undefined) h += '<div class="vs-alert">No encontré la columna del nombre del cliente. Elígela abajo.</div>';
+  // Agentes
+  h += '<h5 class="vs-h5" style="margin-top:12px;">Agentes del archivo</h5>';
+  if(imp.agents.length){
+    h += '<p class="sub" style="margin:0 0 6px;">Cada agente de HealthSherpa se vincula a un usuario del CRM (queda guardado para la próxima vez). Si no tiene usuario todavía, sus clientes se guardan a tu nombre y marcados con su agente de HealthSherpa; cuando le crees el usuario, vuelve a subir el archivo y pasan solos.</p>'
+      + '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Agente en HealthSherpa</th><th>NPN</th><th>Filas</th><th>Usuario del CRM</th></tr></thead><tbody>'
+      + imp.agents.map(a => '<tr><td>' + vsEsc(a.name || '—') + '</td><td>' + vsEsc(a.npn || '—') + '</td><td>' + a.rows + '</td><td>' + vsAgAgentSelect(vsAgChoice(imp, a.key, a), 'vsAgPick(\'' + vsEsc(a.key).replace(/'/g, '\\\'') + '\', this.value)') + '</td></tr>').join('') + '</tbody></table></div>';
+  } else {
+    h += '<p class="sub" style="margin:0 0 6px;">Este archivo no trae columna de agente. ¿De qué agente son estos clientes? <b>' + '</b></p><div class="vs-row-flex">' + vsAgAgentSelect(imp.defAgent, 'vsAgDef(this.value)').replace('— Sin usuario en el CRM —', '— No cambiar el agente (los nuevos quedan a mi nombre) —') + '</div>';
+  }
+  h += '<details' + (imp.mapOpen ? ' open' : '') + ' style="margin-top:10px;" ontoggle="if(VS.ag) VS.ag.mapOpen=this.open"><summary>Columnas reconocidas (cámbialas si algo no cuadra)</summary><div class="vs-map">'
+    + VS_AG_AGENT_FIELDS.concat(VS_HS_FIELDS).map(([f, label]) => '<div><label>' + vsEsc(label) + '</label><select onchange="vsAgMap(\'' + f + '\', this.value)">' + colOpts(imp.map[f]) + '</select></div>').join('') + '</div></details>';
+  const agName = x => x.r.agentKey ? vsEsc(x.r.agentName || x.r.agentNpn || '—') + '<div class="sub" style="margin:0;">' + (x.tgt.id ? '→ ' + vsEsc(vsAgentName(x.tgt.id)) : 'sin usuario en el CRM') + '</div>' : (imp.defAgent ? vsEsc(vsAgentName(imp.defAgent)) : '<span class="sub">—</span>');
+  const rowsHtml = imp.items.slice(0, 400).map(x => {
+    const nm = vsEsc(x.r.name || '—') + (x.r.dob ? '<div class="sub" style="margin:0;">nac. ' + vsEsc(vsFmtDate(x.r.dob)) + '</div>' : '');
+    const plan = vsEsc([x.r.carrier, x.r.plan].filter(Boolean).join(' · ') || '—') + (x.r.planYear ? ' <span class="sub">(' + x.r.planYear + ')</span>' : '') + (x.r.status ? '<div class="sub" style="margin:0;">' + vsEsc(x.r.status) + '</div>' : '');
+    let act;
+    if(x.action === 'update') act = vsChip('Actualizar', '#0E6E8C') + (x.patch.agent_id ? ' ' + vsChip('cambia de agente → ' + vsAgentName(x.patch.agent_id), '#8A2A5B') : '') + '<div class="sub" style="margin:2px 0 0;">' + vsEsc((x.c.client && x.c.client.full_name) || '') + ' (por ' + vsEsc(x.by) + '): ' + vsEsc(vsAgDescribe(x.patch)) + '</div>';
+    else if(x.action === 'same') act = vsChip('Sin cambios', '#6B7280') + ' <span class="sub">' + vsEsc((x.c.client && x.c.client.full_name) || '') + '</span>';
+    else if(x.action === 'new') act = '<label class="vs-chk"><input type="checkbox"' + (imp.create[x.i] ? ' checked' : '') + ' onchange="VS.ag.create[' + x.i + ']=this.checked; vsAgPaint()"> Crear cliente (si no existe) y caso de Salud ACA</label>';
+    else act = vsChip('Omitir', '#9B2222') + '<div class="sub" style="margin:2px 0 0;">' + vsEsc(x.why) + '</div>';
+    return '<tr><td>' + (x.i + 2) + '</td><td>' + nm + '</td><td>' + agName(x) + '</td><td>' + plan + '</td><td>' + act + '</td></tr>';
+  }).join('');
+  h += '<div class="dash-table-wrap" style="margin-top:10px;"><table class="dash-table"><thead><tr><th>Fila</th><th>Cliente</th><th>Agente</th><th>Plan / estatus</th><th>Qué va a pasar</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>'
+    + (imp.items.length > 400 ? '<p class="sub">Se muestran las primeras 400 filas; se aplican todas.</p>' : '');
+  if(flag && imp.removals.length) h += '<label class="vs-chk" style="margin-top:10px;"><input type="checkbox"' + (imp.removeOld ? ' checked' : '') + ' onchange="VS.ag.removeOld=this.checked; vsAgPaint()"> Quitar la alerta «' + vsEsc(VS_AG_FLAGS[flag]) + '» a los ' + imp.removals.length + ' casos que ya no aparecen en este reporte</label>';
+  const total = n('update') + willCreate + (flag && imp.removeOld ? imp.removals.length : 0);
+  h += '<div class="vs-row-flex" style="margin-top:12px;"><button type="button" class="btn-primary vs-mini" id="vs-ag-apply" onclick="vsAgApply()"' + (total && !(VS.agDb && VS.agDb.ok === false) ? '' : ' disabled') + '>Aplicar: actualizar ' + n('update') + (flag ? '' : ' y crear ' + willCreate) + '</button><button type="button" class="btn-ghost vs-mini" onclick="VS.ag=null; vsAgPaint()">Cancelar</button></div>';
+  out.innerHTML = h;
+}
+function vsAgDescribe(p){
+  const q = Object.assign({}, p); const extra = [];
+  if(q.agent_id){ delete q.agent_id; } if(q.hs_agent_name !== undefined){ extra.push('agente de HealthSherpa'); delete q.hs_agent_name; } if(q.hs_agent_npn !== undefined) delete q.hs_agent_npn;
+  if(q.hs_flags !== undefined){ extra.push('alerta'); delete q.hs_flags; }
+  return vsDescribePatch(q).split(', ').filter(Boolean).concat(extra).join(', ') || 'agente';
+}
+function vsAgPaintAgents(out, imp){
+  const rows = imp.rows.map(row => vsAgReadRow(row, imp.map)).filter(r => r.name || r.npn);
+  imp.roster = rows.map(r => ({ key: vsAgKey(r.agentNpn, r.name), name: r.name, npn: r.agentNpn, email: r.email }));
+  let h = '<div class="vs-info" style="margin-top:12px;">Archivo <b>' + vsEsc(imp.fileName) + '</b>: ' + imp.roster.length + ' agentes. Elige a qué usuario del CRM corresponde cada uno y guarda los vínculos.</div>'
+    + '<div class="dash-table-wrap" style="margin-top:10px;"><table class="dash-table"><thead><tr><th>Agente</th><th>NPN</th><th>Correo</th><th>Usuario del CRM</th></tr></thead><tbody>'
+    + imp.roster.map(a => '<tr><td>' + vsEsc(a.name || '—') + '</td><td>' + vsEsc(a.npn || '—') + '</td><td>' + vsEsc(a.email || '—') + '</td><td>' + vsAgAgentSelect(vsAgChoice(imp, a.key, a), 'vsAgPick(\'' + vsEsc(a.key).replace(/'/g, '\\\'') + '\', this.value)') + '</td></tr>').join('') + '</tbody></table></div>'
+    + '<div class="vs-row-flex" style="margin-top:12px;"><button type="button" class="btn-primary vs-mini" onclick="vsAgSaveRoster()"' + (imp.roster.length && !(VS.agDb && VS.agDb.ok === false) ? '' : ' disabled') + '>Guardar vínculos</button><button type="button" class="btn-ghost vs-mini" onclick="VS.ag=null; vsAgPaint()">Cancelar</button></div>';
+  out.innerHTML = h;
+}
+async function vsAgSaveRoster(){
+  const imp = VS.ag; if(!imp || VS.busy) return; VS.busy = true;
+  try{
+    const rows = (imp.roster || []).filter(a => a.key).map(a => ({ hs_key: a.key, hs_name: a.name || null, hs_npn: a.npn || null, hs_email: a.email || null, crm_agent_id: vsAgChoice(imp, a.key, a) || null, updated_by: vsUid(), updated_at: new Date().toISOString() }));
+    const r = await sb.from('lh_hs_agents').upsert(rows, { onConflict: 'hs_key' }); if(r.error) throw r.error;
+    await vsAgInit(); VS.ag = null; vsAgPaint(); vsMsg('success', 'Vínculos guardados: ' + rows.length + ' agentes.');
+  }catch(e){ vsMsg('error', 'No se pudo guardar: ' + ((e && e.message) || e)); }
+  VS.busy = false;
+}
+
+// ---------- Buscar al cliente sin repetirlo ----------
+function vsAgSafe(s){ return String(s || '').replace(/[%_,()*\\]/g, ' ').trim(); }
+function vsAgSameClient(cl, r){
+  const ln = vsNorm(r.last), fn = vsNorm(r.first);
+  const n = vsNorm(cl.full_name); if(!n || !ln || !n.includes(ln)) return false;
+  if(fn && !n.includes(fn.split(' ')[0])) return false;
+  if(cl.date_of_birth && r.dob && cl.date_of_birth !== r.dob) return false;
+  return true;
+}
+async function vsAgFindClient(r, cache){
+  const dg = r.phone ? vsDigits(r.phone) : '';
+  const ck = [dg, r.email || '', vsNorm(r.name), r.dob || ''].join('|'); if(cache[ck] !== undefined) return cache[ck];
+  let found = null;
+  const local = VS.cases.map(c => c.client).filter(Boolean).find(cl => vsAgSameClient(cl, r) && ((dg && vsDigits(cl.phone) === dg) || (r.email && String(cl.email || '').toLowerCase() === r.email) || (r.dob && cl.date_of_birth === r.dob)));
+  if(local) found = local;
+  const q = async (build) => { try{ const x = await build(sb.from('clients').select('id, full_name, phone, email, date_of_birth').limit(25)); return x.data || []; }catch(e){ return []; } };
+  if(!found && r.phone) found = (await q(b => b.eq('phone', vsFmtPhone(r.phone)))).find(cl => vsAgSameClient(cl, r)) || null;
+  if(!found && r.email) found = (await q(b => b.ilike('email', vsAgSafe(r.email)))).find(cl => vsAgSameClient(cl, r)) || null;
+  if(!found && r.dob && r.last) found = (await q(b => b.eq('date_of_birth', r.dob).ilike('full_name', '%' + vsAgSafe(r.last) + '%'))).find(cl => vsAgSameClient(cl, r)) || null;
+  cache[ck] = found; return found;
+}
+// Llena solo lo que le falta al perfil del cliente (no pisa lo que ya tiene)
+async function vsAgFillClient(clientId, cl, r){
+  const fill = {};
+  if(r.dob && !(cl && cl.date_of_birth)) fill.date_of_birth = r.dob;
+  if(r.phone && !(cl && cl.phone)) fill.phone = vsFmtPhone(r.phone);
+  if(r.email && !(cl && cl.email)) fill.email = r.email;
+  if(!Object.keys(fill).length) return;
+  const u = await sb.from('clients').update(fill).eq('id', clientId); if(u.error) throw u.error;
+}
+
+async function vsAgApply(){
+  const imp = VS.ag; if(!imp || VS.busy) return;
+  VS.busy = true; const btn = document.getElementById('vs-ag-apply'); if(btn){ btn.disabled = true; btn.textContent = 'Aplicando…'; }
+  const flag = imp.kind in VS_AG_FLAGS ? imp.kind : null;
+  let updated = 0, created = 0, skipped = 0, removed = 0, linked = 0; const errors = [], cache = {}; const now = new Date().toISOString(); const who = (currentProfile && currentProfile.full_name) || null;
+  // 1) vínculos de agentes (para la próxima vez)
+  try{
+    const rows = (imp.agents || []).map(a => ({ hs_key: a.key, hs_name: a.name || null, hs_npn: a.npn || null, hs_email: a.email || null, crm_agent_id: vsAgChoice(imp, a.key, a) || null, updated_by: vsUid(), updated_at: now }));
+    if(rows.length){ const r = await sb.from('lh_hs_agents').upsert(rows, { onConflict: 'hs_key' }); if(r.error) throw r.error; linked = rows.length; }
+  }catch(e){ errors.push('Vínculos de agentes: ' + ((e && e.message) || e)); }
+  const agentTxt = x => x.r.agentName ? ' · agente de HealthSherpa: ' + x.r.agentName + (x.r.agentNpn ? ' (NPN ' + x.r.agentNpn + ')' : '') : '';
+  for(const x of imp.items){
+    try{
+      if(x.action === 'update'){
+        const patch = Object.assign({}, x.patch, { hs_synced_at: now });
+        const r = await sb.from('lh_cases').update(patch).eq('id', x.c.id).select('id'); if(r.error) throw r.error;
+        if(!(r.data || []).length) throw new Error('sin permiso para este caso');
+        try{ if(x.c.client_id) await vsAgFillClient(x.c.client_id, x.c.client, x.r); }catch(e){ errors.push('Fila ' + (x.i + 2) + ' (perfil): ' + ((e && e.message) || e)); }
+        await sb.from('lh_activity').insert({ case_id: x.c.id, kind: 'importacion', body: ('Actualizado desde HealthSherpa — agencia (' + imp.fileName + '): ' + vsAgDescribe(x.patch) + agentTxt(x)).slice(0, 4000), created_by: vsUid(), created_by_name: who });
+        updated++;
+      } else if(x.action === 'new' && imp.create[x.i]){
+        const r = x.r, full = (r.first + ' ' + r.last).trim(), phoneFmt = r.phone ? vsFmtPhone(r.phone) : null;
+        let clientId, cl = await vsAgFindClient(r, cache);
+        if(cl){ clientId = cl.id; await vsAgFillClient(clientId, cl, r); }
+        else {
+          const ins = await sb.from('clients').insert({ client_type: 'individual', first_name: r.first, last_name: r.last, full_name: full, phone: phoneFmt, email: r.email, date_of_birth: r.dob, preferred_language: 'es', lead_source: 'importacion', created_by: vsUid(), assigned_agent_id: x.tgt.newAgent, client_status: 'lead_nuevo' }).select('id').single();
+          if(ins.error) throw ins.error; clientId = ins.data.id; cache[[r.phone ? vsDigits(r.phone) : '', r.email || '', vsNorm(r.name), r.dob || ''].join('|')] = { id: clientId, full_name: full, phone: phoneFmt, email: r.email, date_of_birth: r.dob };
+        }
+        const base = { client_id: clientId, agent_id: x.tgt.newAgent, product_line: 'aca', stage: 'lead', created_by: vsUid() };
+        const patch = vsHsPatch(r, base); delete patch.client_id;
+        const extra = { hs_synced_at: now, hs_agent_name: r.agentName ? r.agentName.slice(0, 160) : null, hs_agent_npn: r.agentNpn || null, hs_flags: [] };
+        const cIns = await sb.from('lh_cases').insert(Object.assign(base, patch, extra)).select('id').single();
+        if(cIns.error) throw cIns.error;
+        await sb.from('lh_members').insert({ case_id: cIns.data.id, relationship: 'titular', first_name: r.first, last_name: r.last, date_of_birth: r.dob });
+        await sb.from('lh_activity').insert({ case_id: cIns.data.id, kind: 'importacion', body: ('Creado desde HealthSherpa — agencia (' + imp.fileName + ')' + agentTxt(x) + (cl ? ' · cliente que ya existía en el CRM' : '')).slice(0, 4000), created_by: vsUid(), created_by_name: who });
+        created++;
+      } else skipped++;
+    }catch(e){ skipped++; errors.push('Fila ' + (x.i + 2) + ' (' + (x.r.name || '—') + '): ' + ((e && e.message) || e)); }
+  }
+  if(flag && imp.removeOld){
+    for(const c of imp.removals){
+      try{ const r = await sb.from('lh_cases').update({ hs_flags: (c.hs_flags || []).filter(f => f !== flag) }).eq('id', c.id); if(r.error) throw r.error; removed++; }catch(e){ errors.push('Quitar alerta (' + ((c.client && c.client.full_name) || c.id) + '): ' + ((e && e.message) || e)); }
+    }
+  }
+  try{ await sb.from('lh_hs_imports').insert({ file_name: imp.fileName.slice(0, 255), file_hash: imp.hash, row_count: imp.rows.length, updated, created, skipped, summary: { kind: imp.kind, agency: true, removed, errors: errors.slice(0, 50), map: imp.map }, imported_by: vsUid() }); }catch(e){}
+  VS.busy = false; VS.ag = null;
+  await vsLoad(); vsRenderConciliar();
+  vsMsg(errors.length ? 'error' : 'success', 'Listo: ' + updated + ' actualizados, ' + created + ' nuevos' + (removed ? ', ' + removed + ' sin la alerta' : '') + (linked ? ', ' + linked + ' agentes vinculados' : '') + '.' + (errors.length ? ' Con problema: ' + errors.slice(0, 5).join(' · ') + (errors.length > 5 ? ' (y ' + (errors.length - 5) + ' más)' : '') : ''));
+}
+// Lo que se ve dentro del caso: de qué agente de HealthSherpa es y las alertas del reporte de la agencia
+function vsAgCaseInfo(c){
+  let h = '';
+  if(c.hs_agent_name || c.hs_agent_npn) h += '<div class="vs-info">Agente en HealthSherpa: <b>' + vsEsc(c.hs_agent_name || '—') + '</b>' + (c.hs_agent_npn ? ' · NPN ' + vsEsc(c.hs_agent_npn) : '') + ' · Agente en el CRM: <b>' + vsEsc(c.agent_id ? vsAgentName(c.agent_id) : '—') + '</b></div>';
+  if(Array.isArray(c.hs_flags) && c.hs_flags.length) h += '<div class="vs-alert">' + c.hs_flags.map(f => vsEsc(VS_AG_FLAGS[f] || f)).join(' · ') + '</div>';
+  return h;
+}
+// ===== VS-AGENCIA-END =====
 // ===== FIN VIDASALUD-CORE =====
 
 // ===== CI-SHARED-START =====
@@ -2117,6 +2471,7 @@ async function vsMedicareCase(i){
 // ---------- Conciliar miembros ----------
 function vsRenderConciliar(){
   let h = '<div class="dash-card"><h3 style="margin:0;">🔁 Conciliar miembros</h3><p class="sub" style="margin:4px 0 0;">Dos herramientas: actualizar tus casos con el archivo de HealthSherpa, y comparar la lista de miembros que te manda una aseguradora con lo que tienes activo en el CRM (para ver a quién te falta cobrar o quién se canceló).</p></div>';
+  if(vsIsAdmin()) h += vsAgCard();
   h += '<div class="dash-card"><h4 style="margin:0 0 6px;">1. Actualizar desde HealthSherpa</h4>'
     + '<ol class="vs-steps"><li>En HealthSherpa abre <b>Exportar</b> (menú de la izquierda) y genera el export de tus clientes del año del plan.</li><li>Descarga el archivo <b>.csv</b> y súbelo aquí. Antes de cambiar nada te enseño qué casos se actualizan (estatus, plan, prima, subsidio, consentimiento, documentos DMI/SEP, pago inicial) y cuáles serían nuevos.</li></ol>'
     + '<input type="file" id="vs-imp-file" accept=".csv,text/csv" onchange="vsImpRead(this)">'
@@ -2128,6 +2483,7 @@ function vsRenderConciliar(){
     + '<div id="vs-rec-out"></div></div>';
   document.getElementById('vs-body').innerHTML = h;
   vsImpHistory(); if(VS.imp) vsImpPaint(); if(VS.rec) vsRecPaint();
+  if(vsIsAdmin()) vsAgInit();
 }
 function vsRecRead(input){
   const f = input.files && input.files[0]; if(!f) return;
@@ -2274,7 +2630,7 @@ async function vsRenderCotizar(){
   const url = await vsMyHsUrl();
   let h = '<div class="dash-card"><h3 style="margin:0;">🩺 Mercado de salud</h3><p class="sub" style="margin:4px 0 0;">Para cotizar planes del Mercado y Medicare.</p></div>';
   h += '<div class="vs-portals">'
-    + '<div class="dash-card vs-portal"><div class="t">Cotizar en HealthSherpa</div><p class="sub">Entra a tu cuenta de agente para cotizar y aplicar.</p><a class="btn-primary vs-mini" style="text-decoration:none; display:inline-block;" href="https://www.healthsherpa.com/agents/new" target="_blank" rel="noopener">Abrir HealthSherpa ↗</a></div>'
+    + '<div class="dash-card vs-portal"><div class="t">Cotizar en HealthSherpa</div><p class="sub">Entra a tu cuenta de agente para cotizar y aplicar.</p><a class="btn-primary vs-mini" style="text-decoration:none; display:inline-block;" href="https://www.healthsherpa.com/sessions/new" target="_blank" rel="noopener">Abrir HealthSherpa ↗</a></div>'
     + '<div class="dash-card vs-portal"><div class="t">Tu enlace para clientes</div>' + (url ? '<p class="sub" style="word-break:break-all;">' + vsEsc(url) + '</p><div class="vs-row-flex"><button type="button" class="btn-primary vs-mini" onclick="vsCopy(' + vsEsc(JSON.stringify(url)) + ')">Copiar</button><input type="tel" id="vs-q-phone" placeholder="Teléfono del cliente" style="max-width:170px;"><button type="button" class="btn-ghost vs-mini" onclick="vsSendLinkTo()">WhatsApp</button></div>' : '<p class="sub">No tienes tu enlace de HealthSherpa guardado. Ponlo en Mi cuenta → Mi página («Tu link de HealthSherpa»).</p>') + '</div>'
     + '<div class="dash-card vs-portal"><div class="t">Ver planes sin cuenta</div><p class="sub">Precios estimados en HealthCare.gov, sin crear cuenta.</p><a class="btn-ghost vs-mini" style="text-decoration:none; display:inline-block;" href="https://www.healthcare.gov/see-plans/" target="_blank" rel="noopener">HealthCare.gov ↗</a></div>'
     + '<div class="dash-card vs-portal"><div class="t">Medicare</div><p class="sub">Buscador oficial de planes de Medicare.</p><a class="btn-ghost vs-mini" style="text-decoration:none; display:inline-block;" href="https://www.medicare.gov/plan-compare/" target="_blank" rel="noopener">Medicare.gov ↗</a></div>'
@@ -2489,6 +2845,7 @@ function vsPaintDetail(){
   // Avisos
   vsAlerts([c], today).forEach(a => { if(a.list.length) h += '<div class="vs-alert">⚠️ ' + vsEsc(a.label) + (a.key === 'dmi' && c.docs_due_on ? ' — fecha límite ' + vsEsc(vsFmtDate(c.docs_due_on)) : a.key === 'sep' && c.sep_due_on ? ' — fecha límite ' + vsEsc(vsFmtDate(c.sep_due_on)) : a.key === 'binder' && c.binder_due_on ? ' — vence ' + vsEsc(vsFmtDate(c.binder_due_on)) : a.key === 'follow' ? ' (desde el ' + vsEsc(vsFmtDate(c.next_followup_on)) + ')' : '') + '.</div>'; });
   if(vsNeedsRenewal(c, today)) h += '<div class="vs-alert">🔁 Esta póliza de salud es del ' + vsEsc(c.plan_year || 'año pasado') + ': hay que renovarla para ' + vsRenewalYear(today) + ' antes del 15 de enero.</div>';
+  h += vsAgCaseInfo(c);
   if(c.hs_status || c.hs_followup_status) h += '<div class="vs-info">HealthSherpa' + (c.hs_synced_at ? ' (importado ' + vsEsc(vsWhen(c.hs_synced_at)) + ')' : '') + ': ' + vsEsc([c.hs_status && 'estatus «' + c.hs_status + '»', c.hs_followup_status && 'documentos «' + c.hs_followup_status + '»'].filter(Boolean).join(' · ')) + '</div>';
   // Flujo de la póliza
   h += vsFlowHtml(c);
@@ -2584,7 +2941,7 @@ async function vsOpenHealthSherpa(){
   const c = vsCur(); if(!c) return;
   if(c.healthsherpa_url){ window.open(c.healthsherpa_url, '_blank', 'noopener'); return; }
   const id = c.ffm_app_id || c.healthsherpa_id || (c.client && c.client.full_name) || '';
-  window.open('https://www.healthsherpa.com/agents/new', '_blank', 'noopener');
+  window.open('https://www.healthsherpa.com/sessions/new', '_blank', 'noopener');
   try{ if(id && navigator.clipboard) await navigator.clipboard.writeText(id); }catch(e){}
   vsMsg('success', 'Abrí HealthSherpa. ' + (id ? 'Copié «' + id + '» para que lo pegues en el buscador de clientes. ' : '') + 'Cuando estés en la página del cliente, copia el enlace y pégalo en «Enlace del cliente en HealthSherpa» para que la próxima vez abra directo.');
 }
@@ -2965,7 +3322,7 @@ async function vsDsNewCase(i){ const c = (VS.dsClients || [])[i]; if(c) await vs
 
 // ---------- Botones rápidos (HealthSherpa / HealthSpring) ----------
 const VS_QUICK = {
-  healthsherpa: { re: /healthsherpa/i, label: 'HealthSherpa', fallback: 'https://www.healthsherpa.com/agents/new', fixed: true },   // siempre el enlace que entra directo al login de agentes
+  healthsherpa: { re: /healthsherpa/i, label: 'HealthSherpa', fallback: 'https://www.healthsherpa.com/sessions/new', fixed: true },   // siempre el enlace que entra directo al login de agentes
   healthspring: { re: /healthspring/i, alt: [/cigna/i], label: 'HealthSpring', fallback: null }   // HealthSpring es de Cigna: si no hay una compañía «HealthSpring», se usa la de CIGNA
 };
 async function vsQuickUrl(kind){
