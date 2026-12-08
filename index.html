@@ -1438,6 +1438,16 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           <details id="dailyTasksBox" class="dt-box" style="display:none; order:99; grid-column:1 / -1; margin:0;">
             <summary class="dt-sum"><span class="dt-arrow">▶</span><span class="dt-title">📋 Tareas del día</span><span id="dtCount" class="dt-count"></span><span class="dt-hint">Toca para verlas completas</span></summary>
             <div id="dtInner" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:16px; margin-top:14px;">
+          <!-- TAREAS DEL DÍA — pagos de clientes: el día que le toca pagar al cliente
+               y hasta 10 días después, hasta que se marque "Al día". Se puede
+               registrar cada llamada/mensaje con su nota. -->
+          <div class="dash-card" id="paymentCheckCard" style="display:none; margin:0; grid-column:1 / -1; background:#FDF0E4; border:1.5px solid #F0B87F;">
+            <div style="display:inline-block; background:#C97A2E; color:#fff; font-size:10.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; padding:3px 9px; border-radius:20px; margin-bottom:8px;">📋 Tarea del día</div>
+            <h4 style="margin-top:0; color:#9a5518;">💳 Tareas del día: pagos de clientes</h4>
+            <p class="sub" style="margin:0 0 8px;">A estos clientes les tocó el pago mensual de su póliza. La tarea sale al día siguiente del pago (el mismo día la aseguradora todavía la muestra activa) y se queda hasta 10 días. Revisa en la aseguradora si el pago entró; si hay problema, contacta al cliente y anota qué se habló. Cuando todo esté bien, márcala "Al día" y la tarea desaparece.</p>
+            <div id="paymentCheckList"></div>
+          </div>
+
           <!-- ===== LLAMADAS-CARD-START ===== -->
           <style>
             .lc-sec{font-weight:700; font-size:13px; color:var(--navy); margin:14px 0 6px;}
@@ -1457,15 +1467,6 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           <!-- ===== LLAMADAS-CARD-END ===== -->
 
 
-          <!-- TAREAS DEL DÍA — pagos de clientes: el día que le toca pagar al cliente
-               y hasta 10 días después, hasta que se marque "Al día". Se puede
-               registrar cada llamada/mensaje con su nota. -->
-          <div class="dash-card" id="paymentCheckCard" style="display:none; margin:0; background:#FDF0E4; border:1.5px solid #F0B87F;">
-            <div style="display:inline-block; background:#C97A2E; color:#fff; font-size:10.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; padding:3px 9px; border-radius:20px; margin-bottom:8px;">📋 Tarea del día</div>
-            <h4 style="margin-top:0; color:#9a5518;">💳 Tareas del día: pagos de clientes</h4>
-            <p class="sub" style="margin:0 0 8px;">A estos clientes les tocó el pago mensual de su póliza. La tarea sale al día siguiente del pago (el mismo día la aseguradora todavía la muestra activa) y se queda hasta 10 días. Revisa en la aseguradora si el pago entró; si hay problema, contacta al cliente y anota qué se habló. Cuando todo esté bien, márcala "Al día" y la tarea desaparece.</p>
-            <div id="paymentCheckList"></div>
-          </div>
             </div>
           </details>
           <style>
@@ -1480,6 +1481,22 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             .dt-count:empty{display:none;}
             .dt-hint{font-size:12.5px; color:var(--slate); margin-left:auto;}
             .dt-box[open] .dt-hint{display:none;}
+            /* Pagos de clientes: tarjetas grandes una al lado de otra */
+            .pc-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; margin-top:10px;}
+            .pc-item{background:#fff; border:1.5px solid #F0B87F; border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; box-shadow:0 1px 3px rgba(150,90,20,.08);}
+            .pc-name{font-size:17px; font-weight:800; color:var(--navy);}
+            .pc-pol{font-size:14px; margin-top:3px;}
+            .pc-amt{font-size:20px; font-weight:800; color:#9a5518; margin-top:8px;}
+            .pc-when{font-weight:700; color:#9a5518; font-size:13.5px; margin-top:2px;}
+            /* Línea de póliza clicable (aseguradora → login, número → copiar) */
+            .dp-co{color:#1E4E86; font-weight:700; text-decoration:underline dotted; cursor:pointer; border-radius:4px; padding:0 2px;}
+            .dp-co:hover{background:#E6F0FB; text-decoration:underline;}
+            .dp-num{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.92em; background:#F1ECE2; border-radius:5px; padding:1px 5px; cursor:copy; white-space:nowrap;}
+            .dp-num:hover{background:#E8DFC9;}
+            .dp-num.copied{background:#D5F0E2; color:#177A54;}
+            .dp-ic{font-size:.85em; opacity:.7;}
+            tr.dp-flash td{animation:dpflash 1s ease-in-out 4; background:#FFF3C4;}
+            @keyframes dpflash{0%,100%{background:#FFF3C4;}50%{background:#FFE08A;}}
           </style>
 
           <div class="dash-card" id="dashTransfersCard" style="display:none; margin:0; background:#EEF6FF; border:1.5px solid #8DB6EA;">
@@ -5970,6 +5987,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(!window.__embedFicha) safeLoad(chatInit, 'Chat');
     await safeLoad(vsOpenClientFromUrl, 'Abrir cliente desde enlace');
     await safeLoad(loadAgencyHolidays, 'Días festivos');
+    safeLoad(() => ciLoad(false), 'Logins de aseguradoras');
     await safeLoad(loadDashboardPendingPolicies, 'Pólizas pendientes de número');
     await safeLoad(loadDashboardAgentAlerts, 'Tareas de la administradora');
     await safeLoad(loadDashboardTransfers, 'Clientes transferidos');
@@ -7688,7 +7706,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       }
       const pagoInfoHtml = `<div class="sub" style="font-size:11px; margin-top:3px; white-space:nowrap;">💰 Depósito: ${depositoTxt} · Mensual: ${pagoMensualTxt}</div>` + primerPagoHtml + byTag(p.created_by);
       const mainRow = `
-      <tr${cancelled ? ' style="opacity:0.7;"' : ''}>
+      <tr id="polrow-${p.id}"${cancelled ? ' style="opacity:0.7;"' : ''}>
         <td>${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—'}</td>
         <td>${companyCell}${pagoInfoHtml}</td>
         <td>${p.policy_number || '—'}</td>
@@ -12515,7 +12533,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     card.style.display = 'block';
     list.innerHTML = pendings.map(t => `
       <div style="padding:8px 0; border-bottom:1px solid #F0D28A; cursor:pointer;" onclick="goToClientFromUnderwriting('${t.client_id}')">
-        <strong>${t.client ? t.client.full_name : 'Cliente'}</strong> — ${INSURANCE_TYPE_LABELS[t.product] || t.product || 'un producto'} con ${t.company_name || 'la aseguradora'}
+        <strong>${escapeHtml(t.client ? t.client.full_name : 'Cliente')}</strong> — ${escapeHtml(INSURANCE_TYPE_LABELS[t.product] || t.product || 'un producto')} con ${t.company_name ? dpCompanyHtml(t.company_id, t.company_name) : 'la aseguradora'}
         <span class="sub">(se cobró $${Number(t.total_reference || 0).toFixed(2)} el ${formatDateUS(t.created_at?.split('T')[0])})</span>
       </div>
     `).join('');
@@ -12757,7 +12775,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   async function loadDashboardAlerts(){
     await sb.rpc('cancel_overdue_requirement_policies');
     const { data: reqs, error } = await sb.from('client_requirements')
-      .select('*, client:client_id(full_name)')
+      .select('*, client:client_id(full_name), policy:policy_id(id, company, company_id, insurance_type, policy_number)')
       .eq('resolved', false)
       .order('created_at', { ascending: false });
 
@@ -12769,8 +12787,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     }
     card.style.display = 'block';
     list.innerHTML = reqs.map(r => `
-      <div style="padding:8px 0; border-bottom:1px solid #F3C6C6; cursor:pointer;" onclick="goToClientFromUnderwriting('${r.client_id}')">
-        <strong>${r.client ? r.client.full_name : 'Cliente'}</strong> — ${r.title}
+      <div style="padding:8px 0; border-bottom:1px solid #F3C6C6; cursor:pointer;" onclick="goToClientFromUnderwriting('${r.client_id}'${r.policy && r.policy.id ? ", '" + r.policy.id + "'" : ''})">
+        <strong>${escapeHtml(r.client ? r.client.full_name : 'Cliente')}</strong> — ${r.title}${r.policy && (r.policy.company || r.policy.policy_number) ? ' <span class="sub">· ' + dashPolText(r.policy) + '</span>' : ''}
         <span class="sub">(${(r.checklist || []).filter(i => i.done).length}/${(r.checklist || []).length} completado)</span>
       </div>
     `).join('');
@@ -12958,9 +12976,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
     const renderItem = (p, diasFaltan, urgente) => `
       <div style="padding:8px 0; border-bottom:1px solid ${urgente ? '#F0B87F' : '#F0D28A'}; display:flex; justify-content:space-between; align-items:center; gap:10px;">
-        <div style="cursor:pointer; flex:1;" onclick="goToClientFromUnderwriting('${p.client_id}')">
-          <strong>${p.client ? p.client.full_name : 'Cliente'}</strong> — ${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || ''}
-          con ${p.company || '—'} — vence el <strong>${formatDateUS(p.expiration_date)}</strong>
+        <div style="cursor:pointer; flex:1;" onclick="goToClientFromUnderwriting('${p.client_id}', '${p.id}')">
+          <strong>${escapeHtml(p.client ? p.client.full_name : 'Cliente')}</strong> — ${dashPolText(p)} — vence el <strong>${formatDateUS(p.expiration_date)}</strong>
           <span style="font-weight:700; color:${urgente ? '#9a5518' : '#8a6116'};">
             (${diasFaltan <= 0 ? '¡vence hoy!' : diasFaltan === 1 ? '¡falta 1 día!' : '¡faltan ' + diasFaltan + ' días!'})
           </span>
@@ -13083,9 +13100,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     card.style.display = 'block';
     list.innerHTML = due.map(({ p, age, createdISO }) => `
       <div class="opening-review-row" data-policy-id="${p.id}" style="padding:10px 0; border-bottom:1px solid #C9D8F7; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div style="cursor:pointer; flex:1;" onclick="goToClientFromUnderwriting('${p.client_id}')">
-          <strong>${escapeHtml(p.client ? p.client.full_name : 'Cliente')}</strong> — ${escapeHtml(INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '')}
-          con ${escapeHtml(p.company || '—')} ${p.policy_number ? '(#' + escapeHtml(p.policy_number) + ')' : ''}
+        <div style="cursor:pointer; flex:1;" onclick="goToClientFromUnderwriting('${p.client_id}', '${p.id}')">
+          <strong>${escapeHtml(p.client ? p.client.full_name : 'Cliente')}</strong> — ${dashPolText(p)}
           <span class="sub">— se registró el ${formatDateUS(createdISO) || '—'} (hace ${age} días)</span>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -13171,7 +13187,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const list = document.getElementById('carrierUploadList');
     if(!card || !list) return;
     const { data, error } = await sb.from('client_requirements')
-      .select('*, client:client_id(full_name), policy:policy_id(company, policy_number, status)')
+      .select('*, client:client_id(full_name), policy:policy_id(company, company_id, insurance_type, policy_number, status)')
       .eq('needs_carrier_upload', true)
       .is('carrier_uploaded_at', null)
       .order('created_at', { ascending: true });
@@ -13187,9 +13203,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       const rs = groups[k], first = rs[0];
       return `
         <div class="carrier-upload-group" style="padding:8px 0; border-bottom:1px solid #F1CFA8;">
-          <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${first.client_id}')">
+          <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${first.client_id}'${first.policy_id ? ", '" + first.policy_id + "'" : ''})">
             <strong>${escapeHtml(first.client ? first.client.full_name : 'Cliente')}</strong>
-            — ${escapeHtml(first.policy ? (first.policy.company || '—') : '—')} ${first.policy && first.policy.policy_number ? '(#' + escapeHtml(first.policy.policy_number) + ')' : ''}
+            — ${first.policy ? dashPolText(first.policy) : '—'}
           </div>
           ${rs.map(carrierUploadSummaryHtml).join('')}
         </div>
@@ -13202,7 +13218,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const box = document.getElementById('cd-carrierUploadAlerts');
     if(!box) return;
     const { data, error } = await sb.from('client_requirements')
-      .select('*, policy:policy_id(company, policy_number, status)')
+      .select('*, policy:policy_id(company, company_id, insurance_type, policy_number, status)')
       .eq('client_id', clientId)
       .eq('needs_carrier_upload', true)
       .is('carrier_uploaded_at', null)
@@ -13516,9 +13532,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       const m2m = isMonthToMonth(p);
       return `
       <div style="padding:10px 0; border-bottom:1px solid #E39C9C;">
-        <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${p.client_id}')">
-          <strong>${escapeHtml(p.client ? p.client.full_name : 'Cliente')}</strong> — ${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || ''}
-          con ${escapeHtml(p.company || '—')} ${p.policy_number ? '(#' + escapeHtml(p.policy_number) + ')' : ''}
+        <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${p.client_id}', '${p.id}')">
+          <strong>${escapeHtml(p.client ? p.client.full_name : 'Cliente')}</strong> — ${dashPolText(p)}
           ${m2m ? '<span class="badge blue" title="Póliza de mes a mes: se renueva cada mes cuando el cliente paga">🔁 Mes a mes</span>' : ''}
           <span style="font-weight:700; color:#8a3030;">— ${cuando} (${formatDateUS(p.expiration_date)})</span>
           <div class="sub" style="font-size:12px; margin-top:2px;">${m2m ? 'Póliza de mes a mes: entra a la aseguradora y confirma que el cliente pagó y que se renovó. Después toca «Se renovó», sube la nueva tarjeta de seguro y revisa los valores (vienen como estaban; cámbialos solo si la prima cambió).' : 'Entra a la aseguradora: mira si el cliente pagó la renovación o si hay algún problema. Después toca «Se renovó» y pon la prima nueva, las fechas y la tarjeta de seguro.'}</div>
@@ -13786,26 +13801,25 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         `${p.client.full_name} — ${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || ''} con ${p.company || '—'} — pago del ${formatDateUS(cycleISO)} ($${Number(p.monthly_payment).toFixed(2)})`;
     });
     card.style.display = 'block';
-    list.innerHTML = (ackError ? ACK_MIGRATION_WARNING : '') + items.map(({ p, cycleISO, diff }) => {
+    list.innerHTML = (ackError ? ACK_MIGRATION_WARNING : '') + '<div class="pc-grid">' + items.map(({ p, cycleISO, diff }) => {
       const cuando = diff === 0 ? 'le toca hoy' : diff === 1 ? 'le tocó ayer' : `le tocó hace ${diff} días`;
       return `
-      <div style="padding:10px 0; border-bottom:1px solid #F0B87F;">
-        <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${p.client_id}')">
-          <strong>${escapeHtml(p.client.full_name || 'Cliente')}</strong> — ${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || ''}
-          con ${escapeHtml(p.company || '—')} ${p.policy_number ? '(#' + escapeHtml(p.policy_number) + ')' : ''}
-          <span class="sub">— $${Number(p.monthly_payment).toFixed(2)} mensual</span>
-          <span style="font-weight:700; color:#9a5518;">— ${cuando} (${formatDateUS(cycleISO)})</span>
-          <div class="sub" style="font-size:12px; margin-top:2px;">Entra a la aseguradora y mira si el pago entró o si la póliza quedó pendiente de cancelación</div>
+      <div class="pc-item">
+        <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${p.client_id}', '${p.id}')">
+          <div class="pc-name">${escapeHtml(p.client.full_name || 'Cliente')}</div>
+          <div class="pc-pol">${dashPolText(p)}</div>
+          <div class="pc-amt">$${Number(p.monthly_payment).toFixed(2)} <span class="sub">mensual</span></div>
+          <div class="pc-when">${cuando} (${formatDateUS(cycleISO)})</div>
         </div>
         ${contactStatusHtml(contactMap[p.id + '|' + cycleISO])}
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:10px;">
           <button class="btn-ghost" style="width:auto; padding:6px 12px;" onclick="openContactDialog('${p.id}', 'payment', '${cycleISO}')">📞 Contacté al cliente</button>
           <button class="btn-ghost" style="width:auto; padding:6px 12px; color:#177A54; border-color:#A9DFC4;" onclick="markPaymentChecked('${p.id}', '${cycleISO}', 'paid')">✅ Al día</button>
           ${admin ? `<button class="btn-ghost" style="width:auto; padding:6px 12px; color:#8a3030; border-color:#E3B8B8;" onclick="goToMarkPolicyCancelledFromDashboard('${p.client_id}', '${p.id}', event, 'Falta de pago')">🚫 Cancelar (falta de pago)</button>` : ''}
           <button class="btn-ghost" style="width:auto; padding:6px 12px;" onclick="markPaymentChecked('${p.id}', '${cycleISO}', 'hidden')">Quitar</button>
         </div>
       </div>`;
-    }).join('');
+    }).join('') + '</div>';
   }
 
   async function markPaymentChecked(policyId, cycleISO, result){
@@ -13866,9 +13880,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       const diasTexto = diff === 0 ? 'le toca hoy' : diff > 0 ? `le toca en ${diff} día${diff === 1 ? '' : 's'}` : `le tocó hace ${Math.abs(diff)} día${Math.abs(diff) === 1 ? '' : 's'}`;
       return `
       <div style="padding:8px 0; border-bottom:1px solid #F0B87F; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div style="cursor:pointer; flex:1;" onclick="goToClientFromUnderwriting('${p.client_id}')">
-          <strong>${p.client ? p.client.full_name : 'Cliente'}</strong> — ${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || ''}
-          ${p.policy_number ? '(#' + p.policy_number + ')' : ''}
+        <div style="cursor:pointer; flex:1;" onclick="goToClientFromUnderwriting('${p.client_id}', '${p.id}')">
+          <strong>${escapeHtml(p.client ? p.client.full_name : 'Cliente')}</strong> — ${dashPolText(p)}
           <span style="font-weight:700; color:#9a5518;">— pago mensual, ${diasTexto}</span>
         </div>
         <button class="btn-ghost" style="width:auto; padding:6px 10px; flex-shrink:0;" onclick="markEftFromDashboard('${p.id}', '${p.client_id}', event)">✓ Ya está al día</button>
@@ -14472,7 +14485,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(!card) return;
     if(venturePayReady === null) await checkVenturePayReady();
     let qy = sb.from('client_auto_charges')
-      .select('*, client:client_id(full_name), policy:policy_id(policy_number, insurance_type)')
+      .select('*, client:client_id(full_name), policy:policy_id(policy_number, insurance_type, company, company_id)')
       .eq('viewed', false)
       .order('charged_at', { ascending: false })
       .limit(20);
@@ -14483,7 +14496,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     list.innerHTML = data.map(c => {
       const ok = c.status === 'cobrado';
       const fecha = formatDateTimeUS(c.charged_at);
-      const polizaTxt = c.policy ? ((INSURANCE_TYPE_LABELS[c.policy.insurance_type] || c.policy.insurance_type || '') + (c.policy.policy_number ? ' (#' + c.policy.policy_number + ')' : '')) : '';
+      const polizaTxt = c.policy ? dashPolText(c.policy) : '';
       return `
       <div style="padding:8px 0; border-bottom:1px solid #C7D3F5; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div style="cursor:pointer; flex:1;" onclick="goToClientFromUnderwriting('${c.client_id}')">
@@ -14684,7 +14697,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const card = document.getElementById('venturePayCard'); const list = document.getElementById('venturePayList');
     if(!venturePayReady){ if(card) card.style.display = 'none'; ventureBadge.pay = 0; updateVentureBadge(); return; }
     const { data, error } = await sb.from('client_auto_charges')
-      .select('*, client:client_id(full_name), policy:policy_id(policy_number, insurance_type, company, effective_date, first_payment_date, expiration_date, monthly_payment)')
+      .select('*, client:client_id(full_name), policy:policy_id(policy_number, insurance_type, company, company_id, effective_date, first_payment_date, expiration_date, monthly_payment)')
       .eq('status', 'cobrado').eq('carrier_paid', false)
       .order('charged_at', { ascending: true }).limit(50);
     if(error) return;
@@ -14705,7 +14718,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(!rows.length){ card.style.display = 'none'; return; }
     card.style.display = 'block';
     list.innerHTML = rows.map(c => {
-      const polizaTxt = c.policy ? ((INSURANCE_TYPE_LABELS[c.policy.insurance_type] || c.policy.insurance_type || '') + (c.policy.policy_number ? ' (#' + escapeHtml(c.policy.policy_number) + ')' : '')) : '';
+      const polizaTxt = c.policy ? dashPolText(c.policy) : '';
       const due = venturePayDueISO(c);
       const amt = Number(c.amount || 0).toFixed(2);          // lo que hay que pagarle a Venture
       const totalTxt = Number(c.total_charged || c.amount || 0).toFixed(2);   // lo que se le retiró al cliente (con service fee y processing fee)
@@ -14787,7 +14800,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     card.style.display = 'block';
     list.innerHTML = rows.map(({ p, d, left, sc, fixed, failed, svc }) => {
       const cuando = left === 0 ? '<strong style="color:#C23B3B;">HOY</strong>' : left > 0 ? 'en ' + left + ' día' + (left === 1 ? '' : 's') : '<strong style="color:#C23B3B;">hace ' + (-left) + ' día' + (left === -1 ? '' : 's') + '</strong>';
-      const polizaTxt = (INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '') + (p.policy_number ? ' (#' + escapeHtml(p.policy_number) + ')' : '');
+      const polizaTxt = dashPolText(p);
       if(fixed){
         const bd = monthlyChargeBreakdown(Number(p.auto_pay_fixed_amount || 0), svc || 0);
         return `
@@ -15005,7 +15018,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
   async function openCarrierReceiptDialog(id){
     let c = venturePayRows[id];
-    if(!c){ const { data } = await sb.from('client_auto_charges').select('*, client:client_id(full_name), policy:policy_id(policy_number, insurance_type, company)').eq('id', id).single(); c = data; }
+    if(!c){ const { data } = await sb.from('client_auto_charges').select('*, client:client_id(full_name), policy:policy_id(policy_number, insurance_type, company, company_id)').eq('id', id).single(); c = data; }
     if(!c){ alert('No se encontró este cobro. Actualiza la página.'); return; }
     const who = c.client ? c.client.full_name : 'el cliente';
     const carrier = (c.policy && c.policy.company) || 'la aseguradora';
@@ -15086,18 +15099,18 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(!card || !body) return;
     if(!currentProfile || !isAdminUser()){ card.style.display = 'none'; return; }
     const { data, error } = await sb.from('client_auto_charges')
-      .select('*, client:client_id(full_name), policy:policy_id(policy_number, insurance_type, company)')
+      .select('*, client:client_id(full_name), policy:policy_id(policy_number, insurance_type, company, company_id)')
       .eq('carrier_receipt_status', 'pendiente_revision').order('carrier_receipt_uploaded_at', { ascending: true });
     if(error || !data || !data.length){ card.style.display = 'none'; return; }
     card.style.display = 'block';
     body.innerHTML = (await Promise.all(data.map(async c => {
       let link = '<span class="sub">Sin archivo</span>';
       if(c.carrier_receipt_path){ const { data: signed } = await sb.storage.from('client-documents').createSignedUrl(c.carrier_receipt_path, 600); if(signed) link = `<a href="${signed.signedUrl}" target="_blank" rel="noopener">👁 Ver recibo</a>`; }
-      const polizaTxt = c.policy ? ((INSURANCE_TYPE_LABELS[c.policy.insurance_type] || c.policy.insurance_type || '') + (c.policy.policy_number ? ' (#' + escapeHtml(c.policy.policy_number) + ')' : '')) : '';
+      const polizaTxt = c.policy ? dashPolText(c.policy) : '';
       return `
       <div style="padding:10px 0; border-bottom:1px solid #EBCB7A; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div style="flex:1; min-width:220px;">
-          <div><strong>${c.client ? escapeHtml(c.client.full_name) : 'Cliente'}</strong> — ${polizaTxt}${c.policy && c.policy.company ? ' · ' + escapeHtml(c.policy.company) : ''}</div>
+          <div><strong>${c.client ? escapeHtml(c.client.full_name) : 'Cliente'}</strong> — ${polizaTxt}</div>
           <div class="sub" style="margin-top:2px;">Pago asistido a la aseguradora: <strong>$${Number(c.amount || 0).toFixed(2)}</strong> · recibo subido el ${c.carrier_receipt_uploaded_at ? formatDateTimeUS(c.carrier_receipt_uploaded_at) : ''}</div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
@@ -24225,10 +24238,70 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
 
   // =================== FIN TESORERÍA ===================
 
-  async function goToClientFromUnderwriting(clientId){
+  async function goToClientFromUnderwriting(clientId, policyId){
     switchTab('clientes');
     await openClient(clientId);
+    if(policyId) flashPolicyRow(policyId);
   }
+  // Al entrar desde una tarea del Inicio, la póliza de esa tarea se marca en el perfil del cliente.
+  function flashPolicyRow(policyId, tries){
+    tries = tries || 0;
+    const row = document.getElementById('polrow-' + policyId);
+    if(!row){ if(tries < 25) setTimeout(() => flashPolicyRow(policyId, tries + 1), 200); return; }
+    try{ row.scrollIntoView({ behavior: 'smooth', block: 'center' }); }catch(e){}
+    row.classList.add('dp-flash'); setTimeout(() => row.classList.remove('dp-flash'), 4000);
+  }
+  // ---- Línea de póliza de las listas del Inicio: «Auto personal con [Geico ↗] (#[número ⧉])» ----
+  // Clic en la aseguradora → su login (no abre la póliza). Clic en el número → lo copia (no abre la póliza). Clic en el resto → entra a la póliza.
+  function dpNorm(x){ return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function dpAttr(x){ return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function dpCompanyHtml(companyId, name){
+    if(!name) return '—';
+    return '<span class="dp-co" role="link" tabindex="0" data-co="' + dpAttr(name) + '" data-coid="' + dpAttr(companyId || '') + '" onclick="openCarrierPortal(this.dataset.coid, this.dataset.co, event)" onkeydown="if(event.key===\'Enter\') openCarrierPortal(this.dataset.coid, this.dataset.co, event)" title="Abrir el login de ' + dpAttr(name) + ' (en otra pestaña)">' + escapeHtml(name) + ' <span class="dp-ic">↗</span></span>';
+  }
+  function dpNumberHtml(num){
+    if(!num) return '';
+    return '<span class="dp-num" role="button" tabindex="0" data-n="' + dpAttr(num) + '" onclick="copyPolicyNumber(this, event)" onkeydown="if(event.key===\'Enter\') copyPolicyNumber(this, event)" title="Clic para copiar el número de póliza">#' + escapeHtml(num) + ' <span class="dp-ic">⧉</span></span>';
+  }
+  // p: { insurance_type, company, company_id, policy_number }
+  function dashPolText(p, opts){
+    p = p || {}; opts = opts || {};
+    const type = escapeHtml(INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '');
+    const co = p.company ? dpCompanyHtml(p.company_id, p.company) : '';
+    const num = dpNumberHtml(p.policy_number);
+    return (type || '') + (co ? (type ? ' con ' : '') + co : '') + (num ? ' (' + num + ')' : '');
+  }
+  function carrierLoginUrl(companyId, name){
+    const n = dpNorm(name);
+    try{
+      if(typeof CI !== 'undefined' && CI.companies){
+        const c = CI.companies.find(x => companyId && x.id === companyId) || CI.companies.find(x => dpNorm(x.name) === n)
+          || CI.companies.find(x => n && (dpNorm(x.name).includes(n) || n.includes(dpNorm(x.name))));
+        const i = c && CI.info ? CI.info[c.id] : null; const u = i ? ciCleanUrl(i.agent_portal_url).value : null;
+        if(u) return u;
+      }
+    }catch(e){}
+    try{
+      const c = (allCompanies || []).find(x => companyId && x.id === companyId) || (allCompanies || []).find(x => dpNorm(x.name) === n);
+      if(c && c.login_url && /^https:\/\//i.test(c.login_url)) return c.login_url;
+    }catch(e){}
+    return null;
+  }
+  async function openCarrierPortal(companyId, name, evt){
+    if(evt){ evt.stopPropagation(); evt.preventDefault(); }
+    let url = carrierLoginUrl(companyId, name);
+    if(!url){ try{ await ciLoad(false); }catch(e){} url = carrierLoginUrl(companyId, name); }
+    if(url){ window.open(url, '_blank', 'noopener'); return; }
+    alert('Todavía no tengo guardado el login de «' + name + '».\n\nPonlo en Info de aseguradoras → «Portal del agente (donde entras tú)».');
+  }
+  function copyPolicyNumber(el, evt){
+    if(evt){ evt.stopPropagation(); evt.preventDefault(); }
+    const text = el.dataset.n || '';
+    const done = () => { el.classList.add('copied'); const ic = el.querySelector('.dp-ic'); const old = ic ? ic.textContent : ''; if(ic) ic.textContent = '✓ copiado'; setTimeout(() => { el.classList.remove('copied'); if(ic) ic.textContent = old; }, 1500); };
+    try{ if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, () => { dpFallbackCopy(text); done(); }); return; } }catch(e){}
+    dpFallbackCopy(text); done();
+  }
+  function dpFallbackCopy(text){ try{ const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }catch(e){} }
 
   // ===================== UNDERWRITING (administradores) =====================
   function isAdminUser(){
