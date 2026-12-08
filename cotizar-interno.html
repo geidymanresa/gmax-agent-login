@@ -148,8 +148,10 @@
   .agent-bubble-btn,.agent-bubble-panel,.gm-lang,#gmaxCookieBanner{ display:none !important; }
   header{ padding:14px 18px; } header h1{ font-size:18px; } header p{ font-size:12.5px; }
   .int-note{ background:#F7F2FC; border:1.5px solid #D9C6EE; border-left:6px solid #6B3FA0; border-radius:10px; padding:12px 14px; font-size:13.5px; color:#4A2478; margin:6px 0 14px; line-height:1.5; }
-  #detalles-medico > div:first-child{ display:none !important; }   /* «revisa tu elegibilidad por tu cuenta» es para el cliente solo */
+  #detalles-medico > div[style*="eef4ff"]{ display:none !important; }   /* «revisa tu elegibilidad por tu cuenta» es para el cliente solo */
   .int-done{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:16px; }
+  body.continuar-crm .step[data-step="detalles"] .nav-buttons .btn-secondary:first-child{ display:none !important; }
+  body.continuar-crm #int-done .btn-secondary{ display:none !important; }
 </style>
 </head>
 <body>
@@ -187,8 +189,8 @@
             <option value="workers_comp">Worker Compensation (compensación para trabajadores)</option>
           </optgroup>
           <optgroup label="Salud y seguros suplementarios">
-            <option value="salud_aca">Seguro médico ACA (Obamacare)</option>
-            <option value="salud_privado">Seguro médico privado</option>
+            <option value="salud_aca">Seguro médico — Obamacare / ACA (Salud del Mercado)</option>
+            <option value="salud_privado">Seguro médico — Plan privado</option>
             <option value="medicare">Medicare</option>
             <option value="dental">Seguro dental</option>
             <option value="indemnizacion">Indemnización hospitalaria</option>
@@ -199,6 +201,7 @@
             <option value="vida_termino">Vida a término</option>
             <option value="vida_entera">Vida entera</option>
             <option value="vida_iul">IUL (Index Universal Life)</option>
+            <option value="vida_gastos_finales">Vida — Gastos finales (Final expense)</option>
             <option value="anualidad_indexada">Anualidad indexada</option>
           </optgroup>
           <option value="otro">Otro</option>
@@ -631,12 +634,36 @@
 
       <!-- SEGURO MÉDICO -->
       <div id="detalles-medico" style="display:none;">
+        <div id="m-dental" style="display:none;">
+          <p class="step-sub" style="margin:0 0 12px;">Con esta información armamos la propuesta del seguro dental y te llamamos con las opciones.</p>
+          <div class="form-row" id="fld-d-plan">
+            <label>¿Qué tipo de plan dental?</label>
+            <div class="radio-group">
+              <label class="radio-pill"><input type="radio" name="d-plan" value="individual" onchange="onDentalPlanChange()"> Individual (solo una persona)</label>
+              <label class="radio-pill"><input type="radio" name="d-plan" value="familiar" onchange="onDentalPlanChange()"> Familiar (más de una persona)</label>
+            </div>
+            <div class="error-text">Selecciona una opción.</div>
+          </div>
+          <div class="form-row" id="fld-d-genero">
+            <label>Género de la persona que solicita</label>
+            <select id="d-genero"><option value="">Selecciona</option><option value="F">Femenino</option><option value="M">Masculino</option><option value="otro">Otro</option></select>
+            <div class="error-text">Selecciona una opción.</div>
+          </div>
+          <div id="d-personasWrap" style="display:none;">
+            <div class="form-row" id="fld-d-personas">
+              <label>Aparte de quien solicita, ¿cuántas personas más van en el plan?</label>
+              <input type="number" min="1" max="20" id="d-personas" oninput="renderDentalPersonas()" placeholder="Ej. 3 (si en total son 4 personas)">
+              <div class="error-text">Escribe cuántas personas más (mínimo 1).</div>
+            </div>
+            <div id="d-personasRows"></div>
+          </div>
+        </div>
         <div style="background:#eef4ff; border:1.5px solid #c9d9f5; border-radius:12px; padding:14px 16px; margin-bottom:18px;">
           <p style="margin:0 0 6px; font-weight:700; color:var(--navy); font-size:14.5px;">¿Quieres revisar tu elegibilidad por tu cuenta?</p>
           <p style="margin:0 0 12px; font-size:13px; color:var(--slate-light); line-height:1.5;">Es opcional. Si prefieres, puedes revisar tu elegibilidad en el Mercado de Seguros (HealthSherpa). Si se te complica, no te preocupes: llena la información aquí abajo y nosotros la revisamos por ti.</p>
           <a id="healthSherpaBtn" href="https://www.healthsherpa.com/?_agent_id=geidy-manresa-molerio" target="_blank" rel="noopener noreferrer" style="display:inline-block; background:var(--navy); color:#fff; text-decoration:none; font-weight:700; font-size:13.5px; padding:11px 16px; border-radius:10px;">Revisar mi elegibilidad en el Mercado de Seguros ↗</a>
         </div>
-        <div class="form-row-2">
+        <div class="form-row-2" id="m-nacCivilRow">
           <div class="form-row" id="fld-m-nacimiento">
             <label>Fecha de nacimiento</label>
             <div style="display:flex; gap:8px;">
@@ -666,7 +693,7 @@
           </div>
           <div class="error-text">Selecciona una opción.</div>
         </div>
-        <div class="form-row-2">
+        <div class="form-row-2" id="m-ingresosRow">
           <div class="form-row" id="fld-m-ingresos">
             <label>Ingresos aproximados mensuales del hogar ($)
               <button type="button" class="info-btn" onclick="toggleInfo('info-m-ingresos')">?</button>
@@ -745,6 +772,9 @@
             </div>
             <div>
               <label class="radio-pill"><input type="radio" name="v-tipo" value="entera" onchange="onVidaTipoChange()"> Seguro de vida entera</label>
+            </div>
+            <div>
+              <label class="radio-pill"><input type="radio" name="v-tipo" value="gastos" onchange="onVidaTipoChange()"> Gastos finales (Final expense)</label>
             </div>
             <div>
               <label class="radio-pill"><input type="radio" name="v-tipo" value="anualidad" onchange="onVidaTipoChange()"> Anualidad indexada</label>
@@ -976,6 +1006,7 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
   // mandamos ese slug en el payload para que este cliente le llegue exclusivamente a ese agente.
   const AGENT_SLUG = new URLSearchParams(window.location.search).get('agente') || null;
   const INTERNO_POR = (new URLSearchParams(window.location.search).get('por') || '').slice(0, 80);
+  const INTERNO_ROL = (new URLSearchParams(window.location.search).get('rol') || '').slice(0, 40);
 
   // ===== SOURCE-DETECT-START =====
   // ¿De qué red social llegó esta persona? Solo se anota si es una de estas redes; un link directo no anota nada.
@@ -1043,7 +1074,7 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
   const HOME_PRODUCTS = ['home'];
   const EO_PRODUCTS = ['errores_omisiones'];
   const MEDICO_PRODUCTS = ['medico', 'salud_aca', 'salud_privado', 'medicare', 'dental', 'indemnizacion', 'accidente', 'corazon'];
-  const VIDA_PRODUCTS = ['vida', 'vida_termino', 'vida_entera', 'vida_iul', 'anualidad_indexada'];
+  const VIDA_PRODUCTS = ['vida', 'vida_termino', 'vida_entera', 'vida_iul', 'vida_gastos_finales', 'anualidad_indexada'];
   const WC_PRODUCTS = ['workers_comp'];
   // A la función del servidor se le manda un producto que ya conoce; el detalle va en las notas.
   // El servidor solo conoce 'medico' y 'vida' para estos grupos; el producto exacto viaja en las notas («Seguro solicitado: …»).
@@ -1059,7 +1090,7 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
     errores_omisiones: 'Errores y Omisiones (E&O)', comercial_negocios: 'Seguro comercial para negocios', workers_comp: 'Worker Compensation', otro: 'Otro',
     salud_aca: 'Seguro médico ACA (Obamacare)', salud_privado: 'Seguro médico privado', medicare: 'Medicare', dental: 'Seguro dental',
     indemnizacion: 'Indemnización hospitalaria', accidente: 'Seguro de accidente', corazon: 'Seguro de ataque al corazón (Heart attack)',
-    vida_termino: 'Vida a término', vida_entera: 'Vida entera', vida_iul: 'IUL (Index Universal Life)', anualidad_indexada: 'Anualidad indexada'
+    vida_termino: 'Vida a término', vida_entera: 'Vida entera', vida_iul: 'IUL (Index Universal Life)', vida_gastos_finales: 'Vida — Gastos finales (Final expense)', anualidad_indexada: 'Anualidad indexada'
   };
   const COVERAGE_LABELS = { liability: 'Liability', full: 'Full Coverage', otra: 'Otra' };
   const ID_TYPE_LABELS = { licencia: 'Licencia de conducir', matricula: 'Matrícula', pasaporte: 'Pasaporte' };
@@ -1156,12 +1187,59 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
     ['renters','home','eo','medico','vida'].forEach(f => {
       document.getElementById('detalles-' + f).style.display = (flowType === f) ? 'block' : 'none';
     });
-    if(flowType === 'medico') prepareHealthSherpaButton();
+    if(flowType === 'medico'){ applyMedicoProducto(); prepareHealthSherpaButton(); }
     if(flowType === 'vida') applyVidaProducto();
   }
+  // Seguro dental: plan individual o familiar + los datos de cada persona. No pide ingresos, ID fiscal ni estado civil (eso es de salud del Mercado).
+  function isDental(){ return document.getElementById('p1-producto').value === 'dental'; }
+  function applyMedicoProducto(){
+    const d = isDental();
+    const show = (id, v) => { const el = document.getElementById(id); if(el) el.style.display = v ? '' : 'none'; };
+    show('m-dental', d); show('fld-m-civil', !d); show('fld-m-idfiscal', !d); show('m-ingresosRow', !d);
+    if(d){ show('m-familiaMiembrosWrap', false); const hs = document.querySelector('#detalles-medico > div[style*="eef4ff"]'); if(hs) hs.style.display = 'none'; onDentalPlanChange(); }
+    else { const hs = document.querySelector('#detalles-medico > div[style*="eef4ff"]'); if(hs) hs.style.display = ''; renderFamiliaMiembrosRows(); }
+  }
+  function onDentalPlanChange(){
+    const fam = document.querySelector('input[name="d-plan"]:checked')?.value === 'familiar';
+    document.getElementById('d-personasWrap').style.display = fam ? 'block' : 'none';
+    if(fam) renderDentalPersonas(); else document.getElementById('d-personasRows').innerHTML = '';
+  }
+  function renderDentalPersonas(){
+    const n = Math.max(0, Math.min(parseInt(document.getElementById('d-personas').value, 10) || 0, 20));
+    const rowsEl = document.getElementById('d-personasRows'); const keep = {};
+    rowsEl.querySelectorAll('[id^="d-p-"]').forEach(el => { keep[el.id] = el.value; });
+    let html = '';
+    for(let i = 1; i <= n; i++){
+      const v = k => String(keep['d-p-' + k + '-' + i] || '').replace(/"/g, '&quot;');
+      const sel = (k, opts) => opts.map(([val, lab]) => `<option value="${val}" ${keep['d-p-' + k + '-' + i] === val ? 'selected' : ''}>${lab}</option>`).join('');
+      html += `
+        <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
+          <p class="step-sub" style="margin:0 0 6px; font-weight:700;">Persona ${i + 1}</p>
+          <div class="form-row-2">
+            <div class="form-row" id="fld-d-p-nombre-${i}"><label>Nombre</label><input type="text" id="d-p-nombre-${i}" maxlength="60" value="${v('nombre')}" autocomplete="off"><div class="error-text">Escribe el nombre.</div></div>
+            <div class="form-row" id="fld-d-p-apellido-${i}"><label>Apellido</label><input type="text" id="d-p-apellido-${i}" maxlength="60" value="${v('apellido')}" autocomplete="off"><div class="error-text">Escribe el apellido.</div></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-row" id="fld-d-p-nacimiento-${i}">
+              <label>Fecha de nacimiento</label>
+              <div style="display:flex; gap:8px;">
+                <input type="text" id="d-p-nacimiento-${i}" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDate(this)" value="${v('nacimiento')}" style="flex:1;">
+                <input type="date" id="d-p-nacimiento-${i}-picker" onchange="onDatePickerChange(this)" style="width:0; height:0; padding:0; margin:0; border:none; opacity:0;">
+                <button type="button" class="btn-secondary" style="padding:0 16px; font-size:18px;" onclick="const p=this.previousElementSibling; p.showPicker ? p.showPicker() : p.click();" title="Elegir del calendario">📅</button>
+              </div>
+              <div class="error-text">Escribe una fecha válida (MM/DD/AAAA).</div>
+            </div>
+            <div class="form-row" id="fld-d-p-genero-${i}"><label>Género</label><select id="d-p-genero-${i}"><option value="">Selecciona</option>${sel('genero', [['F', 'Femenino'], ['M', 'Masculino'], ['otro', 'Otro']])}</select><div class="error-text">Selecciona una opción.</div></div>
+          </div>
+          <div class="form-row" id="fld-d-p-relacion-${i}"><label>Relación con quien solicita</label><select id="d-p-relacion-${i}"><option value="">Selecciona</option>${sel('relacion', FAMILIA_RELACION_OPTIONS.map(o => [o, o]))}</select><div class="error-text">Selecciona una opción.</div></div>
+        </div>`;
+    }
+    rowsEl.innerHTML = html;
+  }
+  const GENERO_LABELS = { F: 'Femenino', M: 'Masculino', otro: 'Otro' };
   // El tipo de vida ya lo eligió el cliente al principio: se marca solo y no se vuelve a preguntar.
   function applyVidaProducto(){
-    const map = { vida_termino: 'termino', vida_entera: 'entera', vida_iul: 'iul', anualidad_indexada: 'anualidad' };
+    const map = { vida_termino: 'termino', vida_entera: 'entera', vida_iul: 'iul', vida_gastos_finales: 'gastos', anualidad_indexada: 'anualidad' };
     const t = map[document.getElementById('p1-producto').value];
     const fld = document.getElementById('fld-v-tipo');
     if(t){
@@ -2223,6 +2301,22 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
         markFieldError('fld-eo-payroll', payroll === ''); if(payroll === '') ok = false;
       }
 
+    } else if(flowType === 'medico' && isDental()){
+      const nacimiento = document.getElementById('m-nacimiento').value.trim();
+      const plan = document.querySelector('input[name="d-plan"]:checked')?.value;
+      markFieldError('fld-m-nacimiento', !isValidDateString(nacimiento)); if(!isValidDateString(nacimiento)) ok = false;
+      markFieldError('fld-d-plan', !plan); if(!plan) ok = false;
+      const gen = document.getElementById('d-genero').value;
+      markFieldError('fld-d-genero', !gen); if(!gen) ok = false;
+      if(plan === 'familiar'){
+        const cnt = parseInt(document.getElementById('d-personas').value, 10) || 0;
+        markFieldError('fld-d-personas', cnt < 1 || cnt > 20); if(cnt < 1 || cnt > 20) ok = false;
+        for(let i = 1; i <= Math.min(cnt, 20); i++){
+          const f = k => (document.getElementById('d-p-' + k + '-' + i)?.value || '').trim();
+          [['nombre', !f('nombre')], ['apellido', !f('apellido')], ['nacimiento', !isValidDateString(f('nacimiento'))], ['genero', !f('genero')], ['relacion', !f('relacion')]].forEach(([k, bad]) => { markFieldError('fld-d-p-' + k + '-' + i, bad); if(bad) ok = false; });
+        }
+      }
+
     } else if(flowType === 'medico'){
       const nacimiento = document.getElementById('m-nacimiento').value.trim();
       const civil = document.getElementById('m-civil').value;
@@ -2353,6 +2447,23 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
         };
       }
     }
+    if(flowType === 'medico' && isDental()){
+      const plan = document.querySelector('input[name="d-plan"]:checked')?.value;
+      const cnt = plan === 'familiar' ? Math.min(parseInt(document.getElementById('d-personas').value, 10) || 0, 20) : 0;
+      const lineas = [];
+      for(let i = 1; i <= cnt; i++){
+        const f = k => (document.getElementById('d-p-' + k + '-' + i)?.value || '').trim();
+        lineas.push(`Persona ${i + 1} (${f('relacion') || 'sin especificar'}) — ${f('nombre')} ${f('apellido')} — nace ${toISODate(f('nacimiento')) || f('nacimiento')} — ${GENERO_LABELS[f('genero')] || 'género sin especificar'}`);
+      }
+      return {
+        nombre_completo: [document.getElementById('p1-nombre').value.trim(), document.getElementById('p1-nombre2').value.trim(), document.getElementById('p1-apellido').value.trim()].filter(Boolean).join(' '),
+        fecha_nacimiento: toISODate(document.getElementById('m-nacimiento').value.trim()),
+        genero: GENERO_LABELS[document.getElementById('d-genero').value] || '',
+        tipo_plan_dental: plan === 'familiar' ? 'Familiar' : (plan === 'individual' ? 'Individual' : ''),
+        personas_adicionales_plan: plan === 'familiar' ? String(cnt) : '',
+        detalle_personas_plan: lineas.join('; ')
+      };
+    }
     if(flowType === 'medico'){
       const idfiscal = document.querySelector('input[name="m-idfiscal"]:checked')?.value;
       const miembrosVal = document.getElementById('m-miembros').value;
@@ -2375,7 +2486,7 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
     }
     if(flowType === 'vida'){
       const ESTATUS_LABELS = { pasaporte: 'Pasaporte', permiso_trabajo: 'Permiso de trabajo', residencia: 'Residencia', ciudadano: 'Ciudadano americano' };
-      const TIPO_VIDA_LABELS = { termino: 'Seguro a término', iul: 'IUL (Index Universal Life)', entera: 'Seguro de vida entera', anualidad: 'Anualidad indexada' };
+      const TIPO_VIDA_LABELS = { termino: 'Seguro a término', iul: 'IUL (Index Universal Life)', entera: 'Seguro de vida entera', gastos: 'Gastos finales (Final expense)', anualidad: 'Anualidad indexada' };
       const ssnitin = document.querySelector('input[name="v-ssnitin"]:checked')?.value;
       const estatus = document.querySelector('input[name="v-estatus"]:checked')?.value;
       const tipo = document.querySelector('input[name="v-tipo"]:checked')?.value;
@@ -2418,6 +2529,8 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
     nombre_completo: 'Nombre completo', estado_civil: 'Estado civil', tipo_id_fiscal: 'Identificación fiscal',
     ingresos_mensuales_hogar: 'Ingresos mensuales del hogar', miembros_hogar: 'Personas adicionales en el núcleo familiar (aparte de él/ella)',
     detalle_miembros_familia: 'Detalle de las personas adicionales del núcleo familiar',
+    genero: 'Género', tipo_plan_dental: 'Tipo de plan dental', personas_adicionales_plan: 'Personas adicionales en el plan (aparte de quien solicita)',
+    detalle_personas_plan: 'Detalle de las personas del plan',
     // Vida
     ssn_itin: 'SSN / ITIN', estatus_legal: 'Estatus legal', monto_cobertura: 'Monto de cobertura deseado',
     tipo_seguro: 'Tipo de seguro', termino_anios: 'Años del término', presupuesto_mensual: 'Presupuesto mensual'
@@ -2437,6 +2550,7 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
         let val = d[k];
         if(MONEY_KEYS.includes(k)) val = '$' + val;
         if(PERCENT_KEYS.includes(k)) val = val + '%';
+        val = String(val).replace(/&/g, '&amp;').replace(/</g, '&lt;');
         return `<div style="margin-top:4px;"><strong>${DETALLES_LABELS[k] || k}:</strong> ${val}</div>`;
       });
     return rows.join('');
@@ -2529,7 +2643,7 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
   function formDetailsText(){
     const src = gmDetectSource();
     const from = src ? 'Llegó desde: ' + GM_SOCIAL[src] + '\n' : '';
-    const por = 'Registrado por atención al cliente' + (INTERNO_POR ? ' (' + INTERNO_POR + ')' : '') + ', por teléfono.\n';
+    const por = 'Registrado por ' + (INTERNO_ROL || 'atención al cliente') + (INTERNO_POR ? ' (' + INTERNO_POR + ')' : '') + ', por teléfono.\n';
     return por + from + formDetailsBody();
   }
   function formDetailsBody(){
@@ -2696,6 +2810,26 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
     rowsEl.innerHTML = html;
   }
 
+  // ===== CONTINUAR-CRM: viene de «Guardar y continuar» en Vida y Salud =====
+  const CONTINUAR_CRM = new URLSearchParams(window.location.search).get('continuar') === '1';
+  function continuarDesdeCRM(d){
+    if(!d || !d.client_id || !d.producto) return;
+    const set = (id, v) => { const el = document.getElementById(id); if(el && v !== undefined && v !== null && v !== '') el.value = String(v).slice(0, 200); };
+    set('p1-nombre', d.nombre); set('p1-nombre2', d.nombre2); set('p1-apellido', d.apellido); set('p1-direccion', d.direccion); set('p1-ciudad', d.ciudad);
+    set('p1-estado', d.estado); set('p1-zip', d.zip); set('p1-telefono', d.telefono); set('p1-correo', d.correo);
+    try{ maskPhone(document.getElementById('p1-telefono')); }catch(e){}
+    const sel = document.getElementById('p1-producto'); sel.value = d.producto; if(sel.value !== d.producto) return;
+    createdClientId = d.client_id; createdQuoteId = null; flowType = getFlowType(d.producto); isAutoFlow = flowType === 'auto';
+    if(flowType === 'simple' || flowType === 'auto' || flowType === 'wc') return;
+    set('m-nacimiento', d.nacimiento); set('v-nacimiento', d.nacimiento); set('r-nacimiento', d.nacimiento); set('h-nacimiento', d.nacimiento);
+    if(d.sexo) set('d-genero', d.sexo);
+    document.body.classList.add('continuar-crm');
+    goToStep('detalles');
+  }
+  if(CONTINUAR_CRM){
+    window.addEventListener('message', e => { if(e.origin === location.origin && e.source === parent && e.data && e.data.type === 'gmax-continuar-datos') continuarDesdeCRM(e.data.data); });
+    try{ parent.postMessage({ type: 'gmax-continuar-listo' }, location.origin); }catch(e){}
+  }
   renderStepsIndicator();
   populateDatalists();
 </script>

@@ -3373,6 +3373,121 @@ async function vsQuick(kind){
 }
 function ciOnSaved(){ VS.quick = {}; }
 async function vsRenderCarriers(){ await ciOpen('vs-body', vsMsg, { group: 'lh' }); }
+// ===== ADDR-STATES: lista de estados de EE. UU. (pestañita) para los campos «Estado» =====
+const GMAX_STATE_NAMES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawái","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Luisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Misisipi","Misuri","Montana","Nebraska","Nevada","New Hampshire","Nueva Jersey","Nuevo México","Nueva York","Carolina del Norte","Dakota del Norte","Ohio","Oklahoma","Oregón","Pensilvania","Rhode Island","Carolina del Sur","Dakota del Sur","Tennessee","Texas","Utah","Vermont","Virginia","Washington","Virginia Occidental","Wisconsin","Wyoming","Distrito de Columbia"];
+const GMAX_STATE_CODES = ["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY","DC"];
+// Acepta «TX», «tx», «Texas», «Nueva York», «New York»… y devuelve { code, name } o null.
+function gmaxStateFind(v){
+  const n = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const t = n(v); if(!t) return null;
+  const extra = { newyork: 'NY', newjersey: 'NJ', newmexico: 'NM', northcarolina: 'NC', southcarolina: 'SC', northdakota: 'ND', southdakota: 'SD', westvirginia: 'WV', hawaii: 'HI', louisiana: 'LA', mississippi: 'MS', missouri: 'MO', pennsylvania: 'PA', districtofcolumbia: 'DC', washingtondc: 'DC' };
+  let i = GMAX_STATE_CODES.findIndex(c => n(c) === t);
+  if(i < 0) i = GMAX_STATE_NAMES.findIndex(s => n(s) === t);
+  if(i < 0 && extra[t]) i = GMAX_STATE_CODES.indexOf(extra[t]);
+  return i < 0 ? null : { code: GMAX_STATE_CODES[i], name: GMAX_STATE_NAMES[i] };
+}
+// Cambia el cuadro de texto «Estado» por una lista desplegable con los 50 estados + DC.
+// mode 'code' guarda «TX»; mode 'name' guarda «Texas». Cualquier valor que se le ponga por código (.value = 'Texas' o 'tx') se acomoda solo.
+function gmaxStateSelect(id, mode){
+  const old = document.getElementById(id); if(!old || old.tagName === 'SELECT') return old;
+  const byName = mode === 'name';
+  const sel = document.createElement('select'); sel.id = old.id; sel.className = old.className; if(old.getAttribute('style')) sel.setAttribute('style', old.getAttribute('style'));
+  if(old.required) sel.required = true;
+  const items = GMAX_STATE_NAMES.map((n, i) => ({ code: GMAX_STATE_CODES[i], name: n })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  sel.innerHTML = '<option value="">Elige el estado</option>' + items.map(s => '<option value="' + (byName ? s.name : s.code) + '">' + s.name + (byName ? '' : ' (' + s.code + ')') + '</option>').join('');
+  const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value') || Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'value');
+  Object.defineProperty(sel, 'value', {
+    configurable: true,
+    get(){ return proto.get.call(this); },
+    set(v){
+      const f = gmaxStateFind(v); const want = f ? (byName ? f.name : f.code) : String(v == null ? '' : v).trim();
+      if(want && ![...this.options].some(o => o.value === want)){ const o = document.createElement('option'); o.value = want; o.textContent = want; this.appendChild(o); }   // un valor viejo raro no se pierde
+      proto.set.call(this, want);
+    }
+  });
+  const cur = old.value; old.replaceWith(sel); if(cur) sel.value = cur; else if(old.defaultValue) sel.value = old.defaultValue;
+  return sel;
+}
+// ===== FIN ADDR-STATES =====
+// ===== ADDR-PLACES: autocompletado de direcciones (Google Places, igual que en el CRM) para los formularios de cotizar =====
+// Al escribir la calle salen sugerencias de EE. UU.; al elegir una se llenan calle, ciudad, estado y código postal. Si no sale, se escribe a mano.
+const GMAX_PLACES_KEY = "AIzaSyDVEeKqMk6rIwmjTqx-OqcMRd8ST_F5bZA";
+(g => {
+  var h, a, k, p = "The Google Maps JavaScript API", c = "google", l = "importLibrary", q = "__ib__", m = document, b = window;
+  b = b[c] || (b[c] = {});
+  var d = b.maps || (b.maps = {}), r = new Set, e = new URLSearchParams,
+    u = () => h || (h = new Promise(async (f, n) => {
+      await (a = m.createElement("script"));
+      e.set("libraries", [...r] + "");
+      for (k in g) e.set(k.replace(/[A-Z]/g, t => "_" + t[0].toLowerCase()), g[k]);
+      e.set("callback", c + ".maps." + q);
+      a.src = `https://maps.${c}apis.com/maps/api/js?` + e;
+      d[q] = f;
+      a.onerror = () => h = n(Error(p + " could not load."));
+      m.head.append(a);
+    }));
+  d[l] ? 0 : d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n));
+})({ key: GMAX_PLACES_KEY, v: "weekly" });
+let gmaxPlacesPromise = null;
+function gmaxPlacesLib(){
+  if(!window.google || !google.maps || !google.maps.importLibrary) return null;
+  if(!gmaxPlacesPromise) gmaxPlacesPromise = google.maps.importLibrary('places').catch(() => null);
+  return gmaxPlacesPromise;
+}
+function gmaxAddrCss(){
+  if(document.getElementById('gmax-addr-css')) return;
+  const st = document.createElement('style'); st.id = 'gmax-addr-css';
+  st.textContent = '.addr-suggest-list{display:none;position:absolute;z-index:60;top:100%;left:0;right:0;margin-top:4px;background:#fff;border:1px solid #D9DEE8;border-radius:10px;box-shadow:0 10px 28px rgba(13,20,36,.16);max-height:230px;overflow-y:auto}'
+    + '.addr-suggest-item{padding:11px 14px;cursor:pointer;font-size:14px;color:#334;border-bottom:1px solid #E6E9F0}.addr-suggest-item:last-child{border-bottom:none}.addr-suggest-item:hover,.addr-suggest-item.on{background:#F3F5FA}';
+  document.head.appendChild(st);
+}
+// parts: { cityId, stateId, zipId }
+function gmaxAddrAttach(inputId, parts){
+  const input = document.getElementById(inputId);
+  if(!input || input.dataset.addrReady) return;
+  input.dataset.addrReady = '1'; input.autocomplete = 'off'; gmaxAddrCss();
+  const wrap = document.createElement('div'); wrap.style.position = 'relative';
+  input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+  const list = document.createElement('div'); list.className = 'addr-suggest-list'; wrap.appendChild(list);
+  let token = null, timer = null, reqId = 0;
+  const hide = () => { list.style.display = 'none'; list.innerHTML = ''; };
+  async function suggest(q){
+    const p = gmaxPlacesLib(); const lib = p && await p; if(!lib) return;
+    const my = ++reqId; if(!token) token = new lib.AutocompleteSessionToken();
+    let sg = [];
+    try{ const res = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: q, includedRegionCodes: ['us'], sessionToken: token }); sg = res.suggestions || []; }catch(e){ return; }
+    if(my !== reqId) return;
+    const preds = sg.map(s => s.placePrediction).filter(Boolean);
+    if(!preds.length){ hide(); return; }
+    list.innerHTML = '';
+    preds.forEach(pred => {
+      const it = document.createElement('div'); it.className = 'addr-suggest-item'; it.textContent = pred.text ? pred.text.text : '';
+      it.onmousedown = async ev => {
+        ev.preventDefault();
+        try{ const place = pred.toPlace(); await place.fetchFields({ fields: ['addressComponents', 'formattedAddress'] }); apply(place); }catch(e){}
+        token = null; hide();
+      };
+      list.appendChild(it);
+    });
+    list.style.display = 'block';
+  }
+  input.addEventListener('input', () => { clearTimeout(timer); const q = input.value.trim(); if(q.length < 4){ hide(); return; } timer = setTimeout(() => suggest(q), 250); });
+  input.addEventListener('blur', () => setTimeout(hide, 150));
+  input.addEventListener('keydown', e => { if(e.key === 'Escape') hide(); });
+  function apply(place){
+    const comps = place.addressComponents || [];
+    const get = t => { const c = comps.find(c => c.types.includes(t)); return c ? c.longText : ''; };
+    const short = t => { const c = comps.find(c => c.types.includes(t)); return c ? c.shortText : ''; };
+    const calle = [get('street_number'), get('route')].filter(Boolean).join(' ');
+    input.value = calle || place.formattedAddress || input.value;
+    const fire = el => { try{ el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }catch(e){} };
+    if(parts && parts.cityId){ const el = document.getElementById(parts.cityId); if(el){ el.value = get('locality') || get('sublocality') || get('postal_town') || ''; fire(el); } }
+    if(parts && parts.stateId){ const el = document.getElementById(parts.stateId); if(el){ el.value = short('administrative_area_level_1') || ''; fire(el); } }
+    if(parts && parts.zipId){ const el = document.getElementById(parts.zipId); if(el){ el.value = get('postal_code') || ''; fire(el); } }
+    fire(input);
+  }
+}
+// ===== FIN ADDR-PLACES =====
 // ===== NUEVO CLIENTE (Vida y Salud) =====
 // Formulario para registrar un cliente nuevo (o un caso nuevo para uno que ya existe).
 // Lo usan administradoras, Atención al cliente y agentes con licencia. Se guarda QUIÉN lo registró.
@@ -3394,6 +3509,25 @@ function vsClassifyProduct(text){
   if(/privado|private/.test(t) && /salud|medic|health/.test(t)) return { line: 'aca', type: 'Seguro médico privado (fuera del Mercado)' };
   if(/(^| )aca( |$)|amaque|obamacare|mercado|marketplace|affordable|salud|medic|health/.test(t)) return { line: 'aca', type: '' };
   return null;
+}
+// Tipo de póliza (siempre obligatorio). Para salud: «Obamacare / ACA» no lleva tipo guardado (queda como salud del Mercado) y «Plan privado» sí.
+const VSNC_LINE_LABEL = { aca: '🩺 Seguro médico', vida: '🛡️ Vida', suplementario: '🦷 Suplementario', medicare: '💙 Medicare' };
+const VSNC_TYPES = {
+  aca: [['aca', 'Obamacare / ACA (Salud del Mercado)'], ['Seguro médico privado (fuera del Mercado)', 'Plan privado']],
+  vida: ['Término (Term)', 'Vida entera (Whole life)', 'IUL / Universal', 'Anualidad indexada', 'Gastos finales (Final expense)'].map(x => [x, x]),
+  suplementario: ['Dental', 'Accidente', 'Hospitalización', 'Ataque al corazón (Heart attack)', 'Visión', 'Cáncer', 'Discapacidad', 'Otro'].map(x => [x, x]),
+  medicare: ['Medicare Advantage (Parte C)', 'Suplemento (Medigap)', 'Parte D (medicinas)', 'D-SNP', 'Otro'].map(x => [x, x])
+};
+// Qué producto del formulario de Cotizar corresponde (para «Guardar y continuar»). null = ese producto no tiene preguntas todavía.
+function vsNcCotizarProduct(line, type){
+  if(line === 'vida') return { 'Término (Term)': 'vida_termino', 'Vida entera (Whole life)': 'vida_entera', 'IUL / Universal': 'vida_iul', 'Anualidad indexada': 'anualidad_indexada', 'Gastos finales (Final expense)': 'vida_gastos_finales' }[type] || null;
+  if(line === 'aca') return type === 'aca' ? 'salud_aca' : (type === 'Seguro médico privado (fuera del Mercado)' ? 'salud_privado' : null);
+  if(line === 'medicare') return 'medicare';
+  if(line === 'suplementario') return { 'Dental': 'dental', 'Accidente': 'accidente', 'Hospitalización': 'indemnizacion', 'Ataque al corazón (Heart attack)': 'corazon' }[type] || null;
+  return null;
+}
+function vsNcTypeOptions(line, cur){
+  return '<option value="">— Elige el tipo —</option>' + (VSNC_TYPES[line] || []).map(([v, l]) => '<option value="' + vsEsc(v) + '"' + (cur === v ? ' selected' : '') + '>' + vsEsc(l) + '</option>').join('');
 }
 function vsNcCss(){
   if(document.getElementById('vsnc-style')) return;
@@ -3423,14 +3557,15 @@ function vsNcOpen(existing){
   const f = document.getElementById('vsnc-first') || document.getElementById('vsnc-line'); if(f && window.innerWidth > 640) f.focus();
 }
 function vsNcClose(){ VSNC.open = false; const ov = document.getElementById('vsnc-ov'); if(ov) ov.remove(); }
-function vsNcKeep(){ const g = id => { const el = document.getElementById(id); return el ? el.value : ''; }; return { first: g('vsnc-first'), last: g('vsnc-last'), phone: g('vsnc-phone'), email: g('vsnc-email'), dob: g('vsnc-dob'), line: g('vsnc-line'), type: g('vsnc-type'), carrier: g('vsnc-carrier'), policy: g('vsnc-policy'), eff: g('vsnc-eff'), source: g('vsnc-source'), agent: g('vsnc-agent'), notes: g('vsnc-notes') }; }
+function vsNcKeep(){ const g = id => { const el = document.getElementById(id); return el ? el.value : ''; }; return { first: g('vsnc-first'), last: g('vsnc-last'), phone: g('vsnc-phone'), email: g('vsnc-email'), dob: g('vsnc-dob'), sex: g('vsnc-sex'), addr: g('vsnc-addr'), city: g('vsnc-city'), state: g('vsnc-state'), zip: g('vsnc-zip'), line: g('vsnc-line'), type: g('vsnc-type'), carrier: g('vsnc-carrier'), policy: g('vsnc-policy'), eff: g('vsnc-eff'), source: g('vsnc-source'), agent: g('vsnc-agent'), notes: g('vsnc-notes') }; }
 function vsNcPaint(typeSel, keep){
   const ov = document.getElementById('vsnc-ov'); if(!ov) return; const k = keep || {}; const v = x => vsEsc(k[x] || '');
   const ex = VSNC.client, line = k.line !== undefined && k.line !== '' ? k.line : VSNC.line;
-  const lineOpts = '<option value="">— Elige el producto —</option>' + Object.keys(VS_LINES).map(x => '<option value="' + x + '"' + (line === x ? ' selected' : '') + '>' + vsEsc(VS_LINES[x].icon + ' ' + VS_LINES[x].label) + '</option>').join('');
+  const lineOpts = '<option value="">— Elige el producto —</option>' + Object.keys(VS_LINES).map(x => '<option value="' + x + '"' + (line === x ? ' selected' : '') + '>' + vsEsc(VSNC_LINE_LABEL[x] || (VS_LINES[x].icon + ' ' + VS_LINES[x].label)) + '</option>').join('');
   const needType = line === 'suplementario';
   const agents = '<option value="">' + (vsIsSupport() ? '— Elige al agente —' : 'Yo') + '</option>' + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (k.agent === a.id ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('');
   const carriers = vsCarrierNames();
+  const canCont = VSNC.stage === 'lead' && !!vsNcCotizarProduct(line, k.type !== undefined && k.type !== '' ? k.type : (typeSel || ''));
   let h = '<div id="vsnc-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3>➕ Nuevo cliente</h3><button type="button" class="btn-ghost vs-mini" onclick="vsNcClose()" aria-label="Cerrar">✕</button></div>'
     + '<p class="sub" style="margin:0;">Puede ser alguien que llamó, que solo dio su información o que ya compró. Si ya existe en el CRM, no se duplica.</p>'
     + '<div class="vsnc-by">Se guardará que lo registró: <b>' + vsEsc((currentProfile && currentProfile.full_name) || 'tú') + '</b> (' + vsNcRoleLabel() + ').</div>';
@@ -3441,14 +3576,18 @@ function vsNcPaint(typeSel, keep){
   } else {
     h += '<div class="vs-grid"><div><label for="vsnc-first">Nombre</label><input type="text" id="vsnc-first" maxlength="60" value="' + v('first') + '" autocomplete="off"></div><div><label for="vsnc-last">Apellido</label><input type="text" id="vsnc-last" maxlength="60" value="' + v('last') + '" autocomplete="off"></div>'
       + '<div><label for="vsnc-phone">Teléfono</label><input type="tel" id="vsnc-phone" maxlength="20" placeholder="(713) 555-0101" value="' + v('phone') + '"></div><div><label for="vsnc-email">Correo electrónico</label><input type="email" id="vsnc-email" maxlength="160" autocomplete="off" value="' + v('email') + '"></div>'
-      + '<div><label for="vsnc-dob">Fecha de nacimiento (opcional)</label><input type="text" id="vsnc-dob" maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)" value="' + v('dob') + '"></div></div>';
+      + '<div><label for="vsnc-dob">Fecha de nacimiento</label><input type="text" id="vsnc-dob" maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)" value="' + v('dob') + '"></div>'
+      + '<div><label for="vsnc-sex">Género</label><select id="vsnc-sex"><option value="">— Elige —</option>' + [['F', 'Femenino'], ['M', 'Masculino'], ['otro', 'Otro']].map(o => '<option value="' + o[0] + '"' + (k.sex === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div></div>'
+      + '<div class="vsnc-sec">Dirección de domicilio</div><div class="vs-grid"><div style="grid-column:1/-1;"><label for="vsnc-addr">Calle y número</label><input type="text" id="vsnc-addr" maxlength="200" placeholder="Empieza a escribir y elige tu dirección" autocomplete="off" value="' + v('addr') + '"></div>'
+      + '<div><label for="vsnc-city">Ciudad</label><input type="text" id="vsnc-city" maxlength="80" autocomplete="off" value="' + v('city') + '"></div><div><label for="vsnc-state">Estado</label><input type="text" id="vsnc-state" value="' + (k.state === undefined ? 'TX' : v('state')) + '"></div>'
+      + '<div><label for="vsnc-zip">Código postal</label><input type="text" id="vsnc-zip" maxlength="5" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,5)" value="' + v('zip') + '"></div></div>';
   }
   if(VSNC.dupes && VSNC.dupes.length){
     h += '<div class="vsnc-dup"><b>Ya existe en el CRM:</b><ul style="margin:6px 0 8px 18px;padding:0;">' + VSNC.dupes.slice(0, 3).map(d => '<li>' + vsEsc(d.full_name) + ' — ' + vsEsc(d.phone || d.email || 'sin contacto') + '</li>').join('') + '</ul>'
       + '<div class="vs-row-flex"><button type="button" class="btn-primary vs-mini" onclick="vsNcUseDupe()">Usar a «' + vsEsc(VSNC.dupes[0].full_name) + '»</button><button type="button" class="btn-ghost vs-mini" onclick="vsNcSave(true)">Crear uno nuevo de todos modos</button></div></div>';
   }
   h += '<div class="vsnc-sec">Qué le interesa o qué compró</div><div class="vs-grid"><div><label for="vsnc-line">Producto</label><select id="vsnc-line" onchange="VSNC.line=this.value; vsNcPaint(\'\', vsNcKeep())">' + lineOpts + '</select></div>'
-    + '<div><label for="vsnc-type">' + (needType ? 'Cuál suplementario' : 'Tipo (opcional)') + '</label><select id="vsnc-type">' + vsTypeOptions(line || 'aca', typeSel !== undefined && typeSel !== '' ? typeSel : (k.type || '')) + '</select></div></div>';
+    + '<div><label for="vsnc-type">' + (needType ? 'Cuál suplementario' : 'Tipo de póliza') + '</label><select id="vsnc-type"' + (line ? '' : ' disabled') + ' onchange="vsNcPaint(\'\', vsNcKeep())">' + (line ? vsNcTypeOptions(line, typeSel !== undefined && typeSel !== '' ? typeSel : (k.type || '')) : '<option value="">— Primero elige el producto —</option>') + '</select></div></div>';
   h += '<div class="vsnc-sec">Estado</div><div class="vsnc-stage">'
     + '<label class="' + (VSNC.stage === 'lead' ? 'on' : '') + '"><input type="radio" name="vsnc-stage" value="lead"' + (VSNC.stage === 'lead' ? ' checked' : '') + ' onchange="VSNC.stage=this.value; vsNcPaint(\'\', vsNcKeep())"> Lead<small>Está cotizando, pidió información o todavía no se le vende.</small></label>'
     + '<label class="' + (VSNC.stage === 'activa' ? 'on' : '') + '"><input type="radio" name="vsnc-stage" value="activa"' + (VSNC.stage === 'activa' ? ' checked' : '') + ' onchange="VSNC.stage=this.value; vsNcPaint(\'\', vsNcKeep())"> Póliza activa<small>Ya compró (por ejemplo, se le vendió en esa misma llamada).</small></label></div>';
@@ -3461,19 +3600,23 @@ function vsNcPaint(typeSel, keep){
   h += '<div class="vsnc-sec">Más datos</div><div class="vs-grid"><div><label for="vsnc-source">¿Cómo llegó?</label><select id="vsnc-source">' + VSNC_SOURCES.map(s => '<option value="' + s[0] + '"' + ((k.source || 'llamada') === s[0] ? ' selected' : '') + '>' + vsEsc(s[1]) + '</option>').join('') + '</select></div>'
     + (vsIsStaff() ? '<div><label for="vsnc-agent">Agente que lo atiende</label><select id="vsnc-agent">' + agents + '</select></div>' : '') + '</div>'
     + '<div style="margin-top:10px;"><label for="vsnc-notes">Notas (opcional)</label><textarea id="vsnc-notes" rows="2" maxlength="2000" placeholder="Qué pidió, mejor hora para llamarlo…">' + vsEsc(k.notes || '') + '</textarea></div>'
-    + '<div class="vsnc-act"><button type="button" class="btn-ghost" onclick="vsNcClose()">Cancelar</button><button type="button" class="btn-primary" id="vsnc-save" onclick="vsNcSave(false)"' + (VSNC.busy ? ' disabled' : '') + '>' + (VSNC.stage === 'activa' ? 'Guardar cliente con póliza activa' : 'Guardar cliente como lead') + '</button></div></div>';
+    + (canCont ? '<p class="sub" style="margin:10px 0 0;">«Guardar y continuar» guarda el cliente y sigue con las preguntas de este producto (las mismas del botón Cotizar); lo que se conteste queda en los Detalles de su perfil.</p>' : (VSNC.stage === 'lead' && line && k.type ? '<p class="sub" style="margin:10px 0 0;">Para este producto todavía no hay preguntas de cotización: se guarda como lead y completas lo demás en su perfil.</p>' : ''))
+    + '<div class="vsnc-act"><button type="button" class="btn-ghost" onclick="vsNcClose()">Cancelar</button><button type="button" class="' + (canCont ? 'btn-ghost' : 'btn-primary') + '" id="vsnc-save" onclick="vsNcSave(false)"' + (VSNC.busy ? ' disabled' : '') + '>' + (VSNC.stage === 'activa' ? 'Guardar cliente con póliza activa' : 'Guardar cliente como lead') + '</button>'
+    + (canCont ? '<button type="button" class="btn-primary" id="vsnc-savecont" onclick="vsNcSave(false, true)"' + (VSNC.busy ? ' disabled' : '') + '>Guardar y continuar →</button>' : '') + '</div></div>';
   ov.innerHTML = h;
+  try{ gmaxStateSelect('vsnc-state', 'code'); gmaxAddrAttach('vsnc-addr', { cityId: 'vsnc-city', stateId: 'vsnc-state', zipId: 'vsnc-zip' }); }catch(e){}
 }
 function vsNcUseDupe(){
   const d = (VSNC.dupes || [])[0]; if(!d) return;
   VSNC.client = { id: d.id, full_name: d.full_name, phone: d.phone, email: d.email }; VSNC.dupes = null; VSNC.err = ''; vsNcPaint('', vsNcKeep());
 }
-async function vsNcSave(force){
+async function vsNcSave(force, cont){
   if(VSNC.busy) return; VSNC.err = '';
-  const k = vsNcKeep(), line = k.line, type = k.type || null;
+  const k = vsNcKeep(), line = k.line, typeRaw = k.type || '';
+  const type = line === 'aca' && typeRaw === 'aca' ? null : (typeRaw || null);
   const fail = m => { VSNC.err = m; VSNC.busy = false; vsNcPaint('', k); const o = document.getElementById('vsnc-ov'); if(o) o.scrollTop = 0; };
   if(!line) return fail('Elige el producto que le interesa o compró.');
-  if(line === 'suplementario' && !type) return fail('Elige qué suplementario es (dental, accidente, hospitalización, ataque al corazón…).');
+  if(!typeRaw) return fail(line === 'suplementario' ? 'Elige qué suplementario es (dental, accidente, hospitalización, ataque al corazón…).' : 'Elige el tipo de póliza.');
   if(vsIsSupport() && !k.agent) return fail('Elige a qué agente va este cliente.');
   let phone = '', dob = null, eff = null;
   if(!VSNC.client){
@@ -3483,9 +3626,13 @@ async function vsNcSave(force){
     if(phone.length !== 10) return fail('El teléfono debe tener 10 dígitos.');
     if(!k.email.trim()) return fail('El correo electrónico es obligatorio.');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(k.email.trim())) return fail('El correo electrónico no es válido.');
-    if(k.dob.trim()){ dob = vsToISO(k.dob); if(!dob) return fail('La fecha de nacimiento no es válida (MM/DD/AAAA).'); }
+    if(!k.dob.trim()) return fail('La fecha de nacimiento es obligatoria.');
+    dob = vsToISO(k.dob); if(!dob) return fail('La fecha de nacimiento no es válida (MM/DD/AAAA).');
+    if(k.zip.trim() && !/^\d{5}$/.test(k.zip.trim())) return fail('El código postal debe tener 5 dígitos.');
   }
   if(VSNC.stage === 'activa' && k.eff.trim()){ eff = vsToISO(k.eff); if(!eff) return fail('La fecha de inicio no es válida (MM/DD/AAAA).'); }
+  const cotProd = cont ? vsNcCotizarProduct(line, typeRaw) : null;
+  if(cont && !cotProd) return fail('Para este producto todavía no hay preguntas de cotización: usa «Guardar cliente como lead».');
   VSNC.busy = true;
   try{
     if(!VSNC.client && !force){
@@ -3498,18 +3645,56 @@ async function vsNcSave(force){
       p_first: VSNC.client ? null : k.first.trim(), p_last: VSNC.client ? null : k.last.trim(), p_phone: VSNC.client ? null : (phone ? vsFmtPhone(phone) : null), p_email: VSNC.client ? null : (k.email.trim() || null), p_dob: dob,
       p_line: line, p_type: type, p_stage: VSNC.stage, p_agent: vsIsStaff() ? (k.agent || null) : null,
       p_carrier: VSNC.stage === 'activa' ? (k.carrier.trim() || null) : null, p_policy: VSNC.stage === 'activa' ? (k.policy.trim() || null) : null, p_effective: eff,
-      p_source: k.source || null, p_notes: k.notes.trim() || null, p_existing: VSNC.client ? VSNC.client.id : null });
+      p_source: k.source || null, p_notes: k.notes.trim() || null, p_existing: VSNC.client ? VSNC.client.id : null,
+      p_sex: VSNC.client ? null : (k.sex || null), p_address: VSNC.client ? null : (k.addr.trim() || null), p_city: VSNC.client ? null : (k.city.trim() || null), p_state: VSNC.client ? null : (k.state || null), p_zip: VSNC.client ? null : (k.zip.trim() || null) });
     if(r.error){
       const missing = /does not exist|schema cache|42883|PGRST202|Could not find the function/i.test(r.error.message || '');
       return fail(missing ? 'Falta correr migracion_nuevo_cliente_vs.sql en Supabase para poder registrar clientes aquí.' : (r.error.message || 'No se pudo guardar.'));
     }
-    const caseId = r.data && r.data.case_id; const active = VSNC.stage === 'activa';
+    const caseId = r.data && r.data.case_id, clientId = r.data && r.data.client_id; const active = VSNC.stage === 'activa';
+    const ex = VSNC.client;
+    const info = { client_id: clientId, nombre: ex ? String(ex.full_name || '').split(' ')[0] : k.first.trim(), apellido: ex ? String(ex.full_name || '').split(' ').slice(1).join(' ') : k.last.trim(),
+      telefono: ex ? (ex.phone || '') : (phone ? vsFmtPhone(phone) : ''), correo: ex ? (ex.email || '') : k.email.trim(), nacimiento: k.dob.trim(), sexo: ex ? '' : k.sex,
+      direccion: ex ? '' : k.addr.trim(), ciudad: ex ? '' : k.city.trim(), estado: ex ? '' : (gmaxStateFind(k.state) || { name: '' }).name, zip: ex ? '' : k.zip.trim(), producto: cotProd };
     vsNcClose(); VSNC.busy = false;
     VS.f = { cat: '', stage: '', agent: '', q: '', alert: '' }; VS.view = active ? 'ventas' : 'leads';
     await vsLoad();
+    if(cont && cotProd){ vsNcContinue(info, caseId); vsMsg('success', 'Cliente guardado como lead. Sigue con las preguntas del producto.'); return; }
     if(caseId) await vsOpenCase(caseId); else { vsRenderViews(); await vsShow(VS.view); }
     vsMsg('success', (active ? 'Cliente guardado con póliza activa' : 'Cliente guardado como lead') + '. Quedó anotado que lo registró ' + ((currentProfile && currentProfile.full_name) || 'tú') + '.');
   }catch(e){ fail('No se pudo guardar: ' + ((e && e.message) || e)); }
+}
+// «Guardar y continuar»: las mismas preguntas del formulario de Cotizar para ese producto, ya con el cliente guardado.
+// Lo que se conteste queda en los «Detalles» del perfil del cliente (igual que cuando alguien cotiza por la página).
+const VSNCC = { caseId: null, info: null, bound: false, done: false };
+function vsNcContinue(info, caseId){
+  vsNcCss(); VSNCC.caseId = caseId; VSNCC.info = info; VSNCC.done = false;
+  let ov = document.getElementById('vsncc-ov'); if(ov) ov.remove();
+  const who = (currentProfile && (currentProfile.full_name || currentProfile.email)) || '';
+  const role = vsNcRoleLabel();
+  ov = document.createElement('div'); ov.id = 'vsncc-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Preguntas del producto');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(20,8,16,.55);z-index:9200;display:flex;align-items:center;justify-content:center;padding:14px';
+  ov.innerHTML = '<div style="background:#fff;border-radius:16px;width:min(760px,100%);height:min(900px,calc(100vh - 28px));display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid #eee;background:#F7EEF3"><div><b style="color:#4A1230;font-size:16px;">➡️ Preguntas del producto — ' + vsEsc(info.nombre + ' ' + info.apellido) + '</b>'
+    + '<small style="display:block;color:#6B6470;font-size:12.5px;margin-top:2px;">El cliente ya quedó guardado como lead. Lo que contestes aquí se guarda en los Detalles de su perfil.</small></div>'
+    + '<button type="button" class="btn-ghost vs-mini" style="width:auto;white-space:nowrap;" onclick="vsNcContinueClose()">Terminar después</button></div>'
+    + '<iframe id="vsncc-frame" title="Preguntas del producto" style="flex:1;border:0;width:100%;background:#F6F7FB" src="cotizar-interno.html?continuar=1&por=' + encodeURIComponent(who) + '&rol=' + encodeURIComponent(role) + '&t=' + Date.now() + '"></iframe></div>';
+  document.body.appendChild(ov);
+  if(!VSNCC.bound){ VSNCC.bound = true; window.addEventListener('message', vsNcContinueMsg); }
+}
+async function vsNcContinueClose(finished){
+  const ov = document.getElementById('vsncc-ov'); if(!ov) return; ov.remove();
+  const id = VSNCC.caseId; VSNCC.caseId = null;
+  try{ await vsLoad(); if(id) await vsOpenCase(id); }catch(e){}
+  vsMsg('success', finished ? 'Listo: las respuestas quedaron en los Detalles del cliente.' : 'Cliente guardado como lead. Puedes completar sus datos en el perfil cuando quieras.');
+}
+function vsNcContinueMsg(e){
+  const f = document.getElementById('vsncc-frame');
+  if(!f || e.source !== f.contentWindow || e.origin !== location.origin) return;
+  const m = e.data || {};
+  if(m.type === 'gmax-continuar-listo'){ f.contentWindow.postMessage({ type: 'gmax-continuar-datos', data: VSNCC.info }, location.origin); }
+  else if(m.type === 'gmax-alta-lista'){ VSNCC.done = true; }
+  else if(m.type === 'gmax-alta-abrir'){ vsNcContinueClose(true); }
 }
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && VSNC.open) vsNcClose(); });
 // ===== FIN NUEVO CLIENTE =====
