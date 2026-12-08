@@ -4686,6 +4686,43 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     }
   }
 
+  // ===== ADDR-STATES: lista de estados de EE. UU. (pestañita) para los campos «Estado» =====
+  const GMAX_STATE_NAMES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawái","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Luisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Misisipi","Misuri","Montana","Nebraska","Nevada","New Hampshire","Nueva Jersey","Nuevo México","Nueva York","Carolina del Norte","Dakota del Norte","Ohio","Oklahoma","Oregón","Pensilvania","Rhode Island","Carolina del Sur","Dakota del Sur","Tennessee","Texas","Utah","Vermont","Virginia","Washington","Virginia Occidental","Wisconsin","Wyoming","Distrito de Columbia"];
+  const GMAX_STATE_CODES = ["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY","DC"];
+  // Acepta «TX», «tx», «Texas», «Nueva York», «New York»… y devuelve { code, name } o null.
+  function gmaxStateFind(v){
+    const n = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+    const t = n(v); if(!t) return null;
+    const extra = { newyork: 'NY', newjersey: 'NJ', newmexico: 'NM', northcarolina: 'NC', southcarolina: 'SC', northdakota: 'ND', southdakota: 'SD', westvirginia: 'WV', hawaii: 'HI', louisiana: 'LA', mississippi: 'MS', missouri: 'MO', pennsylvania: 'PA', districtofcolumbia: 'DC', washingtondc: 'DC' };
+    let i = GMAX_STATE_CODES.findIndex(c => n(c) === t);
+    if(i < 0) i = GMAX_STATE_NAMES.findIndex(s => n(s) === t);
+    if(i < 0 && extra[t]) i = GMAX_STATE_CODES.indexOf(extra[t]);
+    return i < 0 ? null : { code: GMAX_STATE_CODES[i], name: GMAX_STATE_NAMES[i] };
+  }
+  // Cambia el cuadro de texto «Estado» por una lista desplegable con los 50 estados + DC.
+  // mode 'code' guarda «TX»; mode 'name' guarda «Texas». Cualquier valor que se le ponga por código (.value = 'Texas' o 'tx') se acomoda solo.
+  function gmaxStateSelect(id, mode){
+    const old = document.getElementById(id); if(!old || old.tagName === 'SELECT') return old;
+    const byName = mode === 'name';
+    const sel = document.createElement('select'); sel.id = old.id; sel.className = old.className; if(old.getAttribute('style')) sel.setAttribute('style', old.getAttribute('style'));
+    if(old.required) sel.required = true;
+    const items = GMAX_STATE_NAMES.map((n, i) => ({ code: GMAX_STATE_CODES[i], name: n })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    sel.innerHTML = '<option value="">Elige el estado</option>' + items.map(s => '<option value="' + (byName ? s.name : s.code) + '">' + s.name + (byName ? '' : ' (' + s.code + ')') + '</option>').join('');
+    const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value') || Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'value');
+    Object.defineProperty(sel, 'value', {
+      configurable: true,
+      get(){ return proto.get.call(this); },
+      set(v){
+        const f = gmaxStateFind(v); const want = f ? (byName ? f.name : f.code) : String(v == null ? '' : v).trim();
+        if(want && ![...this.options].some(o => o.value === want)){ const o = document.createElement('option'); o.value = want; o.textContent = want; this.appendChild(o); }   // un valor viejo raro no se pierde
+        proto.set.call(this, want);
+      }
+    });
+    const cur = old.value; old.replaceWith(sel); if(cur) sel.value = cur; else if(old.defaultValue) sel.value = old.defaultValue;
+    return sel;
+  }
+  // ===== FIN ADDR-STATES =====
+
   function initGooglePlacesAutocomplete(){
     attachAddressAutocomplete('nc-direccion', { cityId: 'nc-ciudad', stateId: 'nc-estado', zipId: 'nc-zip' });
     attachAddressAutocomplete('nc-direccionpostal', {});
@@ -4704,6 +4741,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   // campo carga la librería de Google por su cuenta la primera vez que
   // alguien escribe en él.
   initGooglePlacesAutocomplete();
+  ['nc-estado', 'ec-estado', 'nc-licencia-estado', 'ec-licencia-estado'].forEach(id => { try{ gmaxStateSelect(id, 'code'); }catch(e){} });
   // ===================== FIN AUTOCOMPLETADO DE DIRECCIONES =====================
 
   // ===================== TARJETAS COLAPSABLES (perfil de cliente) =====================

@@ -1103,7 +1103,7 @@ function vsRenderClients(){
   const f = VS.cf;
   const btn = ([v, l]) => '<button type="button" class="btn-ghost vs-sfbtn' + (f.status === v ? ' on' : '') + '" data-status="' + v + '" onclick="vsCfSet(\'status\', \'' + v + '\')" style="width:auto; padding:7px 14px; font-size:13.5px;' + (f.status === v ? ' background:#6B1F4B; color:#fff; border-color:#6B1F4B;' : '') + '">' + l + ' <span class="vs-sfc" data-c="' + v + '"></span></button>';
   const agentSel = vsIsStaff() ? '<select id="vs-cf-agent" onchange="vsCfSet(\'agent\', this.value)" style="width:auto; padding:7px 12px; font-size:13.5px;"><option value="">Todos los agentes</option>' + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (f.agent === a.id ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + '</select>' : '';
-  body.innerHTML = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3 style="margin:0;">📄 Clientes y leads de Vida y Salud</h3><button type="button" class="btn-primary vs-mini" onclick="vsToggleAdd()">+ Nueva venta</button></div>'
+  body.innerHTML = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3 style="margin:0;">📄 Clientes y leads de Vida y Salud</h3></div>'
     + '<p class="sub" style="margin:4px 0 10px;">Todas las personas con Vida y Salud: leads, clientes activos, inactivos, no interesados y no contactar. Toca «Ver» para abrir su perfil.</p>'
     + '<div class="form-row" style="max-width:420px; margin:0 0 10px;"><input type="search" id="vs-cf-q" placeholder="Buscar por nombre, correo, teléfono, compañía o número de póliza…" value="' + vsEsc(f.q) + '" oninput="vsCfSet(\'q\', this.value, true)"></div>'
     + '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">' + VS_CLIENT_STATUS.map(btn).join('')
@@ -2423,7 +2423,7 @@ function vsRenderList(){
   const isLeads = VS.view === 'leads', base = vsBaseStages();
   const opt = (arr, cur) => arr.map(([v, l]) => '<option value="' + vsEsc(v) + '"' + (cur === v ? ' selected' : '') + '>' + vsEsc(l) + '</option>').join('');
   const alert = VS.f.alert ? vsAlerts([], vsToday()).concat(vsAlerts(VS.cases, vsToday())).find(a => a.key === VS.f.alert) : null;
-  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3 style="margin:0;">' + (isLeads ? '🧲 Leads' : '📄 Clientes') + '</h3><button type="button" class="btn-primary vs-mini" onclick="vsToggleAdd()">+ ' + (isLeads ? 'Nuevo lead' : 'Nueva venta') + '</button></div>'
+  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3 style="margin:0;">' + (isLeads ? '🧲 Leads' : '📄 Clientes') + '</h3></div>'
     + '<p class="sub" style="margin:4px 0 10px;">' + (isLeads ? 'Personas que todavía no compran: lead, recolectando datos, cotizado o no compró.' : 'Solicitudes enviadas, pendientes de documentos, pólizas activas y canceladas.') + '</p>'
     + (alert ? '<div class="vs-alert">Mostrando: <b>' + vsEsc(alert.label) + '</b> <button type="button" class="btn-ghost vs-mini" onclick="vsGoList(\'ventas\')">Quitar filtro</button></div>' : '')
     + '<div class="vs-filters">'
@@ -3440,7 +3440,7 @@ function vsNcPaint(typeSel, keep){
     h += '<div class="vs-ok">Cliente: <b>' + vsEsc(ex.full_name) + '</b>' + (ex.phone ? ' · ' + vsEsc(vsFmtPhone(ex.phone)) : '') + ' <button type="button" class="btn-ghost vs-mini" onclick="VSNC.client=null; VSNC.dupes=null; vsNcPaint(\'\', vsNcKeep())">Cambiar</button></div>';
   } else {
     h += '<div class="vs-grid"><div><label for="vsnc-first">Nombre</label><input type="text" id="vsnc-first" maxlength="60" value="' + v('first') + '" autocomplete="off"></div><div><label for="vsnc-last">Apellido</label><input type="text" id="vsnc-last" maxlength="60" value="' + v('last') + '" autocomplete="off"></div>'
-      + '<div><label for="vsnc-phone">Teléfono</label><input type="tel" id="vsnc-phone" maxlength="20" placeholder="(713) 555-0101" value="' + v('phone') + '"></div><div><label for="vsnc-email">Correo (opcional)</label><input type="email" id="vsnc-email" maxlength="160" value="' + v('email') + '"></div>'
+      + '<div><label for="vsnc-phone">Teléfono</label><input type="tel" id="vsnc-phone" maxlength="20" placeholder="(713) 555-0101" value="' + v('phone') + '"></div><div><label for="vsnc-email">Correo electrónico</label><input type="email" id="vsnc-email" maxlength="160" autocomplete="off" value="' + v('email') + '"></div>'
       + '<div><label for="vsnc-dob">Fecha de nacimiento (opcional)</label><input type="text" id="vsnc-dob" maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)" value="' + v('dob') + '"></div></div>';
   }
   if(VSNC.dupes && VSNC.dupes.length){
@@ -3479,8 +3479,10 @@ async function vsNcSave(force){
   if(!VSNC.client){
     if(k.first.trim().length < 1 || k.last.trim().length < 1) return fail('Escribe nombre y apellido.');
     phone = vsDigits(k.phone);
-    if(k.phone.trim() && phone.length !== 10) return fail('El teléfono debe tener 10 dígitos.');
-    if(!k.phone.trim() && !k.email.trim()) return fail('Pon al menos el teléfono o el correo.');
+    if(!k.phone.trim()) return fail('El número de teléfono es obligatorio.');
+    if(phone.length !== 10) return fail('El teléfono debe tener 10 dígitos.');
+    if(!k.email.trim()) return fail('El correo electrónico es obligatorio.');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(k.email.trim())) return fail('El correo electrónico no es válido.');
     if(k.dob.trim()){ dob = vsToISO(k.dob); if(!dob) return fail('La fecha de nacimiento no es válida (MM/DD/AAAA).'); }
   }
   if(VSNC.stage === 'activa' && k.eff.trim()){ eff = vsToISO(k.eff); if(!eff) return fail('La fecha de inicio no es válida (MM/DD/AAAA).'); }

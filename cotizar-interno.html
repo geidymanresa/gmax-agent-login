@@ -2718,6 +2718,133 @@ const VEH_DATA = {"cars":{"ACURA":[["CL","1990-1999,2001-2003"],["Integra","1990
   </div>
 </div>
 <script>
+// ===== ADDR-STATES: lista de estados de EE. UU. (pestañita) para los campos «Estado» =====
+const GMAX_STATE_NAMES = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawái","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Luisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Misisipi","Misuri","Montana","Nebraska","Nevada","New Hampshire","Nueva Jersey","Nuevo México","Nueva York","Carolina del Norte","Dakota del Norte","Ohio","Oklahoma","Oregón","Pensilvania","Rhode Island","Carolina del Sur","Dakota del Sur","Tennessee","Texas","Utah","Vermont","Virginia","Washington","Virginia Occidental","Wisconsin","Wyoming","Distrito de Columbia"];
+const GMAX_STATE_CODES = ["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY","DC"];
+// Acepta «TX», «tx», «Texas», «Nueva York», «New York»… y devuelve { code, name } o null.
+function gmaxStateFind(v){
+  const n = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const t = n(v); if(!t) return null;
+  const extra = { newyork: 'NY', newjersey: 'NJ', newmexico: 'NM', northcarolina: 'NC', southcarolina: 'SC', northdakota: 'ND', southdakota: 'SD', westvirginia: 'WV', hawaii: 'HI', louisiana: 'LA', mississippi: 'MS', missouri: 'MO', pennsylvania: 'PA', districtofcolumbia: 'DC', washingtondc: 'DC' };
+  let i = GMAX_STATE_CODES.findIndex(c => n(c) === t);
+  if(i < 0) i = GMAX_STATE_NAMES.findIndex(s => n(s) === t);
+  if(i < 0 && extra[t]) i = GMAX_STATE_CODES.indexOf(extra[t]);
+  return i < 0 ? null : { code: GMAX_STATE_CODES[i], name: GMAX_STATE_NAMES[i] };
+}
+// Cambia el cuadro de texto «Estado» por una lista desplegable con los 50 estados + DC.
+// mode 'code' guarda «TX»; mode 'name' guarda «Texas». Cualquier valor que se le ponga por código (.value = 'Texas' o 'tx') se acomoda solo.
+function gmaxStateSelect(id, mode){
+  const old = document.getElementById(id); if(!old || old.tagName === 'SELECT') return old;
+  const byName = mode === 'name';
+  const sel = document.createElement('select'); sel.id = old.id; sel.className = old.className; if(old.getAttribute('style')) sel.setAttribute('style', old.getAttribute('style'));
+  if(old.required) sel.required = true;
+  const items = GMAX_STATE_NAMES.map((n, i) => ({ code: GMAX_STATE_CODES[i], name: n })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  sel.innerHTML = '<option value="">Elige el estado</option>' + items.map(s => '<option value="' + (byName ? s.name : s.code) + '">' + s.name + (byName ? '' : ' (' + s.code + ')') + '</option>').join('');
+  const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value') || Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'value');
+  Object.defineProperty(sel, 'value', {
+    configurable: true,
+    get(){ return proto.get.call(this); },
+    set(v){
+      const f = gmaxStateFind(v); const want = f ? (byName ? f.name : f.code) : String(v == null ? '' : v).trim();
+      if(want && ![...this.options].some(o => o.value === want)){ const o = document.createElement('option'); o.value = want; o.textContent = want; this.appendChild(o); }   // un valor viejo raro no se pierde
+      proto.set.call(this, want);
+    }
+  });
+  const cur = old.value; old.replaceWith(sel); if(cur) sel.value = cur; else if(old.defaultValue) sel.value = old.defaultValue;
+  return sel;
+}
+// ===== FIN ADDR-STATES =====
+
+// ===== ADDR-PLACES: autocompletado de direcciones (Google Places, igual que en el CRM) para los formularios de cotizar =====
+// Al escribir la calle salen sugerencias de EE. UU.; al elegir una se llenan calle, ciudad, estado y código postal. Si no sale, se escribe a mano.
+const GMAX_PLACES_KEY = "AIzaSyDVEeKqMk6rIwmjTqx-OqcMRd8ST_F5bZA";
+(g => {
+  var h, a, k, p = "The Google Maps JavaScript API", c = "google", l = "importLibrary", q = "__ib__", m = document, b = window;
+  b = b[c] || (b[c] = {});
+  var d = b.maps || (b.maps = {}), r = new Set, e = new URLSearchParams,
+    u = () => h || (h = new Promise(async (f, n) => {
+      await (a = m.createElement("script"));
+      e.set("libraries", [...r] + "");
+      for (k in g) e.set(k.replace(/[A-Z]/g, t => "_" + t[0].toLowerCase()), g[k]);
+      e.set("callback", c + ".maps." + q);
+      a.src = `https://maps.${c}apis.com/maps/api/js?` + e;
+      d[q] = f;
+      a.onerror = () => h = n(Error(p + " could not load."));
+      m.head.append(a);
+    }));
+  d[l] ? 0 : d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n));
+})({ key: GMAX_PLACES_KEY, v: "weekly" });
+let gmaxPlacesPromise = null;
+function gmaxPlacesLib(){
+  if(!window.google || !google.maps || !google.maps.importLibrary) return null;
+  if(!gmaxPlacesPromise) gmaxPlacesPromise = google.maps.importLibrary('places').catch(() => null);
+  return gmaxPlacesPromise;
+}
+function gmaxAddrCss(){
+  if(document.getElementById('gmax-addr-css')) return;
+  const st = document.createElement('style'); st.id = 'gmax-addr-css';
+  st.textContent = '.addr-suggest-list{display:none;position:absolute;z-index:60;top:100%;left:0;right:0;margin-top:4px;background:#fff;border:1px solid #D9DEE8;border-radius:10px;box-shadow:0 10px 28px rgba(13,20,36,.16);max-height:230px;overflow-y:auto}'
+    + '.addr-suggest-item{padding:11px 14px;cursor:pointer;font-size:14px;color:#334;border-bottom:1px solid #E6E9F0}.addr-suggest-item:last-child{border-bottom:none}.addr-suggest-item:hover,.addr-suggest-item.on{background:#F3F5FA}';
+  document.head.appendChild(st);
+}
+// parts: { cityId, stateId, zipId }
+function gmaxAddrAttach(inputId, parts){
+  const input = document.getElementById(inputId);
+  if(!input || input.dataset.addrReady) return;
+  input.dataset.addrReady = '1'; input.autocomplete = 'off'; gmaxAddrCss();
+  const wrap = document.createElement('div'); wrap.style.position = 'relative';
+  input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+  const list = document.createElement('div'); list.className = 'addr-suggest-list'; wrap.appendChild(list);
+  let token = null, timer = null, reqId = 0;
+  const hide = () => { list.style.display = 'none'; list.innerHTML = ''; };
+  async function suggest(q){
+    const p = gmaxPlacesLib(); const lib = p && await p; if(!lib) return;
+    const my = ++reqId; if(!token) token = new lib.AutocompleteSessionToken();
+    let sg = [];
+    try{ const res = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: q, includedRegionCodes: ['us'], sessionToken: token }); sg = res.suggestions || []; }catch(e){ return; }
+    if(my !== reqId) return;
+    const preds = sg.map(s => s.placePrediction).filter(Boolean);
+    if(!preds.length){ hide(); return; }
+    list.innerHTML = '';
+    preds.forEach(pred => {
+      const it = document.createElement('div'); it.className = 'addr-suggest-item'; it.textContent = pred.text ? pred.text.text : '';
+      it.onmousedown = async ev => {
+        ev.preventDefault();
+        try{ const place = pred.toPlace(); await place.fetchFields({ fields: ['addressComponents', 'formattedAddress'] }); apply(place); }catch(e){}
+        token = null; hide();
+      };
+      list.appendChild(it);
+    });
+    list.style.display = 'block';
+  }
+  input.addEventListener('input', () => { clearTimeout(timer); const q = input.value.trim(); if(q.length < 4){ hide(); return; } timer = setTimeout(() => suggest(q), 250); });
+  input.addEventListener('blur', () => setTimeout(hide, 150));
+  input.addEventListener('keydown', e => { if(e.key === 'Escape') hide(); });
+  function apply(place){
+    const comps = place.addressComponents || [];
+    const get = t => { const c = comps.find(c => c.types.includes(t)); return c ? c.longText : ''; };
+    const short = t => { const c = comps.find(c => c.types.includes(t)); return c ? c.shortText : ''; };
+    const calle = [get('street_number'), get('route')].filter(Boolean).join(' ');
+    input.value = calle || place.formattedAddress || input.value;
+    const fire = el => { try{ el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }catch(e){} };
+    if(parts && parts.cityId){ const el = document.getElementById(parts.cityId); if(el){ el.value = get('locality') || get('sublocality') || get('postal_town') || ''; fire(el); } }
+    if(parts && parts.stateId){ const el = document.getElementById(parts.stateId); if(el){ el.value = short('administrative_area_level_1') || ''; fire(el); } }
+    if(parts && parts.zipId){ const el = document.getElementById(parts.zipId); if(el){ el.value = get('postal_code') || ''; fire(el); } }
+    fire(input);
+  }
+}
+// ===== FIN ADDR-PLACES =====
+
+// Direcciones: lista de estados + sugerencias al escribir la calle (cada formulario con su ciudad/estado/código postal)
+(function(){
+  function go(){
+    ['p1-estado', 'r-estado', 'h-estado', 'wc-estado'].forEach(id => { try{ gmaxStateSelect(id, 'name'); }catch(e){} });
+    [['p1-direccion', 'p1'], ['r-direccion', 'r'], ['h-direccion', 'h'], ['wc-direccion', 'wc']].forEach(([id, pre]) => { try{ gmaxAddrAttach(id, { cityId: pre + '-ciudad', stateId: pre + '-estado', zipId: pre + '-zip' }); }catch(e){} });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
+</script>
+<script>
   (function(){
     try{
       if(!localStorage.getItem('gmax_cookies_accepted')){
