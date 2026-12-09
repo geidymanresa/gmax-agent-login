@@ -7713,6 +7713,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     }
     await ensureStaffInfo(policies.map(p => p.created_by));
     await loadPolicyTxPeople(clientId);
+    await loadPolicyCancelDates(clientId);
     tbody.innerHTML = policies.map(p => {
       const co = allCompanies.find(c => c.id === p.company_id);
       let companyCell = p.company || '—';
@@ -7743,6 +7744,52 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         }
       }
       const pagoInfoHtml = `<div class="sub" style="font-size:11px; margin-top:3px; white-space:nowrap;">💰 Depósito: ${depositoTxt} · Mensual: ${pagoMensualTxt}</div>` + primerPagoHtml + byTag(p.created_by);
+      if(cancelled){
+        const cDate = policyCancelDate(p);
+        const open = expandedCancelledPolicies.has(p.id) || expandedPolicyHistories.has(p.id);
+        const coName = co ? co.name : (p.company || '—');
+        const coCell = (co && co.login_url) ? `<a href="${co.login_url}" target="_blank" rel="noopener">${coName} →</a>` : coName;
+        const compactRow = `
+      <tr id="polrow-${p.id}" class="pol-cancelled-row">
+        <td>${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—'}</td>
+        <td>${coCell}</td>
+        <td>${p.policy_number || '—'}</td>
+        <td></td>
+        <td>${formatDateUS(p.expiration_date) || '—'}</td>
+        <td>
+          <span class="badge rejected">Cancelada</span>
+          <div class="sub" style="font-size:12px; margin-top:4px; color:#8a3030; font-weight:700;">${cDate ? 'Cancelada el ' + cDate : 'Fecha de cancelación no registrada'}</div>
+          ${p.cancellation_reason ? `<div class="sub" style="font-size:11px; margin-top:2px;">${escapeHtmlText(p.cancellation_reason)}</div>` : ''}
+        </td>
+        <td></td>
+        <td style="white-space:nowrap;"><button type="button" id="poldetailbtn-${p.id}" class="btn-ghost" style="width:auto; padding:6px 10px; font-size:12.5px;" onclick="togglePolicyDetail('${p.id}', event)">${open ? 'Ocultar detalle ▴' : 'Ver detalle ▾'}</button></td>
+      </tr>`;
+        const pv = policyPeopleView(p);
+        const hasPeople = isAutoPolicyType(p.insurance_type) || p.people || pv.vehicles.length > 0 || pv.drivers != null;
+        const detailRow = `
+      <tr id="poldetail-${p.id}" style="display:${open ? 'table-row' : 'none'};">
+        <td colspan="8" style="background:var(--canvas); padding:10px 16px 12px 16px;">
+          <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:center; font-size:12.5px;">
+            <span><span style="color:var(--slate-light);">Efectiva:</span> ${formatDateUS(p.effective_date) || '—'}</span>
+            <span>💰 Depósito: ${depositoTxt} · Mensual: ${pagoMensualTxt}</span>
+            ${byTag(p.created_by)}
+            <span style="margin-left:auto; white-space:nowrap;">
+              <button type="button" class="btn-ghost" style="width:auto; padding:5px 10px;" title="Ver y descargar las ID cards de esta póliza" onclick="pdOpenCards('${p.id}')">🪪</button>
+              <button type="button" class="btn-ghost" style="width:auto; padding:5px 12px; font-weight:800; letter-spacing:1px;" title="Más opciones (historial, restaurar, editar…)" onclick="togglePolicyMoreMenu(event, '${p.id}')">⋯</button>
+            </span>
+          </div>
+          ${p.notes ? `<div class="sub" style="margin:6px 0 0; font-size:12.5px;"><strong>Notas:</strong> ${escapeHtmlText(p.notes)}</div>` : ''}
+          ${hasPeople ? `<div style="margin-top:8px;">${(pv.vehicles.length === 0 && pv.drivers == null) ? '<span class="sub" style="margin:0; font-size:12px;">Sin conductores ni vehículos registrados.</span>' : peopleBlockHtml(pv)}</div>` : ''}
+        </td>
+      </tr>`;
+        const histRow = `
+      <tr id="policy-history-row-${p.id}" style="display:${expandedPolicyHistories.has(p.id) ? 'table-row' : 'none'};">
+        <td colspan="8" style="background:#F7F9FC; padding:14px 16px;">
+          <div id="policy-history-content-${p.id}"><p class="sub" style="margin:0;">Cargando...</p></div>
+        </td>
+      </tr>`;
+        return compactRow + detailRow + histRow;
+      }
       const mainRow = `
       <tr id="polrow-${p.id}"${cancelled ? ' style="opacity:0.7;"' : ''}>
         <td>${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—'}</td>
@@ -7781,10 +7828,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       if(isAutoPolicyType(p.insurance_type) || p.people || peopleView.vehicles.length > 0 || peopleView.drivers != null){
         vehiclesRow = `
       <tr${cancelled ? ' style="opacity:0.7;"' : ''}>
-        <td colspan="8" style="background:var(--canvas); padding:10px 16px 14px 16px;">
-          <div style="font-size:11.5px; color:var(--slate-light); text-transform:uppercase; letter-spacing:0.03em; font-weight:700; margin-bottom:6px;">Conductores y vehículos de esta póliza</div>
+        <td colspan="8" style="background:var(--canvas); padding:6px 16px 8px 16px;">
           ${(peopleView.vehicles.length === 0 && peopleView.drivers == null)
-            ? `<span class="sub" style="margin:0;">Sin conductores ni vehículos registrados en esta póliza todavía.</span>`
+            ? `<span class="sub" style="margin:0; font-size:12px;">Sin conductores ni vehículos registrados en esta póliza todavía.</span>`
             : peopleBlockHtml(peopleView)}
         </td>
       </tr>
@@ -7860,10 +7906,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       return;
     }
     const cancellation_reason = detalle ? (motivo + ' — ' + detalle) : motivo;
-    const { error } = await sb.from('client_policies').update({
-      status: 'cancelled',
-      cancellation_reason
-    }).eq('id', policyId);
+    const { error } = await setPolicyCancelled(policyId, cancellation_reason);
     if(error){
       showMsg('markCancelledMsg','error','No se pudo marcar como cancelada: ' + error.message);
       return;
@@ -9451,6 +9494,42 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(!vehicles.length && drivers == null) return null;
     return { drivers, driver_names: names, vehicles };
   }
+  // Fecha en que se canceló cada póliza cuando client_policies.cancelled_at no la trae
+  // (migración sin correr o pólizas viejas): se toma de la transacción de cancelación.
+  let policyCancelTx = {};
+  async function loadPolicyCancelDates(clientId){
+    policyCancelTx = {};
+    try{
+      const { data } = await sb.from('client_transactions').select('policy_id, created_at, cancellation_effective_date').eq('client_id', clientId).eq('transaction_type', 'cancelacion').is('deleted_at', null).order('created_at', { ascending: false });
+      (data || []).forEach(t => { if(t.policy_id && !policyCancelTx[t.policy_id]) policyCancelTx[t.policy_id] = t.cancellation_effective_date || String(t.created_at || '').slice(0, 10); });
+    }catch(e){ /* sin esto igual se ve la póliza cancelada, solo sin fecha */ }
+  }
+  function policyCancelDate(p){
+    const raw = (p && p.cancelled_at) || (p && policyCancelTx[p.id]) || '';
+    if(!raw) return '';
+    return formatDateUS(String(raw).slice(0, 10)) || '';
+  }
+  // Marca la póliza como cancelada guardando también la fecha. Si la columna
+  // cancelled_at todavía no existe en la base, reintenta sin ella.
+  async function setPolicyCancelled(policyId, reason){
+    const nowIso = new Date().toISOString();
+    let r = await sb.from('client_policies').update({ status: 'cancelled', cancellation_reason: reason, cancelled_at: nowIso }).eq('id', policyId);
+    if(r.error && /cancelled_at/i.test(r.error.message || '')){
+      r = await sb.from('client_policies').update({ status: 'cancelled', cancellation_reason: reason }).eq('id', policyId);
+    }
+    return r;
+  }
+  let expandedCancelledPolicies = new Set();
+  function togglePolicyDetail(policyId, evt){
+    if(evt) evt.stopPropagation();
+    const row = document.getElementById('poldetail-' + policyId);
+    const btn = document.getElementById('poldetailbtn-' + policyId);
+    if(!row) return;
+    const open = row.style.display === 'none';
+    row.style.display = open ? 'table-row' : 'none';
+    if(open) expandedCancelledPolicies.add(policyId); else expandedCancelledPolicies.delete(policyId);
+    if(btn) btn.textContent = open ? 'Ocultar detalle ▴' : 'Ver detalle ▾';
+  }
   async function loadPolicyTxPeople(clientId){
     policyTxPeople = {};
     try{
@@ -9479,19 +9558,19 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
   function peopleBlockHtml(view){
     const n = view.vehicles.length;
-    const chip = (t, muted) => `<span class="badge ${muted ? 'gray' : 'blue'}" style="font-weight:700; font-size:13px;">${t}</span>`;
+    const chip = (t, muted) => `<span class="badge ${muted ? 'gray' : 'blue'}" style="font-weight:700; font-size:11.5px; padding:2px 8px;">${t}</span>`;
     const drv = view.drivers != null ? chip('👥 ' + view.drivers + (view.drivers === 1 ? ' conductor' : ' conductores')) : chip('👥 Conductores: sin registrar', true);
     const veh = chip('🚗 ' + n + (n === 1 ? ' vehículo' : ' vehículos'), n === 0);
     let names = '';
     if(view.driverNames.length){
       const extra = (view.drivers != null ? view.drivers : 0) - view.driverNames.length;
-      names = `<div class="sub" style="margin:6px 0 0; font-size:12.5px;">Conductores: ${escapeHtmlText(view.driverNames.join(', '))}${extra > 0 ? ' + ' + extra + ' más' : ''}</div>`;
+      names = `<span class="sub" style="margin:0; font-size:11.5px;">${escapeHtmlText(view.driverNames.join(', '))}${extra > 0 ? ' + ' + extra + ' más' : ''}</span>`;
     }
     const lines = view.vehicles.map((v, i) => {
       const cov = v.coverages.length ? escapeHtmlText(v.coverages.map(covLabelOf).join(', ')) : '<span style="color:var(--slate-light);">sin cobertura registrada</span>';
-      return `<div style="padding:5px 0; border-top:1px solid var(--line); font-size:13px;"><strong>Vehículo ${i + 1}</strong>${v.desc ? ' — ' + escapeHtmlText(v.desc) : ''}${v.vin ? ' <span class="sub" style="margin:0; font-size:11.5px;">VIN: ' + escapeHtmlText(v.vin) + '</span>' : ''}<div style="margin-top:2px;"><span style="color:var(--slate-light);">Cobertura:</span> ${cov}</div></div>`;
+      return `<div style="padding:2px 0; font-size:12px; line-height:1.35;"><strong>Vehículo ${i + 1}</strong>${v.desc ? ' — ' + escapeHtmlText(v.desc) : ''}${v.vin ? ' <span class="sub" style="margin:0; font-size:11px;">VIN: ' + escapeHtmlText(v.vin) + '</span>' : ''} · <span style="color:var(--slate-light);">Cobertura:</span> ${cov}</div>`;
     }).join('');
-    return `<div style="display:flex; gap:8px; flex-wrap:wrap;">${drv}${veh}</div>${names}<div style="margin-top:8px;">${lines}</div>`;
+    return `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">${drv}${veh}${names}</div>${lines ? `<div style="margin-top:3px;">${lines}</div>` : ''}`;
   }
 
   function quoteSummaryHtml(q){
@@ -11351,10 +11430,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     // Si es una cancelación: la póliza queda marcada como cancelada de verdad,
     // con el motivo que se escribió en el formulario.
     if(tipo === 'cancelacion' && policyId){
-      await sb.from('client_policies').update({
-        status: 'cancelled',
-        cancellation_reason: cancelReason
-      }).eq('id', policyId);
+      await setPolicyCancelled(policyId, cancelReason);
     }
 
     // Si es una reinstalación: la póliza vuelve a quedar activa.
