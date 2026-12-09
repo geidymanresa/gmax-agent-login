@@ -2644,6 +2644,104 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             <div id="cd-autoPayPoliciesList" style="margin-top:16px;"></div>
           </div>
 
+          <!-- ===== PRIORIDADES DEL PERFIL (arriba, justo después de las pólizas): alertas, notas internas y documentos ===== -->
+          <!-- Alertas / Recordatorios de seguimiento -->
+          <div class="dash-card" data-collapsible="true" style="background:#F1E9FB; border:1.5px solid #D6C2EF;">
+            <h4 style="color:#6B3FA0;">🔔 Alertas de seguimiento</h4>
+            <p class="sub">Recuérdate llamar a este cliente, dar seguimiento a un lead, etc. Se te va a mostrar en el Dashboard principal mientras esté activa.</p>
+            <form id="addAlertForm" style="margin-bottom:16px;">
+              <div class="form-row">
+                <label>Tipo de alerta</label>
+                <select id="cd-nuevaAlertaTipo" onchange="onAlertTypeChange()">
+                  <option value="single_date">Una fecha específica</option>
+                  <option value="monthly_range">Rango de días que se repite cada mes (ej. del 20 al 25)</option>
+                  <option value="countdown">Los próximos N días desde una fecha (ej. los próximos 5 días)</option>
+                </select>
+              </div>
+
+              <div id="cd-alerta-single-block" class="form-row-2">
+                <div class="form-row">
+                  <label>Recuérdame el</label>
+                  <input type="text" id="cd-nuevaAlertaFecha" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this)">
+                </div>
+              </div>
+
+              <div id="cd-alerta-range-block" class="form-row-2" style="display:none;">
+                <div class="form-row">
+                  <label>Del día (1-31) de cada mes</label>
+                  <input type="number" id="cd-nuevaAlertaRangoInicio" min="1" max="31" placeholder="20">
+                </div>
+                <div class="form-row">
+                  <label>Al día (1-31) de cada mes</label>
+                  <input type="number" id="cd-nuevaAlertaRangoFin" min="1" max="31" placeholder="25">
+                </div>
+              </div>
+
+              <div id="cd-alerta-countdown-block" class="form-row-2" style="display:none;">
+                <div class="form-row">
+                  <label>Empieza a contar desde</label>
+                  <input type="text" id="cd-nuevaAlertaCountdownFecha" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this)">
+                </div>
+                <div class="form-row">
+                  <label>Durante cuántos días</label>
+                  <input type="number" id="cd-nuevaAlertaCountdownDias" min="1" placeholder="5">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label>Nota (para qué es esta alerta)</label>
+                <input type="text" id="cd-nuevaAlertaNota" placeholder="Ej: Llamar al cliente para recordarle el pago mensual" required>
+              </div>
+              <button type="submit" class="btn-primary" style="width:auto; padding:10px 18px;">Agregar alerta</button>
+            </form>
+            <div id="cd-alertasList"></div>
+          </div>
+
+          <!-- Notas internas -->
+          <div class="dash-card" data-collapsible="true">
+            <h4>Notas internas</h4>
+            <form id="addNoteForm" style="display:flex; gap:10px; align-items:flex-start; margin-bottom:16px;">
+              <textarea id="cd-nuevaNota" rows="2" placeholder="Escribe una nota interna..." style="flex:1; padding:12px; border:1.5px solid var(--line); border-radius:10px; font-family:inherit;"></textarea>
+              <button type="submit" class="btn-primary" style="width:auto; padding:12px 20px;">Agregar</button>
+            </form>
+            <div id="cd-notasList"></div>
+          </div>
+
+          <!-- Documentos -->
+          <div class="dash-card dash-card-docs" data-collapsible="true">
+            <h4>📁 Documentos</h4>
+            <p class="sub">Licencias, identificaciones, fotos de vehículos, propiedades y cualquier archivo relacionado con este cliente.</p>
+            <div class="msg" id="docUploadMsg"></div>
+            <form id="uploadDocForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px;">
+              <div class="form-row" style="margin-bottom:0;">
+                <label>Categoría</label>
+                <select id="doc-categoria" onchange="toggleDocOtraCategoria()">
+                  <option value="Licencia de conducir">Licencia de conducir</option>
+                  <option value="Identificación">Identificación</option>
+                  <option value="Foto de vehículo">Foto de vehículo</option>
+                  <option value="Foto de propiedad">Foto de propiedad</option>
+                  <option value="ID cards">ID cards</option>
+                  <option value="Tarjeta de seguro / ID card">Tarjeta de seguro / ID card</option>
+                  <option value="Póliza">Póliza</option>
+                  <option value="Seguro previo">Seguro previo</option>
+                  <option value="Prueba de dueño de casa">Prueba de dueño de casa</option>
+                  <option value="Formulario firmado">Formulario firmado</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </div>
+              <div class="form-row" id="doc-otra-categoria-row" style="display:none; margin-bottom:0;">
+                <label>Especifica qué documento es</label>
+                <input type="text" id="doc-otra-categoria">
+              </div>
+              <div class="form-row" style="margin-bottom:0;">
+                <label>Archivo</label>
+                <input type="file" id="doc-archivo" accept="image/*,.pdf">
+              </div>
+              <button type="submit" class="btn-primary" style="width:auto; padding:12px 20px;">Subir documento</button>
+            </form>
+            <div id="cd-documentosList"><p class="sub">Cargando...</p></div>
+          </div>
+
           <!-- Edición de póliza (exclusivo super_admin) -->
           <div class="dash-card" id="cd-editPolicyCard" style="display:none;">
             <h4>Editar póliza</h4>
@@ -3013,41 +3111,6 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             </div>
           </div>
 
-          <!-- Documentos -->
-          <div class="dash-card dash-card-docs" data-collapsible="true">
-            <h4>📁 Documentos</h4>
-            <p class="sub">Licencias, identificaciones, fotos de vehículos, propiedades y cualquier archivo relacionado con este cliente.</p>
-            <div class="msg" id="docUploadMsg"></div>
-            <form id="uploadDocForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px;">
-              <div class="form-row" style="margin-bottom:0;">
-                <label>Categoría</label>
-                <select id="doc-categoria" onchange="toggleDocOtraCategoria()">
-                  <option value="Licencia de conducir">Licencia de conducir</option>
-                  <option value="Identificación">Identificación</option>
-                  <option value="Foto de vehículo">Foto de vehículo</option>
-                  <option value="Foto de propiedad">Foto de propiedad</option>
-                  <option value="ID cards">ID cards</option>
-                  <option value="Tarjeta de seguro / ID card">Tarjeta de seguro / ID card</option>
-                  <option value="Póliza">Póliza</option>
-                  <option value="Seguro previo">Seguro previo</option>
-                  <option value="Prueba de dueño de casa">Prueba de dueño de casa</option>
-                  <option value="Formulario firmado">Formulario firmado</option>
-                  <option value="Otro">Otro</option>
-                </select>
-              </div>
-              <div class="form-row" id="doc-otra-categoria-row" style="display:none; margin-bottom:0;">
-                <label>Especifica qué documento es</label>
-                <input type="text" id="doc-otra-categoria">
-              </div>
-              <div class="form-row" style="margin-bottom:0;">
-                <label>Archivo</label>
-                <input type="file" id="doc-archivo" accept="image/*,.pdf">
-              </div>
-              <button type="submit" class="btn-primary" style="width:auto; padding:12px 20px;">Subir documento</button>
-            </form>
-            <div id="cd-documentosList"><p class="sub">Cargando...</p></div>
-          </div>
-
 <!-- ===== FIRMAS-CARD-START ===== -->
           <!-- Firmar documento (tipo DocuSign): formularios de compañías para que el cliente firme desde su celular -->
           <div class="dash-card" id="cd-firmasCard">
@@ -3354,68 +3417,6 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             <div id="cd-callsList" style="margin-top:10px;"></div>
           </div>
           <!-- ===== LLAMADAS-PROFILE-END ===== -->
-          <!-- Notas internas -->
-          <div class="dash-card" data-collapsible="true">
-            <h4>Notas internas</h4>
-            <form id="addNoteForm" style="display:flex; gap:10px; align-items:flex-start; margin-bottom:16px;">
-              <textarea id="cd-nuevaNota" rows="2" placeholder="Escribe una nota interna..." style="flex:1; padding:12px; border:1.5px solid var(--line); border-radius:10px; font-family:inherit;"></textarea>
-              <button type="submit" class="btn-primary" style="width:auto; padding:12px 20px;">Agregar</button>
-            </form>
-            <div id="cd-notasList"></div>
-          </div>
-
-          <!-- Alertas / Recordatorios de seguimiento -->
-          <div class="dash-card" data-collapsible="true" style="background:#F1E9FB; border:1.5px solid #D6C2EF;">
-            <h4 style="color:#6B3FA0;">🔔 Alertas de seguimiento</h4>
-            <p class="sub">Recuérdate llamar a este cliente, dar seguimiento a un lead, etc. Se te va a mostrar en el Dashboard principal mientras esté activa.</p>
-            <form id="addAlertForm" style="margin-bottom:16px;">
-              <div class="form-row">
-                <label>Tipo de alerta</label>
-                <select id="cd-nuevaAlertaTipo" onchange="onAlertTypeChange()">
-                  <option value="single_date">Una fecha específica</option>
-                  <option value="monthly_range">Rango de días que se repite cada mes (ej. del 20 al 25)</option>
-                  <option value="countdown">Los próximos N días desde una fecha (ej. los próximos 5 días)</option>
-                </select>
-              </div>
-
-              <div id="cd-alerta-single-block" class="form-row-2">
-                <div class="form-row">
-                  <label>Recuérdame el</label>
-                  <input type="text" id="cd-nuevaAlertaFecha" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this)">
-                </div>
-              </div>
-
-              <div id="cd-alerta-range-block" class="form-row-2" style="display:none;">
-                <div class="form-row">
-                  <label>Del día (1-31) de cada mes</label>
-                  <input type="number" id="cd-nuevaAlertaRangoInicio" min="1" max="31" placeholder="20">
-                </div>
-                <div class="form-row">
-                  <label>Al día (1-31) de cada mes</label>
-                  <input type="number" id="cd-nuevaAlertaRangoFin" min="1" max="31" placeholder="25">
-                </div>
-              </div>
-
-              <div id="cd-alerta-countdown-block" class="form-row-2" style="display:none;">
-                <div class="form-row">
-                  <label>Empieza a contar desde</label>
-                  <input type="text" id="cd-nuevaAlertaCountdownFecha" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this)">
-                </div>
-                <div class="form-row">
-                  <label>Durante cuántos días</label>
-                  <input type="number" id="cd-nuevaAlertaCountdownDias" min="1" placeholder="5">
-                </div>
-              </div>
-
-              <div class="form-row">
-                <label>Nota (para qué es esta alerta)</label>
-                <input type="text" id="cd-nuevaAlertaNota" placeholder="Ej: Llamar al cliente para recordarle el pago mensual" required>
-              </div>
-              <button type="submit" class="btn-primary" style="width:auto; padding:10px 18px;">Agregar alerta</button>
-            </form>
-            <div id="cd-alertasList"></div>
-          </div>
-
           <!-- Historial de cambios (auditoría) -->
           <div class="dash-card" data-collapsible="true" style="background:var(--canvas);">
             <h4>🕓 Historial de cambios</h4>
@@ -7749,37 +7750,38 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         const open = expandedCancelledPolicies.has(p.id) || expandedPolicyHistories.has(p.id);
         const coName = co ? co.name : (p.company || '—');
         const coCell = (co && co.login_url) ? `<a href="${co.login_url}" target="_blank" rel="noopener">${coName} →</a>` : coName;
+        const tipoTxt = INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—';
         const compactRow = `
       <tr id="polrow-${p.id}" class="pol-cancelled-row">
-        <td>${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—'}</td>
-        <td>${coCell}</td>
-        <td>${p.policy_number || '—'}</td>
-        <td></td>
-        <td>${formatDateUS(p.expiration_date) || '—'}</td>
-        <td>
-          <span class="badge rejected">Cancelada</span>
-          <div class="sub" style="font-size:12px; margin-top:4px; color:#8a3030; font-weight:700;">${cDate ? 'Cancelada el ' + cDate : 'Fecha de cancelación no registrada'}</div>
-          ${p.cancellation_reason ? `<div class="sub" style="font-size:11px; margin-top:2px;">${escapeHtmlText(p.cancellation_reason)}</div>` : ''}
+        <td colspan="8" style="padding:6px 12px; background:#FBF6F6;">
+          <div style="display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; font-size:13px; line-height:1.3;">
+            <strong>${tipoTxt}</strong>
+            <span>${coCell}</span>
+            <span>#${p.policy_number || '—'}</span>
+            <span class="sub" style="margin:0; font-size:12px;">Exp. ${formatDateUS(p.expiration_date) || '—'}</span>
+            <span class="badge rejected" style="padding:2px 9px; font-size:11.5px;">Cancelada</span>
+            <span style="font-size:12.5px; font-weight:700; color:#8a3030;">${cDate ? 'el ' + cDate : 'fecha no registrada'}</span>
+            ${p.cancellation_reason ? `<span class="sub" style="margin:0; font-size:11.5px;">· ${escapeHtmlText(p.cancellation_reason)}</span>` : ''}
+            <button type="button" id="poldetailbtn-${p.id}" class="btn-ghost" style="width:auto; padding:3px 10px; font-size:12px;" onclick="togglePolicyDetail('${p.id}', event)">${open ? 'Ocultar detalle ▴' : 'Ver detalle ▾'}</button>
+          </div>
         </td>
-        <td></td>
-        <td style="white-space:nowrap;"><button type="button" id="poldetailbtn-${p.id}" class="btn-ghost" style="width:auto; padding:6px 10px; font-size:12.5px;" onclick="togglePolicyDetail('${p.id}', event)">${open ? 'Ocultar detalle ▴' : 'Ver detalle ▾'}</button></td>
       </tr>`;
         const pv = policyPeopleView(p);
-        const hasPeople = isAutoPolicyType(p.insurance_type) || p.people || pv.vehicles.length > 0 || pv.drivers != null;
+        const hasPeople = isAutoPolicyType(p.insurance_type);
         const detailRow = `
       <tr id="poldetail-${p.id}" style="display:${open ? 'table-row' : 'none'};">
-        <td colspan="8" style="background:var(--canvas); padding:10px 16px 12px 16px;">
-          <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:center; font-size:12.5px;">
+        <td colspan="8" style="background:var(--canvas); padding:8px 14px 10px 14px;">
+          <div style="display:flex; gap:6px 18px; flex-wrap:wrap; align-items:center; font-size:12.5px;">
             <span><span style="color:var(--slate-light);">Efectiva:</span> ${formatDateUS(p.effective_date) || '—'}</span>
             <span>💰 Depósito: ${depositoTxt} · Mensual: ${pagoMensualTxt}</span>
             ${byTag(p.created_by)}
-            <span style="margin-left:auto; white-space:nowrap;">
-              <button type="button" class="btn-ghost" style="width:auto; padding:5px 10px;" title="Ver y descargar las ID cards de esta póliza" onclick="pdOpenCards('${p.id}')">🪪</button>
-              <button type="button" class="btn-ghost" style="width:auto; padding:5px 12px; font-weight:800; letter-spacing:1px;" title="Más opciones (historial, restaurar, editar…)" onclick="togglePolicyMoreMenu(event, '${p.id}')">⋯</button>
+            <span style="white-space:nowrap;">
+              <button type="button" class="btn-ghost" style="width:auto; padding:4px 10px;" title="Ver y descargar las ID cards de esta póliza" onclick="pdOpenCards('${p.id}')">🪪</button>
+              <button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-weight:800; letter-spacing:1px;" title="Más opciones (historial, restaurar, editar…)" onclick="togglePolicyMoreMenu(event, '${p.id}')">⋯</button>
             </span>
           </div>
-          ${p.notes ? `<div class="sub" style="margin:6px 0 0; font-size:12.5px;"><strong>Notas:</strong> ${escapeHtmlText(p.notes)}</div>` : ''}
-          ${hasPeople ? `<div style="margin-top:8px;">${(pv.vehicles.length === 0 && pv.drivers == null) ? '<span class="sub" style="margin:0; font-size:12px;">Sin conductores ni vehículos registrados.</span>' : peopleBlockHtml(pv)}</div>` : ''}
+          ${p.notes ? `<div class="sub" style="margin:5px 0 0; font-size:12.5px;"><strong>Notas:</strong> ${escapeHtmlText(p.notes)}</div>` : ''}
+          ${hasPeople ? `<div style="margin-top:6px;">${(pv.vehicles.length === 0 && pv.drivers == null) ? '<span class="sub" style="margin:0; font-size:12px;">Sin conductores ni vehículos registrados.</span>' : peopleBlockHtml(pv)}</div>` : ''}
         </td>
       </tr>`;
         const histRow = `
@@ -7825,7 +7827,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       // los vehículos amarrados a esta póliza en una fila extra, justo debajo.
       let vehiclesRow = '';
       const peopleView = policyPeopleView(p);
-      if(isAutoPolicyType(p.insurance_type) || p.people || peopleView.vehicles.length > 0 || peopleView.drivers != null){
+      if(isAutoPolicyType(p.insurance_type)){
         vehiclesRow = `
       <tr${cancelled ? ' style="opacity:0.7;"' : ''}>
         <td colspan="8" style="background:var(--canvas); padding:6px 16px 8px 16px;">
