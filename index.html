@@ -802,7 +802,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         <button class="dash-nav-btn" data-tab="correos" id="navCorreos" onclick="switchTab('correos')" style="display:none;">✉️ Bandeja de correos</button>
 <!-- ===== CORREOS-NAV-END ===== -->
         <button class="dash-nav-btn" data-tab="companias" id="navCompanias" onclick="switchTab('companias')" style="display:none;">Compañías</button>
-        <button class="dash-nav-btn" data-tab="servicefees" id="navServiceFees" onclick="switchTab('servicefees')" style="display:none;">Service Fees</button>
+        <button class="dash-nav-btn" data-tab="servicefees" id="navServiceFees" onclick="switchTab('servicefees')" style="display:none;">Productos y Service Fees</button>
         <button class="dash-nav-btn" data-tab="tesoreria" id="navTesoreria" onclick="switchTab('tesoreria')" style="display:none;">Tesorería</button>
         <button class="dash-nav-btn" data-tab="comisiones" id="navComisiones" onclick="switchTab('comisiones')" style="display:none;">Comisiones</button>
         <button class="dash-nav-btn" data-tab="pagina" id="navPagina" onclick="switchTab('pagina')" style="display:none;">Página</button>
@@ -1315,8 +1315,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           </div>
           <div class="sub" id="rn-prem-preview" style="margin:-6px 0 10px; font-size:12.5px;"></div>
           <div class="form-row"><label>Nuevo número de póliza <span class="sub" style="font-weight:400;">(solo si cambió)</span></label><input type="text" id="rn-newnumber" placeholder="Dejar vacío = el mismo"></div>
-          <div class="form-row"><label><span id="rn-card-label">Tarjetas de seguro (ID cards) con las fechas nuevas</span> <span style="color:#C23B3B;">*</span> <span class="sub" id="rn-card-hint" style="font-weight:400;">(obligatorias · foto o PDF · si hay una tarjeta por vehículo, elige todas a la vez)</span></label><input type="file" id="rn-card" accept="image/*,.pdf,.heic,.doc,.docx" multiple><div id="rn-card-list" class="sub" style="margin-top:6px;"></div></div>
-          <p class="sub" style="margin-top:0;">La nueva fecha efectiva empieza igual que la fecha de expiración anterior (puedes cambiarla). Los pagos del nuevo periodo caen el mismo día de la fecha efectiva. La tarjeta se guarda en Documentos del cliente. La póliza sigue activa y vuelve a entrar a los recordatorios de pago y de revisión.</p>
+          <div class="form-row"><label><span id="rn-card-label">Póliza completa renovada (con las fechas nuevas)</span> <span style="color:#C23B3B;">*</span> <span class="sub" id="rn-card-hint" style="font-weight:400;">(obligatoria · PDF o foto · la anterior se queda guardada en Documentos)</span></label><input type="file" id="rn-card" accept="image/*,.pdf,.heic,.doc,.docx" multiple><div id="rn-card-list" class="sub" style="margin-top:6px;"></div></div>
+          <p class="sub" style="margin-top:0;">La nueva fecha efectiva empieza igual que la fecha de expiración anterior (puedes cambiarla). Los pagos del nuevo periodo caen el mismo día de la fecha efectiva. La póliza nueva se guarda en Documentos del cliente (la anterior se queda ahí con sus fechas). La póliza sigue activa y vuelve a entrar a los recordatorios de pago y de revisión.</p>
           <div style="display:flex; gap:10px; margin-top:6px; flex-wrap:wrap;">
             <button type="button" class="btn-primary" style="width:auto; padding:11px 20px;" onclick="confirmPolicyRenewed()">✅ Confirmar renovación</button>
             <button type="button" class="btn-ghost" style="width:auto; padding:10px 18px;" onclick="closeRenewalDialog()">Cancelar</button>
@@ -1561,7 +1561,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           <div class="dash-card" id="renewalFollowupCard" style="display:none; margin:0; background:#FDEAEA; border:1.5px solid #E39C9C;">
             <div style="display:inline-block; background:#C23B3B; color:#fff; font-size:10.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; padding:3px 9px; border-radius:20px; margin-bottom:8px;">🔴 Urgente</div>
             <h4 style="margin-top:0; color:#8a3030;">🔄 Renovaciones — ¿se renovaron?</h4>
-            <p class="sub" style="margin:0 0 8px;">Estas pólizas llegaron a su fecha de renovación. La tarea sale al día siguiente, cuando ya se ve en la aseguradora si el cliente pagó. Confirma qué pasó: si se renovó, pon la prima nueva, las fechas y sube la tarjeta de seguro.</p>
+            <p class="sub" style="margin:0 0 8px;">Estas pólizas llegaron a su fecha de renovación. La tarea sale al día siguiente, cuando ya se ve en la aseguradora si el cliente pagó. Confirma qué pasó: si se renovó, pon la prima nueva, las fechas y sube la póliza completa.</p>
             <div id="renewalFollowupList"></div>
           </div>
 
@@ -3244,7 +3244,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
                   </div>
                 </div>
                 <div id="ec-act-docsWrap" style="display:none;">
-                  <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; margin:6px 0;"><input type="checkbox" id="ec-act-esauto" onchange="renderActDocs('ec-act')" style="width:auto; margin:0;"> Es una póliza de auto / moto (pide las ID cards además de la póliza)</label>
+                  <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; margin:6px 0;"><input type="checkbox" id="ec-act-esauto" onchange="renderActDocs('ec-act')" style="width:auto; margin:0;"> Es una póliza de auto / moto</label>
                   <div id="ec-act-docs"></div>
                 </div>
                 <p class="sub" id="ec-activaPoliza-yaExiste" style="display:none; margin:0;">Este cliente ya tiene una póliza registrada — para editarla usa la sección "Pólizas" de su perfil.</p>
@@ -3721,22 +3721,39 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         </div>
       </section>
 
-      <!-- TAB: SERVICE FEES (exclusivo super_admin) -->
+      <!-- TAB: PRODUCTOS Y SERVICE FEES (exclusivo super_admin): cada producto tiene su propia ficha -->
       <section class="dash-tab" id="tab-servicefees" style="display:none;">
+        <style>
+          .pf-card{background:#fff; border:1px solid var(--line); border-radius:14px; margin:10px 0; overflow:hidden;}
+          .pf-card.open{border-color:#9DB7DD; box-shadow:0 4px 18px rgba(20,40,90,.08);}
+          .pf-head{display:flex; align-items:center; gap:12px; padding:12px 16px; cursor:pointer; flex-wrap:wrap;}
+          .pf-head:hover{background:#F6F9FE;}
+          .pf-name{font-weight:800; color:var(--navy); font-size:15.5px;}
+          .pf-sum{flex:1 1 260px; font-size:12.5px; color:var(--slate);}
+          .pf-ficha{border-top:1px solid var(--line); background:#FAFBFE; padding:16px 18px 18px;}
+          .pf-h{font-weight:800; color:var(--navy); font-size:13.5px; margin:16px 0 6px; text-transform:uppercase; letter-spacing:.03em;}
+          .pf-h:first-child{margin-top:0;}
+          .pf-row{display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid var(--line); flex-wrap:wrap;}
+          .pf-row .pf-l{flex:1 1 220px; min-width:0;} .pf-row .pf-l b{display:block; font-size:14px;} .pf-row .pf-l small{color:var(--slate-light); font-size:12px;}
+          .pf-chk{display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:600; cursor:pointer; white-space:nowrap;}
+          .pf-chk input{width:auto; margin:0;}
+          .pf-amt{display:flex; align-items:center; gap:5px; min-width:130px; justify-content:flex-end;} .pf-amt input{width:100px; margin:0;}
+          .pf-amt.off{opacity:.35;} .pf-off{font-size:12.5px; color:var(--slate-light); min-width:130px; text-align:right;}
+          .pf-actions{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:18px;}
+          .pf-chips{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:14px 0 4px;}
+          .pf-chip.active{background:var(--navy); color:#fff; border-color:var(--navy);}
+        </style>
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
           <div>
-            <h2>Service Fees</h2>
-            <p class="sub">Monto que se cobra según el producto y el tipo de servicio. Solo tú puedes verlo y editarlo.</p>
+            <h2>Productos y Service Fees</h2>
+            <p class="sub">Cada producto tiene su propia ficha: abre uno y ahí decides si está activo y <strong>cuánto se cobra por cada trámite</strong> (nueva póliza, endorsement, pago asistido, cancelación, reinstalación). Solo tú puedes verlo y editarlo.</p>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-ghost" style="width:auto; padding:12px 22px;" onclick="focusAddProduct()">+ Agregar producto</button>
-            <button class="btn-primary" style="width:auto; padding:12px 22px;" onclick="toggleNewServiceFee()">+ Agregar Service Fee</button>
-          </div>
+          <button class="btn-primary" style="width:auto; padding:12px 22px;" onclick="pfToggleNew()">+ Nuevo producto</button>
         </div>
 
-        <div class="dash-card" id="sfAddProductCard" style="border:2px solid #C9D6EA;">
-          <h4 style="margin:0 0 4px;">➕ Agregar productos</h4>
-          <p class="sub" style="margin:0 0 12px;">Aquí creas los productos que se pueden vender. <strong>Seguros generales</strong> (auto, casa, negocio…): se cobran, y luego les pones su monto en «+ Agregar Service Fee». <strong>Vida y Salud</strong> (médico, dental, vida, Medicare…): <strong>no se cobran</strong>, así que no llevan service fee ni salen para procesar el pago; se registran en la sección de Vida y Salud.</p>
+        <div class="dash-card" id="sfAddProductCard" style="display:none; border:2px solid #C9D6EA;">
+          <h4 style="margin:0 0 4px;">➕ Nuevo producto</h4>
+          <p class="sub" style="margin:0 0 12px;">Solo 2 datos. Al guardarlo se abre su ficha para que le pongas cuánto se cobra por cada trámite.</p>
           <div class="msg" id="sfAddProductMsg"></div>
           <form id="sfAddProductForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
             <div class="form-row" style="flex:2 1 240px; margin:0;"><label>Nombre del producto</label><input type="text" id="sfap-nombre" required placeholder="Ej: Seguro dental" oninput="sfApAutoLine()"></div>
@@ -3747,7 +3764,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
                 <option value="vida_salud">Vida y Salud (NO se cobra)</option>
               </select>
             </div>
-            <button type="submit" class="btn-primary" style="width:auto; padding:12px 22px;">+ Agregar producto</button>
+            <button type="submit" class="btn-primary" style="width:auto; padding:12px 22px;">Guardar y abrir ficha</button>
           </form>
           <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border, #E3E8EF);">
             <div style="font-weight:600; margin-bottom:4px;">Productos del botón «Cotizar»</div>
@@ -3756,122 +3773,14 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           </div>
         </div>
 
-        <div style="display:flex; gap:8px; flex-wrap:wrap; margin:16px 0;">
-          <button class="btn-ghost sf-type-btn active" data-type="nueva_poliza" onclick="setServiceTypeFilter('nueva_poliza')" style="width:auto; padding:8px 16px;">Nueva Póliza</button>
-          <button class="btn-ghost sf-type-btn" data-type="endorsement" onclick="setServiceTypeFilter('endorsement')" style="width:auto; padding:8px 16px;">Endorsement</button>
-          <button class="btn-ghost sf-type-btn" data-type="pago_asistido" onclick="setServiceTypeFilter('pago_asistido')" style="width:auto; padding:8px 16px;">Pago Asistido</button>
-          <button class="btn-ghost sf-type-btn" data-type="cancelacion" onclick="setServiceTypeFilter('cancelacion')" style="width:auto; padding:8px 16px;">Cancelación</button>
-          <button class="btn-ghost sf-type-btn" data-type="reinstalacion" onclick="setServiceTypeFilter('reinstalacion')" style="width:auto; padding:8px 16px;">Reinstalación</button>
+        <div class="pf-chips">
+          <input type="text" id="pf-buscar" placeholder="🔎 Buscar producto…" oninput="pfSetSearch(this.value)" style="max-width:260px; margin:0;">
+          <button type="button" class="btn-ghost pf-chip active" data-f="todos" onclick="pfSetFilter('todos')" style="width:auto; padding:7px 14px;">Todos</button>
+          <button type="button" class="btn-ghost pf-chip" data-f="activos" onclick="pfSetFilter('activos')" style="width:auto; padding:7px 14px;">Activos</button>
+          <button type="button" class="btn-ghost pf-chip" data-f="inactivos" onclick="pfSetFilter('inactivos')" style="width:auto; padding:7px 14px;">Inactivos</button>
         </div>
-        <p class="sub" id="sf-type-explainer">Se cobra únicamente cuando el agente registra una póliza nueva.</p>
-
-        <div class="dash-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleProductCatalog()">
-            <h4 style="margin:0;">Catálogo completo de productos</h4>
-            <span id="productCatalogToggleIcon" style="font-size:14px; color:var(--slate-light);">Mostrar ▾</span>
-          </div>
-          <p class="sub">Todos los productos existan o no con un service fee configurado. Aquí puedes desactivarlos o eliminarlos por completo.</p>
-          <div id="productCatalogBody" style="display:none; margin-top:12px;">
-            <div class="dash-table-wrap">
-              <table class="dash-table">
-                <thead><tr><th>Producto</th><th>Estado</th><th></th></tr></thead>
-                <tbody id="productCatalogTableBody"><tr><td colspan="3">Cargando...</td></tr></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div class="dash-card" id="newServiceFeeCard" style="display:none;">
-          <h4>Nuevo service fee</h4>
-          <div class="msg" id="newServiceFeeMsg"></div>
-          <div class="form-row">
-            <label>Tipo de servicio</label>
-            <select id="sf-tiposervicio">
-              <option value="nueva_poliza">Nueva Póliza</option>
-              <option value="endorsement">Endorsement</option>
-              <option value="pago_asistido">Pago Asistido</option>
-              <option value="cancelacion">Cancelación</option>
-              <option value="reinstalacion">Reinstalación</option>
-            </select>
-          </div>
-          <form id="newServiceFeeForm">
-            <div class="form-row-2">
-              <div class="form-row">
-                <label>Producto</label>
-                <select id="sf-producto" required onchange="toggleNewProductInline('sf')">
-                  <option value="">—</option>
-                </select>
-                <input type="text" id="sf-producto-nuevo" placeholder="Nombre del nuevo producto" style="margin-top:8px; display:none;">
-              </div>
-              <div class="form-row"><label>Monto ($)</label><input type="number" step="0.01" min="0" id="sf-monto" required></div>
-            </div>
-            <div class="form-row">
-              <label>Estado</label>
-              <select id="sf-activo">
-                <option value="true">Activo (se cobra)</option>
-                <option value="false">Inactivo (no se cobra)</option>
-              </select>
-            </div>
-            <button type="submit" class="btn-primary">Guardar</button>
-          </form>
-        </div>
-
-        <div class="dash-card" id="editServiceFeeCard" style="display:none;">
-          <h4>Editar service fee</h4>
-          <div class="msg" id="editServiceFeeMsg"></div>
-          <form id="editServiceFeeForm">
-            <input type="hidden" id="ec-sf-id">
-            <input type="hidden" id="ec-sf-producto-original">
-            <div class="form-row">
-              <label>Tipo de servicio</label>
-              <select id="ec-sf-tiposervicio">
-                <option value="nueva_poliza">Nueva Póliza</option>
-                <option value="endorsement">Endorsement</option>
-                <option value="pago_asistido">Pago Asistido</option>
-                <option value="cancelacion">Cancelación</option>
-                <option value="reinstalacion">Reinstalación</option>
-              </select>
-            </div>
-            <div class="form-row-2">
-              <div class="form-row"><label>Nombre del producto</label><input type="text" id="ec-sf-producto-nombre" required></div>
-              <div class="form-row"><label>Monto ($)</label><input type="number" step="0.01" min="0" id="ec-sf-monto" required></div>
-            </div>
-            <div class="form-row-2">
-              <div class="form-row">
-                <label>¿Se cobra este service fee?</label>
-                <select id="ec-sf-activo">
-                  <option value="true">Sí, se cobra</option>
-                  <option value="false">No se cobra</option>
-                </select>
-              </div>
-              <div class="form-row">
-                <label>¿Producto disponible para la venta?</label>
-                <select id="ec-sf-producto-activo">
-                  <option value="true">Sí, disponible</option>
-                  <option value="false">No, ya no se ofrece</option>
-                </select>
-              </div>
-            </div>
-            <button type="submit" class="btn-primary">Guardar cambios</button>
-            <button type="button" class="btn-ghost" style="width:auto; padding:12px 20px;" onclick="document.getElementById('editServiceFeeCard').style.display='none'">Cancelar</button>
-          </form>
-        </div>
-
-        <!-- Endorsement: una sola lista de cobros por TIPO DE CAMBIO (aplica a todos los productos) -->
-        <div class="dash-card" id="endorsementRatesCard" style="display:none;">
-          <h4 style="margin:0 0 4px;">Cobro por tipo de cambio</h4>
-          <p class="sub" style="margin:0 0 12px;">Un solo monto por cada tipo de cambio, igual para todos los productos. Si un endoso trae varios cambios, se <strong>suman</strong>. Agregar vehículo y agregar conductor se cobran <strong>por cada uno</strong>. Los de $0 igual quedan registrados con su documento.</p>
-          <div class="msg" id="endorsementRatesMsg"></div>
-          <div id="endorsementRatesBody"></div>
-          <button type="button" class="btn-primary" style="width:auto; padding:10px 20px; margin-top:12px;" onclick="saveEndorsementRates()" id="endorsementRatesSaveBtn">Guardar montos</button>
-        </div>
-
-        <div class="dash-table-wrap" id="serviceFeesTableWrap">
-          <table class="dash-table">
-            <thead><tr><th>Producto</th><th>Monto</th><th>Estado</th><th></th></tr></thead>
-            <tbody id="serviceFeesTableBody"><tr><td colspan="4">Cargando...</td></tr></tbody>
-          </table>
-        </div>
+        <div id="pfList"><p class="sub">Cargando…</p></div>
+        <div id="pfOrphans"></div>
       </section>
 
       <!-- TAB: TESORERÍA (exclusivo super_admin) -->
@@ -6572,6 +6481,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
     renderProductsList();
     renderProductCatalog();
+    try{ renderProductFees(); }catch(e){}
     renderCotizarProductsInfo();
     populateProductSelects();
     renderBonProductChecklist();
@@ -6591,14 +6501,6 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         <td><button class="btn-ghost" style="width:auto; padding:6px 14px;" onclick="openEditProduct('${p.id}')">Editar</button></td>
       </tr>
     `).join('');
-  }
-
-  function toggleProductCatalog(){
-    const body = document.getElementById('productCatalogBody');
-    const icon = document.getElementById('productCatalogToggleIcon');
-    const opening = body.style.display === 'none';
-    body.style.display = opening ? 'block' : 'none';
-    icon.textContent = opening ? 'Ocultar ▴' : 'Mostrar ▾';
   }
 
   function renderProductCatalog(){
@@ -6726,7 +6628,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   async function addCotizarProducts(){
     const miss = cotizarMissingProducts();
     if(!miss.length){ renderCotizarProductsInfo(); return; }
-    if(!confirm('Se agregarán ' + miss.length + ' productos al catálogo:\n\n• ' + miss.map(m => m[0]).join('\n• ') + '\n\nLuego les pones su service fee. ¿Continuar?')) return;
+    if(!confirm('Se agregarán ' + miss.length + ' productos al catálogo:\n\n• ' + miss.map(m => m[0]).join('\n• ') + '\n\nLuego abres la ficha de cada uno para ponerle su service fee. ¿Continuar?')) return;
     const { data: { session } } = await sb.auth.getSession();
     const rows = miss.map(([name, category]) => ({ name, category, created_by: session.user.id }));
     let { error } = await sb.from('products').insert(rows);
@@ -6749,9 +6651,11 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(error){ showMsg('sfAddProductMsg','error', error.code === '23505' ? 'Ese producto ya existe.' : 'No se pudo guardar: ' + error.message); return; }
     showMsg('sfAddProductMsg','success', cat === 'vida_salud'
       ? '«' + name + '» agregado como Vida y Salud: no se cobra, no lleva service fee y no sale para procesar el pago.' + (fallback ? ' (Para que cualquier nombre se reconozca como Vida y Salud, corre migracion_productos_vida_salud.sql.)' : '')
-      : '«' + name + '» agregado. Ahora ponle su monto con «+ Agregar Service Fee».');
+      : '«' + name + '» agregado. Abajo se abrió su ficha: pon cuánto se cobra por cada trámite y toca «Guardar cambios».');
     this.reset();
     await loadProducts();
+    const created = allProducts.find(p => sfNormName(p.name) === sfNormName(name));
+    if(created){ pfSearch = ''; pfFilter = 'todos'; const bs = document.getElementById('pf-buscar'); if(bs) bs.value = ''; document.querySelectorAll('.pf-chip').forEach(b => b.classList.toggle('active', b.dataset.f === 'todos')); pfOpenId = null; pfOpen(created.id); }
   });
 
   function sfApAutoLine(){
@@ -6759,7 +6663,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     try{ if(typeof vsIsLhProductText === 'function' && vsIsLhProductText(n)) sel.value = 'vida_salud'; else if(sel.value === 'vida_salud') sel.value = 'personal'; }catch(e){}
   }
   function focusAddProduct(){
-    const c = document.getElementById('sfAddProductCard'); if(c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const c = document.getElementById('sfAddProductCard'); if(c){ c.style.display = 'block'; c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     const i = document.getElementById('sfap-nombre'); if(i) setTimeout(() => i.focus(), 300);
   }
   function toggleNewProduct(){
@@ -7320,7 +7224,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       document.getElementById('newClientMsg').scrollIntoView({ behavior: 'smooth' });
       return;
     }
-    // Póliza activa: documentos obligatorios (póliza; en auto también las ID cards).
+    // Póliza activa: la póliza completa es obligatoria.
     if(!venderPolizaMode && document.querySelector('input[name="nc-registro-tipo"]:checked').value === 'activa'){
       const ncDocErr = pdValidate('nc-act', actDocNeeds('nc-act'));
       if(ncDocErr){ showMsg('newClientMsg','error', ncDocErr); document.getElementById('newClientMsg').scrollIntoView({ behavior: 'smooth' }); return; }
@@ -7776,7 +7680,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             <span>💰 Depósito: ${depositoTxt} · Mensual: ${pagoMensualTxt}</span>
             ${byTag(p.created_by)}
             <span style="white-space:nowrap;">
-              <button type="button" class="btn-ghost" style="width:auto; padding:4px 10px;" title="Ver y descargar las ID cards de esta póliza" onclick="pdOpenCards('${p.id}')">🪪</button>
+              <button type="button" class="btn-ghost" style="width:auto; padding:4px 10px;" title="Ver y descargar la póliza (documento completo)" onclick="pdOpenPolicy('${p.id}')">📄</button>
               <button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-weight:800; letter-spacing:1px;" title="Más opciones (historial, restaurar, editar…)" onclick="togglePolicyMoreMenu(event, '${p.id}')">⋯</button>
             </span>
           </div>
@@ -7817,7 +7721,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
                editar, restaurar, marcar cancelada directo, eliminar) vive en el
                menú de "⋯" para que la fila no se vea tan cargada de botones. -->
           ${!cancelled ? `<button class="btn-ghost" style="width:auto; padding:6px 10px;" title="Iniciar transacción sobre esta póliza (endorsement, pago asistido, cancelación o reinstalación)" onclick="quickTransactionFromPolicy('${p.id}')">⚡</button>` : ''}
-          <button type="button" class="btn-ghost" style="width:auto; padding:6px 10px;" title="Ver y descargar las ID cards de esta póliza" onclick="pdOpenCards('${p.id}')">🪪</button>
+          <button type="button" class="btn-ghost" style="width:auto; padding:6px 10px;" title="Ver y descargar la póliza (documento completo)" onclick="pdOpenPolicy('${p.id}')">📄</button>
           <button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-weight:800; letter-spacing:1px;" title="Más opciones" onclick="togglePolicyMoreMenu(event, '${p.id}')">⋯</button>
         </td>
       </tr>
@@ -10296,8 +10200,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const key = pol ? pol.id : 'none';
     if(box.dataset.key === key && box.innerHTML) { box.style.display = 'block'; return; }   // no borrar lo que ya se eligió
     box.dataset.key = key; box.style.display = 'block';
-    if(!pol){ box.innerHTML = '<p class="sub" style="margin:8px 0;">Elige la póliza: aquí te pediremos las ' + 'tarjetas nuevas (auto) o la póliza actualizada, obligatorias para emitir el recibo del endorsement.</p>'; return; }
-    box.innerHTML = pdBlockHtml('endo', pdNeeds('endorsement', pdIsVehicle(pol.insurance_type)), 'Documentos obligatorios para emitir el recibo del endorsement', pol.effective_date, pol.expiration_date);
+    if(!pol){ box.innerHTML = '<p class="sub" style="margin:8px 0;">Elige la póliza: aquí te pediremos la ' + 'póliza completa actualizada, obligatoria para emitir el recibo del endorsement.</p>'; return; }
+    box.innerHTML = pdBlockHtml('endo', pdNeeds('endorsement'), 'Sube la póliza completa actualizada para emitir el recibo del endorsement', pol.effective_date, pol.expiration_date);
   }
   function onServicePolicyChange(){
     renderEndorsementDocs();
@@ -11306,11 +11210,11 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       created_by: session.user.id
     };
 
-    // Endorsement: las tarjetas nuevas (auto) o la póliza actualizada son obligatorias para emitir el recibo. Se suben antes de registrar.
+    // Endorsement: la póliza completa actualizada es obligatoria para emitir el recibo. Se suben antes de registrar.
     let pdEndo = null;
     if(tipo === 'endorsement'){
       const polE = (currentClientPolicies || []).find(x => x.id === policyId);
-      const needsE = pdNeeds('endorsement', pdIsVehicle(polE && polE.insurance_type));
+      const needsE = pdNeeds('endorsement');
       const errE = pdValidate('endo', needsE);
       if(errE){ showMsg('newTransactionMsg', 'error', errE); return; }
       pdEndo = await pdUpload('endo', needsE, currentClientId, policyId, polE && polE.effective_date, polE && polE.expiration_date);
@@ -11615,20 +11519,20 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(pendings.length === 0){ container.innerHTML = ''; return; }
 
     window.__pdPending = {};
-    container.innerHTML = pendings.map(t => { const veh = pdIsVehicle(t.product); window.__pdPending[t.id] = pdNeeds('new', veh); return `
+    container.innerHTML = pendings.map(t => { window.__pdPending[t.id] = pdNeeds('new', false); return `
       <div class="dash-card" style="background:#FFF8EA; border:2px solid #E3B23C; margin-bottom:14px;">
-        <h4 style="margin-top:0; color:#8a6116;">⚠ Falta el número de póliza${veh ? ' y las ID cards' : ' y el documento de la póliza'}</h4>
+        <h4 style="margin-top:0; color:#8a6116;">⚠ Falta el número de póliza y subir la póliza completa</h4>
         <p class="sub">
           Se cobró <strong>$${Number(t.total_reference || 0).toFixed(2)}</strong> por
           <strong>${INSURANCE_TYPE_LABELS[t.product] || t.product || 'un producto'}</strong>
           con <strong>${t.company_name || 'la aseguradora'}</strong> el ${formatDateUS(t.created_at?.split('T')[0])}.
-          Para emitir el recibo escribe el número de póliza y sube ${veh ? 'las tarjetas de seguro (ID cards) y el documento de la póliza' : 'el documento de la póliza'}.
+          Para emitir el recibo escribe el número de póliza y sube la póliza completa.
         </p>
         <div class="form-row" style="margin-bottom:0; max-width:420px;">
           <label>Número de póliza <span style="color:#C23B3B;">*obligatorio</span></label>
           <input type="text" id="pending-numero-${t.id}">
         </div>
-        ${pdBlockHtml('pend-' + t.id, window.__pdPending[t.id], 'Documentos obligatorios para emitir el recibo')}
+        ${pdBlockHtml('pend-' + t.id, window.__pdPending[t.id], '📄 Sube la póliza completa para emitir el recibo')}
         <button class="btn-primary" style="width:auto; padding:12px 22px;" onclick="issueReceipt('${t.id}','${t.policy_id}')">Emitir Recibo</button>
         <div class="msg" id="pending-msg-${t.id}"></div>
       </div>
@@ -13390,7 +13294,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   let renewalFollowupCache = {};
 
   // Póliza de mes a mes (término de 1 mes): cada mes se renueva sola cuando el cliente paga. No lleva aviso de «próximas renovaciones» ni de revisión de pago:
-  // el día siguiente al pago sale UN solo aviso de renovación para confirmar que se renovó, subir la nueva tarjeta de seguro y poner los valores nuevos.
+  // el día siguiente al pago sale UN solo aviso de renovación para confirmar que se renovó, subir la nueva póliza y poner los valores nuevos.
   function isMonthToMonth(p){
     if(!p) return false;
     const t = parseInt(p.term_months, 10);
@@ -13652,7 +13556,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           <strong>${escapeHtml(p.client ? p.client.full_name : 'Cliente')}</strong> — ${dashPolText(p)}
           ${m2m ? '<span class="badge blue" title="Póliza de mes a mes: se renueva cada mes cuando el cliente paga">🔁 Mes a mes</span>' : ''}
           <span style="font-weight:700; color:#8a3030;">— ${cuando} (${formatDateUS(p.expiration_date)})</span>
-          <div class="sub" style="font-size:12px; margin-top:2px;">${m2m ? 'Póliza de mes a mes: entra a la aseguradora y confirma que el cliente pagó y que se renovó. Después toca «Se renovó», sube la nueva tarjeta de seguro y revisa los valores (vienen como estaban; cámbialos solo si la prima cambió).' : 'Entra a la aseguradora: mira si el cliente pagó la renovación o si hay algún problema. Después toca «Se renovó» y pon la prima nueva, las fechas y la tarjeta de seguro.'}</div>
+          <div class="sub" style="font-size:12px; margin-top:2px;">${m2m ? 'Póliza de mes a mes: entra a la aseguradora y confirma que el cliente pagó y que se renovó. Después toca «Se renovó», sube la nueva póliza completa y revisa los valores (vienen como estaban; cámbialos solo si la prima cambió).' : 'Entra a la aseguradora: mira si el cliente pagó la renovación o si hay algún problema. Después toca «Se renovó» y pon la prima nueva, las fechas y la tarjeta de seguro.'}</div>
         </div>
         ${contactStatusHtml(contactMap[p.id + '|' + p.expiration_date])}
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
@@ -13695,9 +13599,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       document.getElementById('rn-newpay').value = '';
       document.getElementById('rn-newprem').value = '';
       document.getElementById('rn-card').value = ''; renewalCardListUpdate();
-      { const veh = pdIsVehicle(p.insurance_type); const l = document.getElementById('rn-card-label'), h = document.getElementById('rn-card-hint');
-        if(l) l.textContent = veh ? 'Tarjetas de seguro (ID cards) con las fechas nuevas' : 'Documento de la póliza renovada';
-        if(h) h.textContent = veh ? '(obligatorias · foto o PDF · si hay una tarjeta por vehículo, elige todas a la vez)' : '(obligatorio · PDF o foto de la póliza que mandó la aseguradora)'; }
+      { const l = document.getElementById('rn-card-label'), h = document.getElementById('rn-card-hint');
+        if(l) l.textContent = 'Póliza completa renovada (con las fechas nuevas)';
+        if(h) h.textContent = '(obligatoria · PDF o foto de la póliza que mandó la aseguradora · la anterior se queda guardada en Documentos)'; }
       const prevMonthly = Number(p.monthly_payment) > 0, prevPrem = policyPremium(p);
       document.getElementById('rn-newpay').placeholder = prevMonthly ? 'Antes: $' + Number(p.monthly_payment).toFixed(2) : 'Vacío si paga en full';
       document.getElementById('rn-newprem').placeholder = prevPrem ? 'Antes: $' + prevPrem.toFixed(2) : '';
@@ -13777,10 +13681,10 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(!parts){ showMsg('rn-msg', 'error', 'Escribe la prima total nueva' + (prevMonthly ? ' y la nueva mensualidad.' : '.')); return; }
     if(prevMonthly && !(parts.mon > 0)){ showMsg('rn-msg', 'error', 'Esta póliza pagaba mensual: escribe la nueva mensualidad.'); return; }
     if(parts.mon > 0 && parts.first <= 0){ showMsg('rn-msg', 'error', 'La prima total no alcanza para ' + parts.term + ' mensualidades de $' + parts.mon.toFixed(2) + '. Revisa la prima o la mensualidad.'); return; }
-    // Tarjetas de seguro (auto) o documento de la póliza (lo demás), con las fechas nuevas: obligatorios
-    const renVeh = pdIsVehicle(p.insurance_type), renNeed = pdNeeds('renewal', renVeh)[0];
+    // Póliza completa renovada, con las fechas nuevas: obligatoria
+    const renNeed = pdNeeds('renewal')[0];
     const cardFiles = Array.from(document.getElementById('rn-card').files || []);
-    if(!cardFiles.length){ showMsg('rn-msg', 'error', renVeh ? 'Sube las tarjetas de seguro (ID cards) con las fechas nuevas: es obligatorio. Si hay una tarjeta por vehículo, sube todas.' : 'Sube el documento de la póliza renovada: es obligatorio.'); return; }
+    if(!cardFiles.length){ showMsg('rn-msg', 'error', 'Sube la póliza completa renovada: es obligatorio.'); return; }
     const tooBig = cardFiles.find(f => f.size > RENEWAL_CARD_MAX_MB * 1024 * 1024);
     if(tooBig){ showMsg('rn-msg', 'error', 'El archivo «' + tooBig.name + '» pesa más de ' + RENEWAL_CARD_MAX_MB + ' MB. Sube una foto más liviana o un PDF más pequeño.'); return; }
 
@@ -13798,7 +13702,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     // Los pagos del nuevo periodo caen el mismo día de la fecha efectiva: la fecha del primer pago de la vigencia anterior no se arrastra.
     if(p.first_payment_date && await firstPaymentColumnReady()) payload.first_payment_date = null;
 
-    // 1) tarjeta de seguro → Documentos del cliente (si algo falla después, se deshace)
+    // 1) póliza renovada → Documentos del cliente (si algo falla después, se deshace)
     const { data: { session } } = await sb.auth.getSession();
     const goBtn = document.querySelector('#rn-renewBox .btn-primary'); if(goBtn){ goBtn.disabled = true; goBtn.textContent = 'Guardando…'; }
     const resetBtn = () => { if(goBtn){ goBtn.disabled = false; goBtn.textContent = '✅ Confirmar renovación'; } };
@@ -16007,55 +15911,218 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
   // ===================== FIN RECURSOS =====================
 
-  function setServiceTypeFilter(type){
-    currentServiceTypeFilter = type;
-    document.querySelectorAll('.sf-type-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.type === type));
-    document.getElementById('sf-type-explainer').textContent = SERVICE_TYPE_EXPLAINER[type] || '';
-    const presetSelect = document.getElementById('sf-tiposervicio');
-    if(presetSelect) presetSelect.value = type;
-    // Endorsement usa la lista por tipo de cambio (una para todos los productos), no una tabla por producto
-    const isEndo = type === 'endorsement';
-    const wrap = document.getElementById('serviceFeesTableWrap'); if(wrap) wrap.style.display = isEndo ? 'none' : '';
-    const rc = document.getElementById('endorsementRatesCard'); if(rc) rc.style.display = isEndo ? 'block' : 'none';
-    if(isEndo) renderEndorsementRatesCard();
-    renderServiceFeesList();
+  // ---- Productos y Service Fees: una ficha por producto ----
+  const PF_PROCESSES = [
+    ['nueva_poliza', 'Nueva póliza', 'Cuando se vende una póliza nueva.'],
+    ['pago_asistido', 'Pago asistido', 'Cuando ayudas al cliente a procesar un pago de una póliza activa.'],
+    ['cancelacion', 'Cancelación', 'Al procesar la cancelación de una póliza activa.'],
+    ['reinstalacion', 'Reinstalación', 'Al reinstalar una póliza cancelada por falta de pago.']
+  ];
+  let pfOpenId = null, pfSearch = '', pfFilter = 'todos';
+  const pfEsc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pfMoney = n => '$' + Number(n || 0).toFixed(2).replace(/\.00$/, '');
+  function pfToggleNew(){
+    const c = document.getElementById('sfAddProductCard'); if(!c) return;
+    const open = c.style.display === 'none';
+    c.style.display = open ? 'block' : 'none';
+    if(open){ const i = document.getElementById('sfap-nombre'); if(i) setTimeout(() => i.focus(), 100); }
   }
-
-  // ---- Pantalla de montos de endoso por tipo de cambio ----
-  async function renderEndorsementRatesCard(){
-    const body = document.getElementById('endorsementRatesBody'); if(!body) return;
-    const msg = document.getElementById('endorsementRatesMsg'); msg.className = 'msg'; msg.textContent = '';
+  function pfSetSearch(v){ pfSearch = String(v || ''); renderProductFees(); }
+  function pfSetFilter(f){ pfFilter = f; document.querySelectorAll('.pf-chip').forEach(b => b.classList.toggle('active', b.dataset.f === f)); renderProductFees(); }
+  // El service fee de un producto en un trámite: por nombre exacto, o por la etiqueta si el fee viejo quedó guardado con la clave interna (ej. auto_personal).
+  function pfFeeFor(p, type){
+    const mine = allServiceFees.filter(f => (f.service_type || 'nueva_poliza') === type);
+    return mine.find(f => f.insurance_type === p.name) || mine.find(f => sfNormName(INSURANCE_TYPE_LABELS[f.insurance_type]) === sfNormName(p.name)) || null;
+  }
+  function pfCharges(f){ return !!(f && f.active !== false && Number(f.amount) > 0); }
+  function pfSummary(p){
+    if(productIsLh(p)) return 'Vida y Salud · no se cobra';
+    const parts = [];
+    PF_PROCESSES.forEach(([t, label]) => { const f = pfFeeFor(p, t); if(pfCharges(f)) parts.push(label + ' ' + pfMoney(f.amount)); });
+    const anyRow = PF_PROCESSES.some(([t]) => pfFeeFor(p, t));
+    if(parts.length) return parts.join(' · ');
+    return anyRow ? 'No se cobra ningún trámite' : '<span style="color:#9a5518; font-weight:700;">⚠ Falta poner cuánto se cobra</span>';
+  }
+  function renderProductFees(){
+    const box = document.getElementById('pfList'); if(!box) return;
+    if(!isSuperAdminUser()){ box.innerHTML = ''; return; }
+    const q = sfNormName(pfSearch);
+    let list = allProducts.filter(p => (!q || sfNormName(p.name).includes(q)) && (pfFilter === 'todos' || (pfFilter === 'activos' ? p.active !== false : p.active === false)));
+    if(!allProducts.length){ box.innerHTML = '<p class="sub">Aún no hay productos. Toca «+ Nuevo producto» para crear el primero.</p>'; }
+    else if(!list.length){ box.innerHTML = '<p class="sub">No hay productos con ese filtro.</p>'; }
+    else box.innerHTML = list.map(p => {
+      const open = pfOpenId === p.id;
+      const lh = productIsLh(p);
+      return `<div class="pf-card${open ? ' open' : ''}" id="pf-card-${p.id}">
+        <div class="pf-head" onclick="pfOpen('${p.id}')">
+          <span class="pf-name">${pfEsc(p.name)}</span>
+          <span class="badge ${p.active === false ? 'gray' : 'active'}">${p.active === false ? 'Inactivo' : 'Activo'}</span>
+          ${lh ? '<span class="badge purple">Vida y Salud</span>' : (p.category === 'comercial' ? '<span class="badge blue">Comercial</span>' : '<span class="badge blue">Personal</span>')}
+          <span class="pf-sum">${pfSummary(p)}</span>
+          <button type="button" class="btn-ghost" style="width:auto; padding:6px 14px;">${open ? 'Cerrar ▴' : 'Abrir ficha ▾'}</button>
+        </div>
+        ${open ? pfFichaHtml(p) : ''}
+      </div>`;
+    }).join('');
+    renderProductFeeOrphans();
+  }
+  function pfOpen(id){
+    pfOpenId = pfOpenId === id ? null : id;
+    renderProductFees();
+    if(pfOpenId){ const c = document.getElementById('pf-card-' + id); if(c) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    if(pfOpenId) pfLoadEndoRates();
+  }
+  function pfFichaHtml(p){
+    const lh = productIsLh(p);
+    const rows = PF_PROCESSES.map(([t, label, hint]) => {
+      const f = pfFeeFor(p, t), on = pfCharges(f);
+      return `<div class="pf-row">
+        <div class="pf-l"><b>${label}</b><small>${hint}</small></div>
+        <label class="pf-chk"><input type="checkbox" id="pf-on-${t}" ${on ? 'checked' : ''} onchange="pfToggleRow('${t}')"> Se cobra</label>
+        <span class="pf-amt${on ? '' : ' off'}" id="pf-amtwrap-${t}">$ <input type="number" step="0.01" min="0" id="pf-amt-${t}" value="${on ? Number(f.amount).toFixed(2) : ''}" placeholder="0.00" ${on ? '' : 'disabled'}></span>
+      </div>`;
+    }).join('');
+    const reqDocs = !!p.requires_documents;
+    return `<div class="pf-ficha" onclick="event.stopPropagation()">
+      <div class="pf-h">Datos del producto</div>
+      <div class="form-row-2">
+        <div class="form-row"><label>Nombre</label><input type="text" value="${pfEsc(p.name)}" disabled title="El nombre no se cambia para no desconectar las pólizas que ya existen con este producto."></div>
+        <div class="form-row"><label>Estado</label>
+          <select id="pf-activo"><option value="true" ${p.active === false ? '' : 'selected'}>Activo (se puede vender)</option><option value="false" ${p.active === false ? 'selected' : ''}>Inactivo (ya no sale para elegir)</option></select></div>
+      </div>
+      <div class="form-row" style="max-width:420px;"><label>Tipo de producto</label>
+        <select id="pf-cat" onchange="pfCatChange()">
+          <option value="personal" ${!lh && p.category !== 'comercial' ? 'selected' : ''}>Seguro general — Personal</option>
+          <option value="comercial" ${!lh && p.category === 'comercial' ? 'selected' : ''}>Seguro general — Comercial</option>
+          <option value="vida_salud" ${lh ? 'selected' : ''}>Vida y Salud (no se cobra)</option>
+        </select></div>
+      <div id="pf-fees" style="${lh ? 'display:none;' : ''}">
+        <div class="pf-h">¿Cuánto se cobra por cada trámite?</div>
+        <p class="sub" style="margin:0 0 4px;">Marca «Se cobra» y escribe el monto. Si lo dejas sin marcar, ese trámite no cobra service fee.</p>
+        ${rows}
+        <div class="pf-h">Endorsement (según qué se cambie)</div>
+        <p class="sub" style="margin:0 0 4px;">Un monto por cada tipo de cambio; si un endoso trae varios cambios, se suman. Agregar vehículo y conductor se cobran por cada uno. <strong>Estos montos son los mismos para todos los productos</strong> (si cambias uno aquí, cambia en todos).</p>
+        <div id="pf-endo"><p class="sub">Cargando…</p></div>
+      </div>
+      <div id="pf-lhnote" class="sub" style="${lh ? '' : 'display:none;'} margin:12px 0 0; padding:10px 12px; background:#F1E9FB; border-radius:10px; color:#4A2478;">Los productos de <strong>Vida y Salud no llevan service fee</strong>: no se cobran en el CRM y se registran en la sección Vida y Salud.</div>
+      <details style="margin-top:14px;"><summary style="cursor:pointer; font-weight:700; color:var(--navy);">Más opciones (documentos del producto)</summary>
+        <div class="form-row" style="margin-top:10px; max-width:420px;"><label>¿Este producto requiere documentos?</label>
+          <select id="pf-reqdocs" onchange="document.getElementById('pf-doctype-row').style.display = this.value==='true' ? 'block' : 'none';"><option value="false" ${reqDocs ? '' : 'selected'}>No</option><option value="true" ${reqDocs ? 'selected' : ''}>Sí</option></select></div>
+        <div class="form-row" id="pf-doctype-row" style="max-width:520px; display:${reqDocs ? 'block' : 'none'};"><label>¿Qué tipo de documentos?</label>
+          <select id="pf-doctype"><option value="vehicle_photos_6" ${p.document_type === 'general' ? '' : 'selected'}>6 fotos del vehículo + coberturas</option><option value="general" ${p.document_type === 'general' ? 'selected' : ''}>Documentos generales (identificación, comprobantes, etc.)</option></select></div>
+      </details>
+      <div class="msg" id="pf-msg" style="margin-top:12px;"></div>
+      <div class="pf-actions">
+        <button type="button" class="btn-primary" style="width:auto; padding:11px 24px;" id="pf-save" onclick="pfSave('${p.id}')">Guardar cambios</button>
+        <button type="button" class="btn-ghost" style="width:auto; padding:11px 18px;" onclick="pfOpen('${p.id}')">Cerrar</button>
+        <span style="flex:1;"></span>
+        <button type="button" class="btn-ghost" style="width:auto; padding:9px 14px; color:#C23B3B; border-color:#F0C6C6;" onclick="pfDelete('${p.id}')">Eliminar producto</button>
+      </div>
+    </div>`;
+  }
+  function pfToggleRow(t){
+    const on = document.getElementById('pf-on-' + t).checked, inp = document.getElementById('pf-amt-' + t), w = document.getElementById('pf-amtwrap-' + t);
+    inp.disabled = !on; w.classList.toggle('off', !on); if(on) inp.focus();
+  }
+  function pfCatChange(){
+    const lh = document.getElementById('pf-cat').value === 'vida_salud';
+    document.getElementById('pf-fees').style.display = lh ? 'none' : '';
+    document.getElementById('pf-lhnote').style.display = lh ? '' : 'none';
+  }
+  async function pfLoadEndoRates(){
+    const box = document.getElementById('pf-endo'); if(!box) return;
     const er = await loadEndorsementRates(true);
-    const esc2 = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    body.innerHTML = Object.keys(ENDOSO_RATE_DEFAULTS).map(k => `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line);">
-        <label for="er-${k}" style="margin:0; font-weight:600;">${esc2(ENDOSO_RATE_LABELS[k])}${k === 'vehiculo_agrega' || k === 'conductor_agrega' ? ' <span class="sub" style="font-weight:400;">(por cada uno)</span>' : ''}</label>
-        <span style="display:flex; align-items:center; gap:6px;">$ <input type="number" step="0.01" min="0" id="er-${k}" value="${Number(er.rates[k]).toFixed(2)}" style="width:110px;"></span>
-      </div>`).join('');
-    if(!er.fromDb){
-      msg.className = 'msg error';
-      msg.textContent = 'Falta correr migracion_cobro_endosos.sql en Supabase para poder guardar estos montos. Mientras tanto el CRM usa los de arriba por defecto ($20 agregar, $5 dirección, $0 lo demás).';
-    }
+    const box2 = document.getElementById('pf-endo'); if(!box2) return;
+    box2.innerHTML = Object.keys(ENDOSO_RATE_DEFAULTS).map(k => {
+      const v = Number(er.rates[k]) || 0, on = v > 0;
+      return `<div class="pf-row">
+        <div class="pf-l"><b>${pfEsc(ENDOSO_RATE_LABELS[k])}</b>${k === 'vehiculo_agrega' || k === 'conductor_agrega' ? '<small>por cada uno</small>' : ''}</div>
+        <label class="pf-chk"><input type="checkbox" id="pf-eon-${k}" ${on ? 'checked' : ''} onchange="pfToggleEndo('${k}')"> Se cobra</label>
+        <span class="pf-amt${on ? '' : ' off'}" id="pf-eamtwrap-${k}">$ <input type="number" step="0.01" min="0" id="pf-eamt-${k}" value="${on ? v.toFixed(2) : ''}" placeholder="0.00" ${on ? '' : 'disabled'}></span>
+      </div>`;
+    }).join('') + (er.fromDb ? '' : '<div class="msg error" style="display:block; margin-top:8px;">Falta correr migracion_cobro_endosos.sql en Supabase para poder guardar los montos de endoso. Mientras tanto el CRM usa los de por defecto ($20 agregar, $5 dirección, $0 lo demás).</div>');
+    window.__pfEndoFromDb = er.fromDb;
   }
-  async function saveEndorsementRates(){
-    const msg = document.getElementById('endorsementRatesMsg'); const btn = document.getElementById('endorsementRatesSaveBtn');
-    const vals = {};
-    for(const k of Object.keys(ENDOSO_RATE_DEFAULTS)){
-      const v = parseFloat(document.getElementById('er-' + k).value);
-      if(!(v >= 0)){ msg.className = 'msg error'; msg.textContent = 'Revisa el monto de «' + ENDOSO_RATE_LABELS[k] + '»: debe ser 0 o más.'; return; }
-      vals[k] = Math.round(v * 100) / 100;
-    }
-    btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
-    try{
-      for(const k of Object.keys(vals)){
-        const r = await sb.from('endorsement_fee_rates').update({ amount: vals[k], updated_at: new Date().toISOString() }).eq('key', k).select('key');
-        if(r.error) throw r.error;
-        if(!r.data || !r.data.length) throw new Error('No se pudo guardar «' + ENDOSO_RATE_LABELS[k] + '». ¿Ya corriste migracion_cobro_endosos.sql y eres la super administradora?');
+  function pfToggleEndo(k){
+    const on = document.getElementById('pf-eon-' + k).checked, inp = document.getElementById('pf-eamt-' + k), w = document.getElementById('pf-eamtwrap-' + k);
+    inp.disabled = !on; w.classList.toggle('off', !on); if(on) inp.focus();
+  }
+  async function pfSave(id){
+    const p = allProducts.find(x => x.id === id); if(!p) return;
+    const msg = document.getElementById('pf-msg'), btn = document.getElementById('pf-save');
+    const say = (cls, t) => { msg.className = 'msg ' + cls; msg.textContent = t; };
+    const cat = document.getElementById('pf-cat').value, lh = cat === 'vida_salud';
+    const reqDocs = document.getElementById('pf-reqdocs').value === 'true';
+    // 1) leer y validar los montos antes de tocar nada
+    const fees = [], endo = {};
+    if(!lh){
+      for(const [t, label] of PF_PROCESSES){
+        const on = document.getElementById('pf-on-' + t).checked, amt = parseFloat(document.getElementById('pf-amt-' + t).value);
+        if(on && !(amt > 0)){ say('error', 'Pon el monto de «' + label + '» o quita la marca «Se cobra».'); return; }
+        fees.push({ t, amount: on ? Math.round(amt * 100) / 100 : 0 });
       }
-      endosoRatesCache = null;
-      msg.className = 'msg success'; msg.textContent = 'Montos guardados. Se usan desde el siguiente endoso.';
-    }catch(e){ msg.className = 'msg error'; msg.textContent = 'No se pudo guardar: ' + ((e && e.message) || e); }
-    btn.disabled = false;
+      if(document.getElementById('pf-endo') && document.getElementById('pf-eon-vehiculo_agrega')){
+        for(const k of Object.keys(ENDOSO_RATE_DEFAULTS)){
+          const on = document.getElementById('pf-eon-' + k).checked, amt = parseFloat(document.getElementById('pf-eamt-' + k).value);
+          if(on && !(amt > 0)){ say('error', 'Pon el monto de «' + ENDOSO_RATE_LABELS[k] + '» (endorsement) o quita la marca «Se cobra».'); return; }
+          endo[k] = on ? Math.round(amt * 100) / 100 : 0;
+        }
+      }
+    }
+    btn.disabled = true; say('', '');
+    try{
+      const { data: { session } } = await sb.auth.getSession();
+      // 2) el producto
+      const upd = { active: document.getElementById('pf-activo').value === 'true', category: cat, requires_documents: reqDocs, document_type: reqDocs ? document.getElementById('pf-doctype').value : null };
+      let r = await sb.from('products').update(upd).eq('id', id);
+      if(r.error && lh && (r.error.code === '23514' || /category/i.test(r.error.message || ''))) r = await sb.from('products').update({ ...upd, category: 'personal' }).eq('id', id);
+      if(r.error) throw r.error;
+      // 3) un service fee por trámite (se actualiza el que ya existe; si no hay, se crea). «No se cobra» = monto 0.
+      for(const f of fees){
+        const row = pfFeeFor(p, f.t);
+        const payload = { service_type: f.t, insurance_type: row ? row.insurance_type : p.name, amount: f.amount, active: true, updated_by: session.user.id, updated_at: new Date().toISOString() };
+        const w = row ? await sb.from('service_fees').update(payload).eq('id', row.id) : await sb.from('service_fees').insert(payload);
+        if(w.error) throw w.error;
+      }
+      // 4) endosos (los montos son los mismos para todos los productos)
+      if(Object.keys(endo).length){
+        if(window.__pfEndoFromDb === false) throw new Error('No se pudieron guardar los montos de endoso: falta correr migracion_cobro_endosos.sql en Supabase. Lo demás sí se guardó.');
+        for(const k of Object.keys(endo)){
+          const e = await sb.from('endorsement_fee_rates').update({ amount: endo[k], updated_at: new Date().toISOString() }).eq('key', k).select('key');
+          if(e.error) throw e.error;
+          if(!e.data || !e.data.length) throw new Error('No se pudo guardar «' + ENDOSO_RATE_LABELS[k] + '» (endorsement).');
+        }
+        endosoRatesCache = null;
+      }
+      await loadProducts(); await loadServiceFees();
+      const m2 = document.getElementById('pf-msg'); if(m2){ m2.className = 'msg success'; m2.textContent = '✓ Guardado.'; }
+    }catch(e){
+      say('error', 'No se pudo guardar: ' + ((e && e.message) || e));
+      try{ await loadProducts(); await loadServiceFees(); const m2 = document.getElementById('pf-msg'); if(m2){ m2.className = 'msg error'; m2.textContent = 'No se pudo guardar todo: ' + ((e && e.message) || e); } }catch(x){}
+    }
+    const b2 = document.getElementById('pf-save'); if(b2) b2.disabled = false;
+  }
+  async function pfDelete(id){
+    const p = allProducts.find(x => x.id === id); if(!p) return;
+    await deleteProduct(id, p.name);
+    if(!allProducts.some(x => x.id === id)) pfOpenId = null;
+    renderProductFees();
+  }
+  // Service fees guardados con un nombre que ya no está en el catálogo de productos
+  function renderProductFeeOrphans(){
+    const box = document.getElementById('pfOrphans'); if(!box) return;
+    const orph = [...new Set(allServiceFees.filter(f => !allProducts.some(p => p.name === f.insurance_type || sfNormName(INSURANCE_TYPE_LABELS[f.insurance_type]) === sfNormName(p.name))).map(f => f.insurance_type))];
+    if(!orph.length){ box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="dash-card" style="background:#FFF8EA; border:1.5px solid #F0D28A;"><h4 style="margin:0 0 4px; color:#8a6116;">Service fees de productos que ya no están en el catálogo</h4>
+      <p class="sub" style="margin:0 0 8px;">Estos montos existen pero su producto no aparece arriba. Agrégalo al catálogo para poder verlos y editarlos en su ficha.</p>
+      ${orph.map(n => `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 0; border-top:1px solid #F0D28A;"><span>${pfEsc(INSURANCE_TYPE_LABELS[n] || n)}</span><button type="button" class="btn-ghost" style="width:auto; padding:5px 12px;" data-n="${pfEsc(n)}" onclick="pfAdoptOrphan(this.dataset.n)">Agregar al catálogo</button></div>`).join('')}</div>`;
+  }
+  async function pfAdoptOrphan(n){
+    const name = INSURANCE_TYPE_LABELS[n] || n;
+    const { data: { session } } = await sb.auth.getSession();
+    const { error } = await sb.from('products').insert({ name, category: 'personal', created_by: session.user.id });
+    if(error && error.code !== '23505'){ alert('No se pudo agregar: ' + error.message); return; }
+    await loadProducts(); await loadServiceFees();
   }
 
   async function loadServiceFees(){
@@ -16069,131 +16136,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const { data: fees, error } = await sb.from('service_fees').select('*').order('insurance_type', { ascending: true });
     if(error){ console.error(error); allServiceFees = []; }
     else { allServiceFees = fees || []; }
-    renderServiceFeesList();
+    renderProductFees();
   }
-
-  function renderServiceFeesList(){
-    const tbody = document.getElementById('serviceFeesTableBody');
-    if(!tbody) return;
-    const filtered = allServiceFees.filter(f => (f.service_type || 'nueva_poliza') === currentServiceTypeFilter);
-    if(filtered.length === 0){
-      tbody.innerHTML = '<tr><td colspan="4">Aún no has configurado ningún service fee para ' + (SERVICE_TYPE_LABELS[currentServiceTypeFilter] || currentServiceTypeFilter) + '.</td></tr>';
-      return;
-    }
-    tbody.innerHTML = filtered.map(f => `
-      <tr>
-        <td>${INSURANCE_TYPE_LABELS[f.insurance_type] || f.insurance_type}</td>
-        <td>$${Number(f.amount).toFixed(2)}</td>
-        <td><span class="badge ${f.active === false ? 'gray' : 'active'}">${f.active === false ? 'Inactivo' : 'Activo'}</span></td>
-        <td><button class="btn-ghost" style="width:auto; padding:6px 14px;" onclick="openEditServiceFee('${f.id}')">Editar</button></td>
-      </tr>
-    `).join('');
-  }
-
-  function toggleNewServiceFee(){
-    const card = document.getElementById('newServiceFeeCard');
-    card.style.display = card.style.display === 'none' ? 'block' : 'none';
-  }
-
-  document.getElementById('newServiceFeeForm').addEventListener('submit', async function(e){
-    e.preventDefault();
-    let producto = document.getElementById('sf-producto').value;
-    if(producto === '__nuevo__'){
-      const nombreNuevo = document.getElementById('sf-producto-nuevo').value.trim();
-      if(!nombreNuevo){
-        showMsg('newServiceFeeMsg','error','Escribe el nombre del nuevo producto.');
-        return;
-      }
-      producto = await ensureProductExists(nombreNuevo);
-    }
-    const { data: { session } } = await sb.auth.getSession();
-    const payload = {
-      service_type: document.getElementById('sf-tiposervicio').value,
-      insurance_type: producto,
-      amount: parseFloat(document.getElementById('sf-monto').value),
-      active: document.getElementById('sf-activo').value === 'true',
-      updated_by: session.user.id,
-      updated_at: new Date().toISOString()
-    };
-    const { error } = await sb.from('service_fees').insert(payload);
-    if(error){
-      showMsg('newServiceFeeMsg','error', error.code === '23505'
-        ? 'Ya existe un service fee configurado para ese producto en este tipo de servicio. Edítalo en vez de crear uno nuevo.'
-        : 'No se pudo guardar: ' + error.message);
-      return;
-    }
-    showMsg('newServiceFeeMsg','success','Service fee agregado correctamente.');
-    document.getElementById('newServiceFeeForm').reset();
-    document.getElementById('sf-tiposervicio').value = currentServiceTypeFilter;
-    document.getElementById('sf-producto-nuevo').style.display = 'none';
-    await loadServiceFees();
-  });
-
-  function openEditServiceFee(id){
-    const f = allServiceFees.find(x => x.id === id);
-    if(!f) return;
-    document.getElementById('ec-sf-id').value = f.id;
-    document.getElementById('ec-sf-tiposervicio').value = f.service_type || 'nueva_poliza';
-    document.getElementById('ec-sf-producto-original').value = f.insurance_type;
-    document.getElementById('ec-sf-producto-nombre').value = f.insurance_type;
-    document.getElementById('ec-sf-monto').value = f.amount;
-    document.getElementById('ec-sf-activo').value = f.active === false ? 'false' : 'true';
-    const relatedProduct = allProducts.find(p => p.name === f.insurance_type);
-    document.getElementById('ec-sf-producto-activo').value = (relatedProduct && relatedProduct.active === false) ? 'false' : 'true';
-    document.getElementById('editServiceFeeMsg').className = 'msg';
-    document.getElementById('editServiceFeeMsg').textContent = '';
-    document.getElementById('editServiceFeeCard').style.display = 'block';
-    document.getElementById('editServiceFeeCard').scrollIntoView({ behavior: 'smooth' });
-  }
-
-  document.getElementById('editServiceFeeForm').addEventListener('submit', async function(e){
-    e.preventDefault();
-    const originalName = document.getElementById('ec-sf-producto-original').value;
-    const newName = document.getElementById('ec-sf-producto-nombre').value.trim();
-    const productAvailable = document.getElementById('ec-sf-producto-activo').value === 'true';
-
-    if(!newName){
-      showMsg('editServiceFeeMsg','error','El nombre del producto no puede quedar vacío.');
-      return;
-    }
-
-    // Mantener sincronizado el catálogo de Productos con lo que se edite aquí
-    const relatedProduct = allProducts.find(p => p.name === originalName);
-    if(relatedProduct){
-      const { error: prodError } = await sb.from('products')
-        .update({ name: newName, active: productAvailable })
-        .eq('id', relatedProduct.id);
-      if(prodError){
-        showMsg('editServiceFeeMsg','error','No se pudo actualizar el producto: ' + prodError.message);
-        return;
-      }
-    } else {
-      const { data: { session } } = await sb.auth.getSession();
-      await sb.from('products').insert({ name: newName, active: productAvailable, created_by: session.user.id });
-    }
-
-    const { data: { session } } = await sb.auth.getSession();
-    const id = document.getElementById('ec-sf-id').value;
-    const payload = {
-      service_type: document.getElementById('ec-sf-tiposervicio').value,
-      insurance_type: newName,
-      amount: parseFloat(document.getElementById('ec-sf-monto').value),
-      active: document.getElementById('ec-sf-activo').value === 'true',
-      updated_by: session.user.id,
-      updated_at: new Date().toISOString()
-    };
-    const { error } = await sb.from('service_fees').update(payload).eq('id', id);
-    if(error){
-      showMsg('editServiceFeeMsg','error', error.code === '23505'
-        ? 'Ya existe un service fee configurado para ese producto en ese tipo de servicio.'
-        : 'No se pudo guardar: ' + error.message);
-      return;
-    }
-    showMsg('editServiceFeeMsg','success','Cambios guardados.');
-    await loadProducts();
-    await loadServiceFees();
-    setTimeout(() => { document.getElementById('editServiceFeeCard').style.display = 'none'; }, 700);
-  });
   // =================== FIN SERVICE FEES ===================
 
   // ===================== TESORERÍA (solo super_admin) =====================
@@ -23849,18 +23793,18 @@ async function chatAdminThread(id){
 
 // ===== PD-DOCS-START =====
 // Documentos obligatorios de las pólizas de Property & Casualty:
-//   · Auto / moto (vehículos): ID cards (una o varias) + documento de la póliza. Endorsement y renovación: ID cards nuevas.
-//   · Cualquier otra póliza (casa, errores y omisiones, comercial…): documento de la póliza.
-// Todo se guarda en Documentos del cliente, ligado a la póliza, con la categoría «ID cards» o «Póliza» y las fechas de la vigencia en el nombre.
+//   · CUALQUIER póliza (auto, casa, comercial…): la póliza completa. Al emitir el recibo, en un endorsement y al renovar.
+// Se guarda en Documentos del cliente, ligada a la póliza, con la categoría «Póliza» y las fechas de la vigencia en el nombre
+// («Póliza (08/04/2026 – 02/04/2027) — archivo.pdf»). Las pólizas anteriores (renovaciones) se quedan guardadas ahí; el botón 📄 de la póliza abre solo la actual.
 const PD_MAX_FILES = 12, PD_FILE_MAX_MB = 15;
 const PD_ACCEPT = 'image/*,.pdf,.heic,.heif,.doc,.docx';
 function pdIsVehicle(x){ const s = String(x || ''); try{ return /auto|moto|vehic|veh[ií]culo|carro|truck|cami[oó]n/i.test(s) || productQualifiesForVehiclePhotos(s); }catch(e){ return /auto|moto/i.test(s); } }
 function pdNeeds(kind, vehicle){
-  const IDC = { key: 'idcards', cat: 'ID cards', label: 'Tarjetas de seguro (ID cards)', hint: 'Si la aseguradora da una tarjeta por cada vehículo, sube todas: puedes elegir varios archivos a la vez. Quedan en Documentos del cliente para enviárselas cuando las pida.' };
-  const POL = { key: 'policy', cat: 'Póliza', label: 'Documento de la póliza', hint: 'La póliza completa que mandó la aseguradora (declaraciones / dec page).' };
-  if(kind === 'endorsement') return vehicle ? [Object.assign({}, IDC, { label: 'Tarjetas de seguro NUEVAS (ID cards)', hint: 'Las tarjetas nuevas que emitió la aseguradora con este endorsement. Si hay una por vehículo, sube todas.' })] : [Object.assign({}, POL, { label: 'Póliza actualizada (con el endorsement)' })];
-  if(kind === 'renewal') return vehicle ? [Object.assign({}, IDC, { label: 'Tarjetas de seguro (ID cards) de la renovación', hint: 'Las tarjetas con las fechas nuevas. Si hay una por vehículo, sube todas.' })] : [Object.assign({}, POL, { label: 'Documento de la póliza renovada' })];
-  return vehicle ? [IDC, POL] : [POL];
+  // Siempre UN solo documento: la póliza completa (en auto ya trae las tarjetas de seguro). El parámetro «vehicle» se ignora a propósito.
+  const POL = { key: 'policy', cat: 'Póliza', label: 'Póliza completa', hint: 'Sube la póliza entera, tal como la mandó la aseguradora (en auto ya incluye las tarjetas de seguro). Queda en Documentos del cliente con el nombre «Póliza» y las fechas de la vigencia.' };
+  if(kind === 'endorsement') return [Object.assign({}, POL, { label: 'Póliza completa actualizada (con el endorsement)' })];
+  if(kind === 'renewal') return [Object.assign({}, POL, { label: 'Póliza completa renovada', hint: 'La póliza nueva completa, con las fechas nuevas. La anterior se queda guardada en Documentos del cliente con sus fechas.' })];
+  return [POL];
 }
 function pdDatesText(start, end){ try{ return start && end ? formatDateUS(start) + ' – ' + formatDateUS(end) : (start ? formatDateUS(start) : ''); }catch(e){ return ''; } }
 function pdDocName(need, i, n, start, end, original){
@@ -23917,20 +23861,62 @@ async function pdUpload(prefix, needs, clientId, policyId, start, end){
   }
   return { error: null, ids, paths, undo };
 }
-// Botón «ID cards» en cada póliza: las tarjetas guardadas, para descargarlas y enviarlas al cliente.
-async function pdOpenCards(policyId){
-  const { data, error } = await sb.from('client_documents').select('*').eq('policy_id', policyId).in('category', ['ID cards', 'Tarjeta de seguro / ID card']).order('uploaded_at', { ascending: false });
-  if(error){ alert('No se pudieron cargar las tarjetas: ' + error.message); return; }
-  const list = data || [];
-  if(!list.length){ alert('Esta póliza todavía no tiene ID cards guardadas. Se suben al emitir el recibo, en un endorsement o al renovar.'); return; }
+// Botón 📄 en cada póliza: el documento de la PÓLIZA ACTUAL (la última que se subió; las anteriores quedan en Documentos del cliente).
+function pdVigKey(name){ const m = /^P[óo]liza \(([^)]*)\)/i.exec(String(name || '')); return m ? m[1] : ''; }
+function pdCurrentPolicyDocs(list){
+  const pols = (list || []).filter(d => d.category === 'Póliza').sort((a, b) => String(b.uploaded_at || '').localeCompare(String(a.uploaded_at || '')));
+  if(!pols.length) return [];
+  // «La actual» = lo último que se subió de una vez (mismas fechas de vigencia y a menos de 10 minutos del más reciente): si se sube otra, esa pasa a ser la actual.
+  const k = pdVigKey(pols[0].file_name), t0 = new Date(pols[0].uploaded_at).getTime();
+  return k ? pols.filter(d => pdVigKey(d.file_name) === k && Math.abs(t0 - new Date(d.uploaded_at).getTime()) <= 10 * 60 * 1000) : [pols[0]];
+}
+async function pdOpenPolicy(policyId){
+  const { data, error } = await sb.from('client_documents').select('*').eq('policy_id', policyId).in('category', ['Póliza', 'ID cards', 'Tarjeta de seguro / ID card']).order('uploaded_at', { ascending: false });
+  if(error){ alert('No se pudo cargar la póliza: ' + error.message); return; }
+  const all = data || [];
+  const cur = pdCurrentPolicyDocs(all);
+  const old = all.filter(d => d.category !== 'Póliza');   // tarjetas sueltas guardadas antes de este cambio
+  const prevCount = all.filter(d => d.category === 'Póliza').length - cur.length;
+  const canUpload = (() => { try{ return isAdminUser(); }catch(e){ return false; } })();
+  if(!cur.length && !old.length && !canUpload){ alert('Esta póliza todavía no tiene el documento de la póliza guardado. Se sube al emitir el recibo, en un endorsement o al renovar. Pídele a la administradora que lo suba.'); return; }
   let ov = document.getElementById('pd-cards-ov'); if(ov) ov.remove();
   ov = document.createElement('div'); ov.id = 'pd-cards-ov'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,10,20,.55);z-index:9100;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;';
   ov.onclick = e => { if(e.target === ov) ov.remove(); };
-  ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:620px;width:100%;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><h4 style="margin:0;">🪪 ID cards de la póliza</h4><button type="button" class="btn-ghost" style="width:auto;padding:6px 14px;" onclick="document.getElementById(\'pd-cards-ov\').remove()">✕ Cerrar</button></div>'
-    + '<p class="sub" style="margin:0 0 10px;">Lo más reciente primero. Toca «Abrir» para verla o descargarla.</p>'
-    + list.map(d => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #eee;"><div style="min-width:0;word-break:break-word;"><div style="font-weight:600;">' + escapeHtml(d.file_name) + '</div><div class="sub" style="margin:0;font-size:12px;">Subida el ' + escapeHtml(formatDateUS(String(d.uploaded_at || '').slice(0, 10))) + '</div></div><button type="button" class="btn-primary" style="width:auto;padding:7px 16px;" onclick="pdViewDoc(\'' + String(d.id).replace(/[^a-zA-Z0-9-]/g, '') + '\')">Abrir</button></div>').join('') + '</div>';
+  const row = d => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #eee;"><div style="min-width:0;word-break:break-word;"><div style="font-weight:600;">' + escapeHtml(d.file_name) + '</div><div class="sub" style="margin:0;font-size:12px;">Subida el ' + escapeHtml(formatDateUS(String(d.uploaded_at || '').slice(0, 10))) + '</div></div><button type="button" class="btn-primary" style="width:auto;padding:7px 16px;flex:none;" onclick="pdViewDoc(\'' + d.id + '\')">Abrir</button></div>';
+  ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:620px;width:100%;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><h4 style="margin:0;">📄 Póliza actual</h4><button type="button" class="btn-ghost" style="width:auto;padding:6px 14px;" onclick="document.getElementById(\'pd-cards-ov\').remove()">✕</button></div>'
+    + (cur.length ? '<p class="sub" style="margin:0 0 4px;">Toca «Abrir» para verla o descargarla.</p>' + cur.map(row).join('') : '')
+    + (prevCount > 0 ? '<p class="sub" style="margin:10px 0 0;font-size:12.5px;">Las pólizas anteriores (renovaciones) siguen guardadas en <strong>Documentos</strong> del cliente, cada una con sus fechas.</p>' : '')
+    + (old.length ? '<p class="sub" style="margin:14px 0 4px;font-size:12.5px;"><strong>Tarjetas de seguro guardadas antes</strong></p>' + old.map(row).join('') : '')
+    + (!cur.length && !old.length ? '<p class="sub" style="margin:4px 0 8px;">Esta póliza todavía no tiene el documento guardado.</p>' : '')
+    + (canUpload ? '<div style="margin-top:14px;padding:12px 14px;background:#FFF8EA;border:1.5px solid #E3B23C;border-radius:10px;"><div style="font-weight:700;color:#8a6116;margin-bottom:6px;">' + (cur.length ? '⬆ Subir otra póliza (la que subas ahora pasa a ser la actual)' : '⬆ Subir la póliza (para clientes que no la tienen guardada)') + '</div>'
+      + '<input type="file" id="pdup-policy" multiple accept="' + PD_ACCEPT + '" onchange="pdListUpdate(\'pdup\',\'policy\')">'
+      + '<div class="sub" id="pdup-policy-list" style="margin:4px 0 0;font-weight:600;"></div>'
+      + '<div class="sub" style="margin:4px 0 8px;font-size:12px;">Sube la póliza completa. Se guarda en Documentos del cliente como «Póliza (fechas de la vigencia)». Las anteriores no se borran.</div>'
+      + '<button type="button" class="btn-primary" style="width:auto;padding:8px 18px;" id="pdup-btn" onclick="pdUploadPolicyFromModal(\'' + policyId + '\')">Subir póliza</button>'
+      + '<div class="msg" id="pdup-msg" style="margin-top:8px;"></div></div>' : '')
+    + '</div>';
   document.body.appendChild(ov);
-  window.__pdCards = list;
+  window.__pdCards = all;
+}
+// Solo administradoras: sube la póliza completa desde el botón 📄 (clientes viejos que no la tienen guardada).
+async function pdUploadPolicyFromModal(policyId){
+  const msg = document.getElementById('pdup-msg'), btn = document.getElementById('pdup-btn');
+  const say = (cls, t) => { if(msg){ msg.className = 'msg ' + cls; msg.textContent = t; } };
+  try{ if(!isAdminUser()){ say('error', 'Solo la administradora puede subir la póliza desde aquí.'); return; } }catch(e){ return; }
+  const needs = pdNeeds('new');
+  const err = pdValidate('pdup', needs);
+  if(err){ say('error', err); return; }
+  const p = (typeof currentClientPolicies !== 'undefined' ? (currentClientPolicies || []).find(x => x.id === policyId) : null) || {};
+  const clientId = p.client_id || (typeof currentClientId !== 'undefined' ? currentClientId : null);
+  if(!clientId){ say('error', 'No se pudo saber a qué cliente pertenece esta póliza. Recarga el perfil.'); return; }
+  const d = p.effective_date ? p : await pdFetchPolicyDates(policyId);
+  if(btn) btn.disabled = true; say('', '');
+  const r = await pdUpload('pdup', needs, clientId, policyId, d.effective_date, d.expiration_date);
+  if(btn) btn.disabled = false;
+  if(r.error){ say('error', r.error); return; }
+  try{ if(typeof loadClientDocuments === 'function') await loadClientDocuments(clientId); }catch(e){}
+  await pdOpenPolicy(policyId);
+  const m2 = document.getElementById('pdup-msg'); if(m2){ m2.className = 'msg success'; m2.textContent = '✓ Póliza subida. También quedó en Documentos del cliente.'; }
 }
 async function pdViewDoc(id){
   const d = (window.__pdCards || []).find(x => x.id === id); if(!d || !d.storage_path) return;
@@ -23941,21 +23927,13 @@ async function pdViewDoc(id){
 }
 
 // Pólizas que se registran ya activas (formulario de cliente nuevo y activación desde el perfil): documentos obligatorios.
-function actDocNeeds(prefix){
-  let veh = false;
-  if(prefix === 'nc-act'){
-    const sel = document.getElementById('nc-act-tipo'), other = document.getElementById('nc-act-tipo-otro');
-    const v = sel ? sel.value : '';
-    veh = pdIsVehicle(v === '__otro__' ? (other ? other.value : '') : v);
-  } else { const c = document.getElementById(prefix + '-esauto'); veh = !!(c && c.checked); }
-  return pdNeeds('new', veh);
-}
+function actDocNeeds(prefix){ return pdNeeds('new'); }
 function renderActDocs(prefix, force){
   const box = document.getElementById(prefix + '-docs'); if(!box) return;
   const needs = actDocNeeds(prefix), sig = needs.map(n => n.key).join('|');
   if(!force && box.dataset.sig === sig && box.innerHTML) return;
   box.dataset.sig = sig;
-  box.innerHTML = pdBlockHtml(prefix, needs, 'Documentos obligatorios de la póliza activa', '', '');
+  box.innerHTML = pdBlockHtml(prefix, needs, '📄 Sube la póliza completa (obligatorio)', '', '');
 }
 // ===== PD-DOCS-END =====
 
