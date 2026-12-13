@@ -4056,7 +4056,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           #tab-pagina .pw-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center;}
         </style>
         <h2>Página</h2>
-        <p class="sub">La página pública de GMAX All Insurance: cuánta gente la visita y lo que puedes cambiar sin pedirle nada a nadie (aviso festivo, equipo, aseguradoras).</p>
+        <p class="sub">La página pública de GMAX All Insurance y tu página personal: cuánta gente las visita y lo que puedes cambiar sin pedirle nada a nadie (aviso festivo, aseguradoras, equipo, redes sociales, video y tu foto). Antes de guardar puedes verlo con «Vista previa».</p>
         <div class="pw-pills" id="pw-views"></div>
         <div id="pw-msg" class="msg"></div>
         <div id="pw-body"></div>
@@ -24161,7 +24161,7 @@ function lhFilterOptionsHtml(){ return '<optgroup label="Vida y Salud">' + LH_PR
 // Pestaña «Página»: visitas a la página pública + editor del contenido (aviso festivo, aseguradoras, equipo).
 const PW_DEFAULTS = {"team": {"geidy": {"name": "Geidy Manresa", "role": "Founder & Chief Executive Officer (CEO)", "bio": "Geidy Manresa es la fundadora y Chief Executive Officer (CEO) de GMAX All Insurance, una agencia independiente con sede en Texas dedicada a ofrecer soluciones de seguros para individuos, familias y empresas. Desde la creación de la compañía, ha liderado su crecimiento con una visión centrada en la innovación, la excelencia operativa y el compromiso de brindar una experiencia moderna y transparente a cada cliente.\n\nComo CEO, Geidy supervisa la estrategia, el desarrollo comercial y la expansión de la agencia, estableciendo alianzas con aseguradoras líderes del mercado y desarrollando procesos que permiten ofrecer un servicio ágil, eficiente y de alto nivel. Su enfoque combina tecnología, capacitación continua y una cultura organizacional basada en la confianza, la integridad y la mejora constante.\n\nBajo su liderazgo, GMAX All Insurance continúa ampliando su presencia en Texas mientras impulsa nuevos proyectos orientados a fortalecer la educación financiera y profesional dentro de la industria de los seguros, con el objetivo de crear oportunidades tanto para clientes como para futuros agentes.\n\nSu visión es convertir a GMAX All Insurance en una de las agencias independientes de mayor crecimiento en el estado, reconocida por su innovación, liderazgo y compromiso con la comunidad a la que sirve."}, "margelys": {"name": "Margelys Molerio", "role": "Executive Director | Licensed Insurance Agent", "bio": "Como inmigrante cubana y Agente de Seguros Licenciada en el estado de Texas, Margelys Molerio ha dedicado su carrera a brindar tranquilidad y protección a las familias y pequeños negocios de la comunidad hispana. Su compromiso va más allá de ofrecer una póliza: se enfoca en comprender las necesidades de cada cliente para ayudarle a encontrar la cobertura adecuada con honestidad, transparencia y atención personalizada.\n\nReconocida por su profesionalismo y vocación de servicio, Margelys cree que la confianza se construye a través de un acompañamiento cercano antes, durante y después de cada proceso."}}, "carriers": ["GEICO", "National General", "Kemper", "ERGO Next Insurance", "Burns & Wilcox", "Wellington Insurance Group", "Wright Flood", "Commonwealth Casualty", "Bamboo Insurance", "Venture General Agency", "Attune", "Coterie", "Y muchas más"]};
 const PW = { view: 'visitas', range: '30d', from: '', to: '', stats: null, settings: {}, settingsLoaded: false, busy: false, tmp: null };
-const PW_VIEWS = [['visitas', 'Visitas'], ['aviso', 'Aviso o imagen festiva'], ['aseguradoras', 'Aseguradoras'], ['equipo', 'Equipo']];
+const PW_VIEWS = [['visitas', 'Visitas'], ['aviso', 'Aviso o imagen festiva'], ['aseguradoras', 'Aseguradoras'], ['equipo', 'Equipo'], ['redes', 'Redes sociales'], ['video', 'Video'], ['mipagina', 'Mi página personal']];
 const PW_PRESETS = [
   { k: 'halloween', label: '🎃 Halloween', title: '¡Feliz Halloween!', text: 'Que esta noche solo se asusten con los disfraces, no con el precio de su seguro. De parte de todo el equipo de GMAX All Insurance.' },
   { k: 'gracias', label: '🦃 Acción de Gracias', title: 'Feliz Día de Acción de Gracias', text: 'Gracias por confiar en nosotros. Que lo pasen en familia. Estaremos cerrados el día feriado.' },
@@ -24197,7 +24197,7 @@ async function pwOpen(){
 function pwRenderViews(){ const el = document.getElementById('pw-views'); if(el) el.innerHTML = PW_VIEWS.map(v => '<button type="button" class="pw-pill' + (v[0] === PW.view ? ' on' : '') + '" onclick="pwShow(\'' + v[0] + '\')">' + v[1] + '</button>').join(''); }
 async function pwShow(v){
   PW.view = v; pwRenderViews(); pwMsg('', '');
-  if(v === 'visitas') return pwVisitas(); if(v === 'aviso') return pwAviso(); if(v === 'aseguradoras') return pwCarriers(); if(v === 'equipo') return pwTeam();
+  if(v === 'visitas') return pwVisitas(); if(v === 'aviso') return pwAviso(); if(v === 'aseguradoras') return pwCarriers(); if(v === 'equipo') return pwTeam(); if(v === 'redes') return pwSocial('agency'); if(v === 'video') return pwVideo(); if(v === 'mipagina') return pwSocial('geidy');
 }
 async function pwLoadSettings(){
   const r = await sb.from('site_settings').select('key,value,updated_at');
@@ -24303,7 +24303,7 @@ function pwAviso(){
     + '<div class="form-row"><label>Mensaje</label><textarea id="pw-b-text" rows="3" maxlength="600" style="width:100%;">' + pwE(b.text) + '</textarea></div>'
     + '<div class="form-row"><label>Imagen (opcional)</label><div id="pw-b-img"></div><input type="file" id="pw-b-file" accept="image/*" onchange="pwBannerFile(this)"><p class="sub">JPG, PNG o WEBP. Se achica sola para que la página cargue rápido.</p></div>'
     + '<div class="pw-grid"><div class="form-row"><label>Enlace del botón (opcional)</label><input type="text" id="pw-b-link" placeholder="https://… o tel:+1…" value="' + pwE(b.link_url) + '"></div><div class="form-row"><label>Texto del botón</label><input type="text" id="pw-b-lbl" maxlength="40" placeholder="Ver más" value="' + pwE(b.link_label) + '"></div></div>'
-    + '<div class="pw-row"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwBannerSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwBannerPreview()">Ver cómo se ve</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0; color:#C23B3B;" onclick="pwBannerOff()">Quitar el aviso</button></div></div>';
+    + '<div class="pw-row"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwBannerSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'banner\')">Vista previa en la página</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0; color:#C23B3B;" onclick="pwBannerOff()">Quitar el aviso</button></div></div>';
   pwBannerImg();
 }
 function pwBannerImg(){ const el = document.getElementById('pw-b-img'); if(!el) return; const u = PW.tmp.image_url; el.innerHTML = u ? '<img class="pw-img" src="' + pwE(u) + '" alt="Imagen del aviso"><button type="button" class="btn-ghost pw-mini" style="color:#C23B3B;" onclick="pwBannerImgClear()">Quitar imagen</button>' : '<p class="sub" style="margin:0;">Sin imagen.</p>'; }
@@ -24340,24 +24340,24 @@ function pwBannerPreview(){
 }
 
 // ---------- Aseguradoras ----------
-function pwCarriersState(){ if(!PW.tmp || PW.tmp.kind !== 'carriers'){ const saved = (PW.settings.carriers || {}).items; PW.tmp = { kind: 'carriers', items: (saved && saved.length ? saved : PW_DEFAULTS.carriers.map(n => ({ name: n, url: '' }))).map(i => ({ name: i.name || '', url: i.url || '' })) }; } return PW.tmp; }
+function pwCarriersState(){ if(!PW.tmp || PW.tmp.kind !== 'carriers'){ const saved = (PW.settings.carriers || {}).items; PW.tmp = { kind: 'carriers', items: (saved && saved.length ? saved : PW_DEFAULTS.carriers.map(n => ({ name: n, url: '' }))).map(i => ({ name: i.name || '', url: i.url || '', logo_url: i.logo_url || '' })) }; } return PW.tmp; }
 function pwCarriers(){
   if(PW.loadErr && pwMissing(PW.loadErr)) return pwNeedMigration(); PW.tmp = null; pwCarriersDraw();
 }
 function pwCarriersDraw(){
   const st = pwCarriersState(); const custom = !!PW.settings.carriers;
-  document.getElementById('pw-body').innerHTML = '<div class="dash-card"><h4 style="margin:0 0 6px;">Aseguradoras con las que trabajamos</h4><p class="sub">Es la lista que sale en la página principal (' + (custom ? 'ya la personalizaste' : 'ahora mismo es la original') + '). Cambia el nombre, el orden, agrega o quita. El enlace es opcional.</p><div id="pw-car-list">'
-    + st.items.map((it, n) => '<div class="pw-item"><div class="pw-row"><input type="text" class="pw-car-name" data-n="' + n + '" value="' + pwE(it.name) + '" maxlength="60" placeholder="Nombre" style="flex:2; min-width:160px; padding:8px 10px; border:1.5px solid var(--line); border-radius:9px;"><input type="text" class="pw-car-url" data-n="' + n + '" value="' + pwE(it.url) + '" placeholder="https://… (opcional)" style="flex:2; min-width:160px; padding:8px 10px; border:1.5px solid var(--line); border-radius:9px;">'
+  document.getElementById('pw-body').innerHTML = '<div class="dash-card"><h4 style="margin:0 0 6px;">Aseguradoras con las que trabajamos</h4><p class="sub">Salen en la página principal como un carrusel que se mueve solo (' + (custom ? 'ya personalizaste la lista' : 'ahora mismo es la lista original') + '). Cambia el nombre, el orden, agrega o quita. El enlace y el logo son opcionales: sin logo se muestra el nombre. «Y muchas más» sale como texto debajo del carrusel.</p><p class="sub"><b>Logos:</b> bájalos del portal de agentes de cada aseguradora (sección de marketing o «brand kit»). Ahí vienen las versiones que te autorizan a usar. Mejor PNG con fondo transparente.</p><div id="pw-car-list">'
+    + st.items.map((it, n) => '<div class="pw-item"><div class="pw-row" style="margin-bottom:8px;">' + (it.logo_url ? '<img src="' + pwE(it.logo_url) + '" alt="Logo de ' + pwE(it.name) + '" style="height:40px; max-width:130px; object-fit:contain; background:#fff; border:1px solid var(--line); border-radius:8px; padding:4px;"><button type="button" class="btn-ghost pw-mini" style="color:#C23B3B;" onclick="pwCarLogoClear(' + n + ')">Quitar logo</button>' : '<span class="sub" style="margin:0;">Sin logo</span>') + '<label class="btn-ghost pw-mini" style="cursor:pointer;">' + (it.logo_url ? 'Cambiar logo' : 'Subir logo') + '<input type="file" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="pwCarLogo(' + n + ', this)"></label></div><div class="pw-row"><input type="text" class="pw-car-name" data-n="' + n + '" value="' + pwE(it.name) + '" maxlength="60" placeholder="Nombre" style="flex:2; min-width:160px; padding:8px 10px; border:1.5px solid var(--line); border-radius:9px;"><input type="text" class="pw-car-url" data-n="' + n + '" value="' + pwE(it.url) + '" placeholder="https://… (opcional)" style="flex:2; min-width:160px; padding:8px 10px; border:1.5px solid var(--line); border-radius:9px;">'
       + '<button type="button" class="btn-ghost pw-mini" onclick="pwCarMove(' + n + ',-1)"' + (n === 0 ? ' disabled' : '') + '>▲</button><button type="button" class="btn-ghost pw-mini" onclick="pwCarMove(' + n + ',1)"' + (n === st.items.length - 1 ? ' disabled' : '') + '>▼</button><button type="button" class="btn-ghost pw-mini" style="color:#C23B3B;" onclick="pwCarDel(' + n + ')">Quitar</button></div></div>').join('')
     + '</div><div class="pw-row" style="margin-top:10px;"><button type="button" class="btn-ghost pw-mini" onclick="pwCarAdd()">+ Agregar aseguradora</button></div>'
-    + '<div class="pw-row" style="margin-top:14px;"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwCarSave()">Guardar</button>' + (custom ? '<button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwCarReset()">Volver a la lista original</button>' : '') + '</div></div>';
+    + '<div class="pw-row" style="margin-top:14px;"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwCarSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'carriers\')">Vista previa</button>' + (custom ? '<button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwCarReset()">Volver a la lista original</button>' : '') + '</div></div>';
 }
 function pwCarSync(){ const st = pwCarriersState(); document.querySelectorAll('.pw-car-name').forEach(i => { st.items[+i.dataset.n].name = i.value; }); document.querySelectorAll('.pw-car-url').forEach(i => { st.items[+i.dataset.n].url = i.value; }); }
 function pwCarAdd(){ pwCarSync(); pwCarriersState().items.push({ name: '', url: '' }); pwCarriersDraw(); const l = document.querySelectorAll('.pw-car-name'); if(l.length) l[l.length - 1].focus(); }
 function pwCarDel(n){ pwCarSync(); pwCarriersState().items.splice(n, 1); pwCarriersDraw(); }
 function pwCarMove(n, d){ pwCarSync(); const a = pwCarriersState().items, j = n + d; if(j < 0 || j >= a.length) return; const t = a[n]; a[n] = a[j]; a[j] = t; pwCarriersDraw(); }
 async function pwCarSave(){
-  pwCarSync(); const items = pwCarriersState().items.map(i => ({ name: i.name.trim(), url: i.url.trim() })).filter(i => i.name);
+  pwCarSync(); const items = pwCarriersState().items.map(i => { const o = { name: i.name.trim(), url: i.url.trim() }; if(i.logo_url) o.logo_url = i.logo_url; return o; }).filter(i => i.name);
   if(!items.length){ pwMsg('error', 'Deja al menos una aseguradora (o usa «Volver a la lista original»).'); return; }
   const bad = items.find(i => i.url && !/^https:\/\//i.test(i.url)); if(bad){ pwMsg('error', 'El enlace de «' + bad.name + '» debe empezar con https://'); return; }
   const dup = items.find((i, n) => items.findIndex(j => j.name.toLowerCase() === i.name.toLowerCase()) !== n); if(dup){ pwMsg('error', '«' + dup.name + '» está repetida.'); return; }
@@ -24374,7 +24374,7 @@ function pwTeam(){
     + PW_TEAM_IDS.map(([id, nm]) => { const v = pwTeamVal(id); PW.tmp.photos[id] = v.photo_url; PW.tmp.old[id] = v.photo_url;
       return '<div class="dash-card" data-tid="' + id + '"><h4 style="margin:0 0 8px;">' + pwE(nm) + (v.custom ? ' <span class="badge blue" style="vertical-align:middle;">personalizado</span>' : '') + '</h4><div class="form-row"><label>Foto</label><div id="pw-ph-' + id + '"></div><input type="file" accept="image/*" onchange="pwTeamFile(\'' + id + '\', this)"><p class="sub">Si no subes una nueva, se queda la foto que ya tiene la página. Mejor una foto vertical o cuadrada.</p></div>'
         + '<div class="pw-grid"><div class="form-row"><label>Nombre</label><input type="text" id="pw-t-name-' + id + '" maxlength="80" value="' + pwE(v.name) + '"></div><div class="form-row"><label>Cargo</label><input type="text" id="pw-t-role-' + id + '" maxlength="120" value="' + pwE(v.role) + '"></div></div>'
-        + '<div class="form-row"><label>Biografía</label><textarea id="pw-t-bio-' + id + '" rows="8" style="width:100%;">' + pwE(v.bio) + '</textarea></div><div class="pw-row"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwTeamSave(\'' + id + '\')">Guardar</button>' + (v.custom ? '<button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwTeamReset(\'' + id + '\')">Volver al original</button>' : '') + '</div></div>'; }).join('');
+        + '<div class="form-row"><label>Biografía</label><textarea id="pw-t-bio-' + id + '" rows="8" style="width:100%;">' + pwE(v.bio) + '</textarea></div><div class="pw-row"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwTeamSave(\'' + id + '\')">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'team\')">Vista previa</button>' + (v.custom ? '<button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwTeamReset(\'' + id + '\')">Volver al original</button>' : '') + '</div></div>'; }).join('');
   PW_TEAM_IDS.forEach(([id]) => pwTeamPhoto(id));
 }
 function pwTeamPhoto(id){ const el = document.getElementById('pw-ph-' + id); if(!el) return; const u = PW.tmp.photos[id]; el.innerHTML = u ? '<img class="pw-img" src="' + pwE(u) + '" alt="Foto nueva"><button type="button" class="btn-ghost pw-mini" style="color:#C23B3B;" onclick="pwTeamPhotoClear(\'' + id + '\')">Usar la foto original de la página</button>' : '<p class="sub" style="margin:0;">Foto actual: la que ya tiene la página.</p>'; }
@@ -24397,6 +24397,155 @@ async function pwTeamReset(id){
   if(!confirm('¿Volver al original (foto, nombre, cargo y biografía) de esta persona?')) return; const members = Object.assign({}, (PW.settings.team || {}).members || {}); const old = (members[id] || {}).photo_url; delete members[id];
   pwBusy(true); const ok = Object.keys(members).length ? await pwSave('team', { members }) : await pwDelete('team'); pwBusy(false); if(!ok) return; if(old) await pwRemoveAsset(old); pwTeam(); pwMsg('success', '✔ Volvió al original.');
 }
+
+// ---------- Logos de aseguradoras ----------
+async function pwCarLogo(n, inp){
+  const f = inp.files[0]; if(!f) return; pwCarSync(); pwMsg('', ''); pwBusy(true);
+  try{ const r = await pwUpload(f, 'carriers', 480); pwCarriersState().items[n].logo_url = r.url; pwCarriersDraw(); }
+  catch(e){ pwMsg('error', 'No se pudo subir el logo: ' + e.message); } finally{ pwBusy(false); }
+}
+function pwCarLogoClear(n){ pwCarSync(); pwCarriersState().items[n].logo_url = ''; pwCarriersDraw(); }
+
+// ---------- Redes sociales (página de GMAX y mi página personal) ----------
+const PW_SOC_PLATFORMS = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['linkedin', 'LinkedIn'], ['whatsapp', 'WhatsApp'], ['x', 'X (Twitter)']];
+const PW_SOC_DEFAULTS = {
+  agency: [{ platform: 'facebook', url: 'https://www.facebook.com/share/1Gxgs6RKx6/?mibextid=wwXIfr' }, { platform: 'instagram', url: 'https://www.instagram.com/gmax.all.insurance?igsh=Ym16M2JybXFsaXBv' }, { platform: 'tiktok', url: 'https://www.tiktok.com/@gmax.all.insurance?_r=1&_t=ZT-986K0HQ1Lws' }, { platform: 'youtube', url: 'https://youtube.com/@gmaxallinsurance?si=qgmlF61mhWZ_tisM' }, { platform: 'whatsapp', url: 'https://wa.me/18324800217' }],
+  geidy: [{ platform: 'instagram', url: 'https://www.instagram.com/geidymanresa?stkn=MXE5aXdjaDk0YnZzeg==' }, { platform: 'facebook', url: 'https://www.facebook.com/share/1CC8bjjodU/?mibextid=wwXIfr' }, { platform: 'youtube', url: 'https://youtube.com/@gmaxallinsurance?si=RpiCN21LbqRTaq2q' }, { platform: 'tiktok', url: 'https://www.tiktok.com/@geidymanresa?_r=1&_t=ZT-99rlvSGXKQw' }, { platform: 'linkedin', url: 'https://www.linkedin.com/in/geidy-manresa-b18ba2298?utm_source=share_via&utm_content=profile&utm_medium=member_ios' }]
+};
+function pwSocSaved(target){ return target === 'geidy' ? ((PW.settings.geidy || {}).social || null) : ((PW.settings.social || {}).items || null); }
+function pwSocial(target){
+  if(PW.loadErr && pwMissing(PW.loadErr)) return pwNeedMigration();
+  const saved = pwSocSaved(target); const g = PW.settings.geidy || {};
+  PW.tmp = { kind: 'social', target, items: (saved || PW_SOC_DEFAULTS[target]).map(x => ({ platform: x.platform, url: x.url })), photo: target === 'geidy' ? (g.photo_url || '') : '', oldPhoto: target === 'geidy' ? (g.photo_url || '') : '' };
+  pwSocialDraw();
+}
+function pwSocialDraw(){
+  const st = PW.tmp, geidy = st.target === 'geidy', custom = !!pwSocSaved(st.target);
+  const opts = p => PW_SOC_PLATFORMS.map(([k, l]) => '<option value="' + k + '"' + (k === p ? ' selected' : '') + '>' + l + '</option>').join('');
+  let h = '';
+  if(geidy){
+    h += '<div class="dash-card"><h4 style="margin:0 0 6px;">Foto de perfil</h4><p class="sub">La foto redonda de arriba en geidy.gmaxallinsurance.com. Mejor una foto cuadrada, con la cara centrada.</p><div id="pw-gp-photo"></div>'
+      + '<div class="pw-row" style="margin-top:8px;"><label class="btn-ghost pw-mini" style="cursor:pointer;">Subir foto nueva<input type="file" accept="image/*" style="display:none;" onchange="pwGeidyPhoto(this)"></label></div></div>';
+  }
+  h += '<div class="dash-card"><h4 style="margin:0 0 6px;">' + (geidy ? 'Redes sociales de tu página personal' : 'Redes sociales de la página de GMAX') + '</h4><p class="sub">' + (geidy ? 'Los botones redondos debajo de tu nombre.' : 'Los íconos de la barra de arriba de la página principal.') + ' ' + (custom ? 'Ya personalizaste esta lista.' : 'Ahora mismo son las de siempre.') + ' Quita las que no uses, cambia el enlace o el orden.</p>'
+    + st.items.map((it, n) => '<div class="pw-item"><div class="pw-row"><select class="pw-soc-p" data-n="' + n + '" style="padding:8px 10px; border:1.5px solid var(--line); border-radius:9px; min-width:140px;">' + opts(it.platform) + '</select>'
+      + '<input type="text" class="pw-soc-u" data-n="' + n + '" value="' + pwE(it.url) + '" placeholder="https://…" style="flex:3; min-width:200px; padding:8px 10px; border:1.5px solid var(--line); border-radius:9px;">'
+      + '<button type="button" class="btn-ghost pw-mini" onclick="pwSocMove(' + n + ',-1)"' + (n === 0 ? ' disabled' : '') + ' aria-label="Subir">▲</button><button type="button" class="btn-ghost pw-mini" onclick="pwSocMove(' + n + ',1)"' + (n === st.items.length - 1 ? ' disabled' : '') + ' aria-label="Bajar">▼</button><button type="button" class="btn-ghost pw-mini" style="color:#C23B3B;" onclick="pwSocDel(' + n + ')">Quitar</button></div></div>').join('')
+    + (st.items.length ? '' : '<p class="sub">Sin redes: no se mostrará ningún ícono.</p>')
+    + '<div class="pw-row" style="margin-top:10px;"><button type="button" class="btn-ghost pw-mini" onclick="pwSocAdd()">+ Agregar red social</button></div>'
+    + '<div class="pw-row" style="margin-top:14px;"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwSocSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'' + (geidy ? 'geidy' : 'social') + '\')">Vista previa</button>'
+    + (custom ? '<button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwSocReset()">Volver a las de siempre</button>' : '') + '</div></div>';
+  document.getElementById('pw-body').innerHTML = h;
+  if(geidy) pwGeidyPhotoDraw();
+}
+function pwSocSync(){ const st = PW.tmp; document.querySelectorAll('.pw-soc-p').forEach(i => { st.items[+i.dataset.n].platform = i.value; }); document.querySelectorAll('.pw-soc-u').forEach(i => { st.items[+i.dataset.n].url = i.value; }); }
+function pwSocAdd(){ pwSocSync(); PW.tmp.items.push({ platform: 'instagram', url: '' }); pwSocialDraw(); const l = document.querySelectorAll('.pw-soc-u'); if(l.length) l[l.length - 1].focus(); }
+function pwSocDel(n){ pwSocSync(); PW.tmp.items.splice(n, 1); pwSocialDraw(); }
+function pwSocMove(n, d){ pwSocSync(); const a = PW.tmp.items, j = n + d; if(j < 0 || j >= a.length) return; const t = a[n]; a[n] = a[j]; a[j] = t; pwSocialDraw(); }
+function pwSocRead(){
+  pwSocSync(); const items = PW.tmp.items.map(i => ({ platform: i.platform, url: i.url.trim() })).filter(i => i.url);
+  const bad = items.find(i => !/^https:\/\//i.test(i.url)); if(bad) throw new Error('El enlace de ' + (PW_SOC_PLATFORMS.find(p => p[0] === bad.platform) || ['', bad.platform])[1] + ' debe empezar con https://');
+  return items;
+}
+function pwGeidyValue(items){ const v = {}; if(items) v.social = items; if(PW.tmp.photo) v.photo_url = PW.tmp.photo; return v; }
+async function pwSocSave(){
+  let items; try{ items = pwSocRead(); }catch(e){ pwMsg('error', e.message); return; }
+  pwBusy(true); let ok;
+  if(PW.tmp.target === 'geidy'){ ok = await pwSave('geidy', pwGeidyValue(items)); if(ok && PW.tmp.oldPhoto && PW.tmp.oldPhoto !== PW.tmp.photo) await pwRemoveAsset(PW.tmp.oldPhoto); if(ok) PW.tmp.oldPhoto = PW.tmp.photo; }
+  else ok = await pwSave('social', { items });
+  pwBusy(false); if(!ok) return; pwSocial(PW.tmp.target); pwMsg('success', '✔ Guardado. ' + (PW.tmp.target === 'geidy' ? 'Tu página personal' : 'La página de GMAX') + ' ya muestra estos cambios.');
+}
+async function pwSocReset(){
+  const geidy = PW.tmp.target === 'geidy'; if(!confirm('¿Volver a las redes de siempre?')) return; pwBusy(true); let ok;
+  if(geidy){ const v = pwGeidyValue(null); ok = Object.keys(v).length ? await pwSave('geidy', v) : await pwDelete('geidy'); } else ok = await pwDelete('social');
+  pwBusy(false); if(!ok) return; pwSocial(geidy ? 'geidy' : 'agency'); pwMsg('success', '✔ Volvieron las redes de siempre.');
+}
+function pwGeidyPhotoDraw(){ const el = document.getElementById('pw-gp-photo'); if(!el) return; const u = PW.tmp.photo; el.innerHTML = u ? '<img src="' + pwE(u) + '" alt="Foto nueva" style="width:140px; height:140px; object-fit:cover; border-radius:50%; border:3px solid var(--line); display:block;"><button type="button" class="btn-ghost pw-mini" style="color:#C23B3B; margin-top:6px;" onclick="pwGeidyPhotoClear()">Usar la foto original</button>' : '<p class="sub" style="margin:0;">Foto actual: la original de tu página.</p>'; }
+function pwGeidyPhotoClear(){ pwSocSync(); PW.tmp.photo = ''; pwGeidyPhotoDraw(); pwMsg('', 'Se usará la foto original cuando guardes.'); }
+async function pwGeidyPhoto(inp){
+  const f = inp.files[0]; if(!f) return; pwSocSync(); pwMsg('', ''); pwBusy(true);
+  try{ const r = await pwUpload(f, 'geidy', 900); if(PW.tmp.photo && PW.tmp.photo !== PW.tmp.oldPhoto) await pwRemoveAsset(PW.tmp.photo); PW.tmp.photo = r.url; pwGeidyPhotoDraw(); pwMsg('', 'Foto lista. Toca «Guardar» para publicarla.'); }
+  catch(e){ pwMsg('error', 'No se pudo subir la foto: ' + e.message); } finally{ pwBusy(false); inp.value = ''; }
+}
+
+// ---------- Video (sección «Conócenos» bajo la portada) ----------
+function pwVideoEmbed(url){
+  const u = String(url || '').trim(); let m;
+  if((m = /^https:\/\/(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)([\w-]{11})/i.exec(u)) || (m = /^https:\/\/youtu\.be\/([\w-]{11})/i.exec(u))) return { src: 'https://www.youtube-nocookie.com/embed/' + m[1] + '?rel=0', vertical: /\/shorts\//i.test(u), from: 'YouTube' };
+  if((m = /^https:\/\/(?:www\.)?vimeo\.com\/(\d+)/i.exec(u))) return { src: 'https://player.vimeo.com/video/' + m[1], vertical: false, from: 'Vimeo' };
+  if((m = /^https:\/\/(?:www\.)?instagram\.com\/(?:p|reel|reels)\/([\w-]+)/i.exec(u))) return { src: 'https://www.instagram.com/reel/' + m[1] + '/embed', vertical: true, from: 'Instagram' };
+  if((m = /^https:\/\/(?:www\.)?tiktok\.com\/@[\w.-]+\/video\/(\d+)/i.exec(u))) return { src: 'https://www.tiktok.com/embed/v2/' + m[1], vertical: true, from: 'TikTok' };
+  if(/^https:\/\/(?:www\.|m\.)?(?:facebook\.com|fb\.watch)\//i.test(u)) return { src: 'https://www.facebook.com/plugins/video.php?show_text=false&href=' + encodeURIComponent(u), vertical: /\/reel\//i.test(u), from: 'Facebook' };
+  return null;
+}
+function pwVideo(){
+  if(PW.loadErr && pwMissing(PW.loadErr)) return pwNeedMigration();
+  const v = Object.assign({ enabled: false, title: 'Conócenos', text: '', url: '' }, PW.settings.video || {}); PW.tmp = { kind: 'video' };
+  document.getElementById('pw-body').innerHTML = '<div class="dash-card"><h4 style="margin:0 0 6px;">Video en la página principal</h4><p class="sub">Sale en una sección propia, justo debajo de la portada. Sube tu video a YouTube (puede ser «No listado»), Instagram, TikTok, Facebook o Vimeo y pega aquí el link. Así no gasta el plan de Supabase y se ve bien en celular.</p>'
+    + '<div class="form-row"><label style="display:flex; gap:8px; align-items:center;"><input type="checkbox" id="pw-v-enabled" style="width:auto;"' + (v.enabled ? ' checked' : '') + '> Mostrar en la página</label></div>'
+    + '<div class="form-row"><label>Link del video</label><input type="text" id="pw-v-url" placeholder="https://www.youtube.com/watch?v=…" value="' + pwE(v.url) + '" oninput="pwVideoCheck()"><p class="sub" id="pw-v-check" style="margin-top:6px;"></p></div>'
+    + '<div class="pw-grid"><div class="form-row"><label>Título</label><input type="text" id="pw-v-title" maxlength="120" value="' + pwE(v.title) + '"></div><div class="form-row"><label>Texto debajo del título (opcional)</label><input type="text" id="pw-v-text" maxlength="400" value="' + pwE(v.text) + '"></div></div>'
+    + '<div id="pw-v-prev"></div>'
+    + '<div class="pw-row" style="margin-top:14px;"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwVideoSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'video\')">Vista previa</button>' + (PW.settings.video ? '<button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0; color:#C23B3B;" onclick="pwVideoOff()">Quitar el video</button>' : '') + '</div></div>';
+  pwVideoCheck();
+}
+function pwVideoCheck(){
+  const u = document.getElementById('pw-v-url').value.trim(), out = document.getElementById('pw-v-check'), pv = document.getElementById('pw-v-prev'); const e = pwVideoEmbed(u);
+  if(!u){ out.textContent = ''; pv.innerHTML = ''; return; }
+  if(!e){ out.innerHTML = '<span style="color:#B42C2C;">No reconozco ese link. Usa el link de compartir de YouTube, Instagram, TikTok, Facebook o Vimeo.</span>'; pv.innerHTML = ''; return; }
+  out.innerHTML = '<span style="color:#177A54;">Link de ' + e.from + ' reconocido' + (e.vertical ? ' (video vertical)' : '') + '.</span>';
+  pv.innerHTML = '<div style="position:relative; width:100%; max-width:' + (e.vertical ? '260px' : '520px') + '; aspect-ratio:' + (e.vertical ? '9/16' : '16/9') + '; border-radius:14px; overflow:hidden; background:#0B2D6E;"><iframe src="' + pwE(e.src) + '" title="Vista del video" style="position:absolute; inset:0; width:100%; height:100%; border:0;" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>';
+}
+function pwVideoRead(){
+  const v = id => document.getElementById(id).value.trim(); const url = v('pw-v-url'), enabled = document.getElementById('pw-v-enabled').checked;
+  if(url && !pwVideoEmbed(url)) throw new Error('No reconozco el link del video. Usa el link de compartir de YouTube, Instagram, TikTok, Facebook o Vimeo.');
+  if(enabled && !url) throw new Error('Pega el link del video para poder mostrarlo.');
+  return { enabled, url, title: v('pw-v-title') || 'Conócenos', text: v('pw-v-text') };
+}
+async function pwVideoSave(){ let v; try{ v = pwVideoRead(); }catch(e){ pwMsg('error', e.message); return; } pwBusy(true); const ok = await pwSave('video', v); pwBusy(false); if(!ok) return; pwVideo(); pwMsg('success', v.enabled ? '✔ Guardado. El video ya sale en la página.' : '✔ Guardado, pero está apagado (no se muestra).'); }
+async function pwVideoOff(){ if(!confirm('¿Quitar el video de la página?')) return; pwBusy(true); const ok = await pwDelete('video'); pwBusy(false); if(!ok) return; pwVideo(); pwMsg('success', '✔ El video se quitó de la página.'); }
+
+// ---------- Vista previa en la página real (sin guardar) ----------
+const PW_SITE_URL = 'https://gmaxallinsurance.com/', PW_GEIDY_URL = 'https://geidy.gmaxallinsurance.com/';
+function pwTeamDraft(){
+  const members = Object.assign({}, (PW.settings.team || {}).members || {});
+  PW_TEAM_IDS.forEach(([id]) => { const d = PW_DEFAULTS.team[id]; const get = x => { const el = document.getElementById('pw-t-' + x + '-' + id); return el ? el.value.trim() : ''; }; if(!document.getElementById('pw-t-name-' + id)) return;
+    const m = {}; const name = get('name'), role = get('role'), bio = get('bio'); if(name && name !== d.name) m.name = name; if(role && role !== d.role) m.role = role; if(bio && bio.replace(/\s+/g, ' ') !== d.bio.replace(/\s+/g, ' ')) m.bio = bio; if(PW.tmp && PW.tmp.photos && PW.tmp.photos[id]) m.photo_url = PW.tmp.photos[id];
+    if(Object.keys(m).length) members[id] = m; else delete members[id]; });
+  return { members };
+}
+function pwPreviewFrom(what){
+  const draft = {}; let site = 'agency';
+  try{
+    if(what === 'banner'){ draft.banner = Object.assign(pwBannerRead(), { version: Date.now() }); }
+    else if(what === 'carriers'){ pwCarSync(); draft.carriers = { items: pwCarriersState().items.filter(i => i.name.trim()).map(i => ({ name: i.name.trim(), url: i.url.trim(), logo_url: i.logo_url || '' })) }; }
+    else if(what === 'team'){ draft.team = pwTeamDraft(); }
+    else if(what === 'social'){ draft.social = { items: pwSocRead() }; }
+    else if(what === 'video'){ draft.video = pwVideoRead(); }
+    else if(what === 'geidy'){ draft.geidy = pwGeidyValue(pwSocRead()); site = 'geidy'; }
+  }catch(e){ pwMsg('error', e.message); return; }
+  pwPreviewOpen(site, Object.assign({}, PW.settings, draft));
+}
+function pwPreviewOpen(site, settings){
+  const old = document.getElementById('pw-live'); if(old) old.remove();
+  const base = site === 'geidy' ? PW_GEIDY_URL : PW_SITE_URL, origin = new URL(base).origin;
+  const ov = document.createElement('div'); ov.id = 'pw-live'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Vista previa');
+  ov.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(11,45,110,.72); display:flex; flex-direction:column; align-items:center; padding:12px;';
+  ov.innerHTML = '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:center; background:#fff; border-radius:12px; padding:8px 10px; margin-bottom:10px;">'
+    + '<b style="font-size:13.5px; color:var(--navy); margin-right:6px;">Vista previa (no está guardada)</b>'
+    + '<button type="button" class="pw-pill on" id="pw-live-desk" onclick="pwPreviewSize(\'desk\')">Computadora</button><button type="button" class="pw-pill" id="pw-live-mob" onclick="pwPreviewSize(\'mob\')">Celular</button>'
+    + '<button type="button" class="btn-ghost pw-mini" style="width:auto;" onclick="document.getElementById(\'pw-live\').remove()">Cerrar</button></div>'
+    + '<div id="pw-live-box" style="flex:1; width:100%; max-width:1280px; min-height:0; background:#fff; border-radius:12px; overflow:hidden; transition:max-width .2s;"><iframe id="pw-live-frame" title="Vista previa de la página" style="width:100%; height:100%; border:0; display:block;"></iframe></div>';
+  (document.getElementById('tab-pagina') || document.body).appendChild(ov);
+  const fr = document.getElementById('pw-live-frame');
+  const send = () => { try{ fr.contentWindow.postMessage({ type: 'gmax-preview', settings: JSON.parse(JSON.stringify(settings)) }, '*'); }catch(e){} };
+  const okOrigin = o => o === origin || o === origin.replace('https://', 'https://www.');
+  const onMsg = e => { if(okOrigin(e.origin) && e.source === fr.contentWindow && e.data && e.data.type === 'gmax-preview-ready') send(); };
+  window.addEventListener('message', onMsg);
+  new MutationObserver((m, obs) => { if(!document.getElementById('pw-live')){ window.removeEventListener('message', onMsg); obs.disconnect(); } }).observe(document.body, { childList: true, subtree: true });
+  fr.src = base + '?gmax_preview=1&t=' + Date.now();
+}
+function pwPreviewSize(k){ const b = document.getElementById('pw-live-box'); if(!b) return; b.style.maxWidth = k === 'mob' ? '400px' : '1280px'; document.getElementById('pw-live-desk').classList.toggle('on', k !== 'mob'); document.getElementById('pw-live-mob').classList.toggle('on', k === 'mob'); }
 function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, #tab-pagina input[type=file]').forEach(x => { x.disabled = b; }); }
 // ===== PAGINA-UI-END =====
 
