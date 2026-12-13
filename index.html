@@ -908,6 +908,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         <button class="dash-nav-btn" data-tab="servicefees" id="navServiceFees" onclick="switchTab('servicefees')" style="display:none;"><i class="gi gi-tag" aria-hidden="true"></i>Productos y Service Fees</button>
         <button class="dash-nav-btn" data-tab="tesoreria" id="navTesoreria" onclick="switchTab('tesoreria')" style="display:none;"><i class="gi gi-bank" aria-hidden="true"></i>Tesorería</button>
         <button class="dash-nav-btn" data-tab="comisiones" id="navComisiones" onclick="switchTab('comisiones')" style="display:none;"><i class="gi gi-coins" aria-hidden="true"></i>Comisiones</button>
+        <button class="dash-nav-btn" data-tab="cierre" id="navCierre" onclick="switchTab('cierre')" style="display:none;"><i class="gi gi-check-square" aria-hidden="true"></i>Cierre semanal <span id="navCierreBadge" style="display:none; margin-left:6px; background:#C23B3B; color:#fff; border-radius:99px; padding:1px 8px; font-size:11px; font-weight:800;"></span></button>
         <button class="dash-nav-btn" data-tab="pagina" id="navPagina" onclick="switchTab('pagina')" style="display:none;"><i class="gi gi-globe" aria-hidden="true"></i>Página</button>
         <button class="dash-nav-btn" data-tab="sms" id="navSms" onclick="switchTab('sms')" style="display:none;"><i class="gi gi-sms" aria-hidden="true"></i>SMS</button>
         <button class="dash-nav-btn" data-tab="social" id="navSocial" onclick="switchTab('social')" style="display:none;"><i class="gi gi-share" aria-hidden="true"></i>Redes sociales</button>
@@ -3993,6 +3994,13 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       </section>
 
 <!-- ===== COMMISSIONS-HTML-START ===== -->
+      <section class="dash-tab" id="tab-cierre" style="display:none;">
+        <h2>Cierre semanal</h2>
+        <p class="sub">Cada lunes cierras la semana anterior (lunes a domingo): subes los estados de cuenta del banco, revisas que todo cuadre y queda guardado cuánto entró en comisiones y en fees de la agencia. Mientras haya una semana sin cerrar, el CRM te lo va a recordar.</p>
+        <div id="wc-msg"></div>
+        <div id="wc-body"><div class="dash-card">Cargando…</div></div>
+      </section>
+
       <section class="dash-tab" id="tab-comisiones" style="display:none;">
         <style>
           #tab-comisiones .sub{margin-bottom:6px; font-size:13px;}
@@ -5459,6 +5467,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     placeLibroWrap(tab);
     if(tab === 'comisiones' && typeof cmOpen === 'function') cmOpen();
     if(tab === 'pagina' && typeof pwOpen === 'function') pwOpen();
+    if(tab === 'cierre' && typeof wcOpen === 'function') wcOpen();
     if(tab === 'sms' && typeof saOpen === 'function') saOpen();
     if(tab === 'social' && typeof socOpen === 'function') socOpen();
     if(tab === 'correos' && typeof hmOpen === 'function') hmOpen();
@@ -6032,6 +6041,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     await safeLoad(hmInit, 'Bandeja de correos');
     await safeLoad(loadComisiones, 'Comisiones');
     await safeLoad(loadPagina, 'Página');
+    await safeLoad(loadCierreSemanal, 'Cierre semanal');
     await safeLoad(loadSmsAdmin, 'SMS');
     await safeLoad(loadSocial, 'Redes sociales');
     await safeLoad(loadVidaSalud, 'Vida y Salud');
@@ -24205,6 +24215,190 @@ const PW_PRESETS = [
 function pwE(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function pwMsg(type, text){ const el = document.getElementById('pw-msg'); if(!el) return; el.className = 'msg' + (type ? ' ' + type : ''); el.textContent = text || ''; if(text && type === 'error') el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 function pwIsAdmin(){ return typeof isAdminUser === 'function' && isAdminUser(); }
+
+// ===== WEEKLY-CLOSE-START =====
+// Cierre semanal del dinero (solo super_admin). Revisa con datos reales: estados de cuenta subidos (Bluevine en Tesorería;
+// Checking y Salud en Comisiones), conciliación de Tesorería y movimientos sin clasificar. Guarda el resumen en weekly_closes.
+const WC = { rows: [], missing: false, err: null, week: null, data: null, busy: false, timer: null };
+const WC_TZ = 'America/Chicago', WC_SNOOZE_KEY = 'gmax_wc_snooze_until', WC_SNOOZE_MS = 2 * 3600 * 1000;
+function wcEsc(v){ return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function wcLocalDate(v){ if(!v) return ''; if(/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return String(v); try{ return new Intl.DateTimeFormat('en-CA', { timeZone: WC_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(v)); }catch(e){ return String(v).slice(0, 10); } }
+function wcToday(){ return wcLocalDate(Date.now()); }
+function wcAdd(iso, n){ const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function wcDow(iso){ return new Date(iso + 'T12:00:00Z').getUTCDay(); }
+function wcLastWeek(){ const t = wcToday(), mon = wcAdd(t, -((wcDow(t) + 6) % 7)), start = wcAdd(mon, -7); return { start, end: wcAdd(start, 6) }; }
+function wcLabel(w){ return formatDateUS(w.start) + ' al ' + formatDateUS(w.end); }
+function wcMoney(c){ return '$' + (Number(c || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function wcIn(v, w){ const d = wcLocalDate(v); return d >= w.start && d <= w.end; }
+async function wcLoadCloses(){
+  const r = await sb.from('weekly_closes').select('*').order('week_start', { ascending: false }).limit(104);
+  if(r.error){ WC.missing = /does not exist|schema cache|relation|42P01/i.test(r.error.message); WC.err = r.error.message; WC.rows = []; return false; }
+  WC.rows = r.data || []; WC.missing = false; WC.err = null; return true;
+}
+// Semanas que faltan: desde la siguiente al último cierre hasta la semana pasada (la primera vez, solo la semana pasada).
+function wcPending(){
+  const last = wcLastWeek(), done = new Set(WC.rows.map(r => r.week_start)), latest = WC.rows[0] ? WC.rows[0].week_start : null, out = [];
+  let st = latest ? wcAdd(latest, 7) : last.start, g = 0;
+  while(st <= last.start && g++ < 12){ if(!done.has(st)) out.push({ start: st, end: wcAdd(st, 6) }); st = wcAdd(st, 7); }
+  return out;
+}
+async function loadCierreSemanal(){
+  const nav = document.getElementById('navCierre'); const ok = typeof isSuperAdminUser === 'function' && isSuperAdminUser();
+  if(nav) nav.style.display = ok ? '' : 'none'; if(!ok) return;
+  await wcLoadCloses(); wcReminder();
+  if(!WC.timer) WC.timer = setInterval(() => { if(isSuperAdminUser()) wcReminder(); }, 15 * 60 * 1000);
+}
+// Aviso: barra roja fija arriba + ventana que vuelve cada 2 horas hasta que la semana quede cerrada.
+function wcReminder(){
+  const old = document.getElementById('wc-banner'); if(old) old.remove();
+  const badge = document.getElementById('navCierreBadge');
+  if(WC.missing){ if(badge) badge.style.display = 'none'; return; }
+  const pend = wcPending();
+  if(badge){ badge.textContent = pend.length || ''; badge.style.display = pend.length ? '' : 'none'; }
+  if(!pend.length){ const mo = document.getElementById('wc-modal'); if(mo) mo.remove(); return; }
+  const firstTab = document.querySelector('.dash-tab'); if(!firstTab) return;
+  const txt = pend.length === 1 ? 'Falta el cierre de la semana del ' + wcLabel(pend[0]) + '.' : 'Faltan ' + pend.length + ' cierres semanales (desde la semana del ' + wcLabel(pend[0]) + ').';
+  const bn = document.createElement('div'); bn.id = 'wc-banner'; bn.setAttribute('role', 'alert');
+  bn.style.cssText = 'display:flex; gap:12px; align-items:center; flex-wrap:wrap; background:#FBEAEA; border:1.5px solid #E7A3A3; color:#8A1F1F; border-radius:12px; padding:12px 16px; margin:0 0 16px; font-weight:600;';
+  bn.innerHTML = '<span class="gib bad"><i class="gi gi-alert" aria-hidden="true"></i></span><span style="flex:1; min-width:220px;">' + wcEsc(txt) + ' Sube los estados de cuenta del banco y cierra la semana.</span><button type="button" class="btn-primary" style="width:auto; margin:0; padding:9px 18px; background:#B42C2C;" onclick="switchTab(\'cierre\')">Hacer el cierre</button>';
+  firstTab.parentNode.insertBefore(bn, firstTab);
+  let snooze = 0; try{ snooze = Number(localStorage.getItem(WC_SNOOZE_KEY) || 0); }catch(e){}
+  const onTab = document.getElementById('tab-cierre') && document.getElementById('tab-cierre').style.display === 'block';
+  if(Date.now() < snooze || onTab || document.getElementById('wc-modal')) return;
+  const mo = document.createElement('div'); mo.id = 'wc-modal'; mo.setAttribute('role', 'dialog'); mo.setAttribute('aria-modal', 'true'); mo.setAttribute('aria-labelledby', 'wc-modal-t');
+  mo.style.cssText = 'position:fixed; inset:0; z-index:9000; background:rgba(11,45,110,.55); display:flex; align-items:center; justify-content:center; padding:16px;';
+  mo.innerHTML = '<div style="background:#fff; border-radius:16px; max-width:470px; width:100%; padding:24px; box-shadow:0 24px 60px rgba(0,0,0,.3);">'
+    + '<div style="display:flex; gap:12px; align-items:center; margin-bottom:10px;"><span class="gib bad" style="font-size:22px;"><i class="gi gi-cal" aria-hidden="true"></i></span><h3 id="wc-modal-t" style="margin:0; color:#8A1F1F;">Cierre semanal pendiente</h3></div>'
+    + '<p style="margin:0 0 8px; line-height:1.5;">' + wcEsc(txt) + '</p><p class="sub" style="margin:0 0 16px;">Toma unos 10 minutos: bajas los estados de cuenta de Bluevine (Agency Sweep), Checking ••9139 y Salud ••5206, los subes y revisas el resumen.</p>'
+    + '<div style="display:flex; gap:10px; flex-wrap:wrap;"><button type="button" class="btn-primary" style="width:auto; margin:0; padding:11px 20px;" onclick="document.getElementById(\'wc-modal\').remove(); switchTab(\'cierre\')">Hacerlo ahora</button>'
+    + '<button type="button" class="btn-ghost" style="width:auto; margin:0; padding:11px 16px;" onclick="wcSnooze()">Recordarme en 2 horas</button></div></div>';
+  document.body.appendChild(mo);
+}
+function wcSnooze(){ try{ localStorage.setItem(WC_SNOOZE_KEY, String(Date.now() + WC_SNOOZE_MS)); }catch(e){} const mo = document.getElementById('wc-modal'); if(mo) mo.remove(); }
+function wcMsg(type, text){ const el = document.getElementById('wc-msg'); if(!el) return; el.innerHTML = text ? '<div class="msg ' + (type === 'error' ? 'error' : 'success') + '" style="display:block;">' + wcEsc(text) + '</div>' : ''; }
+
+async function wcOpen(){
+  if(!isSuperAdminUser()) return; wcMsg('', '');
+  const body = document.getElementById('wc-body'); body.innerHTML = '<div class="dash-card">Cargando…</div>';
+  await wcLoadCloses(); wcReminder();
+  if(WC.missing){ body.innerHTML = '<div class="dash-card"><p><b>Falta un paso en Supabase.</b> Corre una vez <code>migracion_cierre_semanal.sql</code> en el SQL Editor y recarga esta página.</p></div>'; return; }
+  if(WC.err){ body.innerHTML = '<div class="dash-card"><p style="color:#B42C2C;">No se pudieron leer los cierres: ' + wcEsc(WC.err) + '</p></div>'; return; }
+  const pend = wcPending();
+  if(!WC.week || !pend.some(p => p.start === WC.week.start)) WC.week = pend[0] || null;
+  await wcRender();
+}
+function wcPick(start){ WC.week = { start, end: wcAdd(start, 6) }; wcRender(); }
+async function wcCollect(w){
+  const out = { errors: [] };
+  // Tesorería (Bluevine Agency Sweep)
+  try{ if(typeof trLoad === 'function'){ await trLoad(true); } }catch(e){ out.errors.push('Tesorería: ' + e.message); }
+  const td = (typeof TR !== 'undefined' && TR.d) ? TR.d : {};
+  out.trError = (typeof TR !== 'undefined') ? TR.error : 'Tesorería no disponible';
+  const sweepImp = (td.imports || []).filter(i => i.account === 'sweep');
+  out.sweepLastImport = sweepImp.length ? sweepImp.map(i => i.imported_at).sort().slice(-1)[0] : null;
+  out.sweepOk = sweepImp.some(i => wcLocalDate(i.imported_at) > w.end);
+  const sweepTx = (td.bankTxns || []).filter(t => (t.account || 'sweep') === 'sweep' && wcIn(t.posted_at, w));
+  out.sweepIn = sweepTx.filter(t => Number(t.amount_cents) > 0).reduce((a, t) => a + Number(t.amount_cents), 0);
+  out.sweepOut = sweepTx.filter(t => Number(t.amount_cents) < 0).reduce((a, t) => a - Number(t.amount_cents), 0);
+  const pos = (typeof TR !== 'undefined') ? TR.pos : null;
+  out.critical = pos ? (pos.exceptions || []).filter(e => e.severity === 'critical') : [];
+  out.blockers = pos ? (pos.blockers || []).filter(b => b.code !== 'not_activated') : [];
+  // Comisiones (Checking ••9139 y Salud ••5206)
+  try{ if(typeof cmLoad === 'function') await cmLoad(); }catch(e){ out.errors.push('Comisiones: ' + e.message); }
+  const cmOk = typeof CM !== 'undefined' && !CM.error;
+  out.cmError = typeof CM !== 'undefined' ? CM.error : 'Comisiones no disponible';
+  const accounts = cmOk ? (CM.accounts || []).filter(a => a.active !== false) : [];
+  out.accounts = accounts.map(a => { const imps = (CM.imports || []).filter(i => i.account_id === a.id); const last = imps.length ? imps.map(i => i.imported_at).sort().slice(-1)[0] : null;
+    const tx = (CM.txns || []).filter(t => t.account_id === a.id && wcIn(t.posted_at, w)); const sum = cat => tx.filter(t => t.category === cat).reduce((x, t) => x + Number(t.amount_cents), 0);
+    return { id: a.id, name: a.name + (a.last4 ? ' ••' + a.last4 : ''), lastImport: last, ok: imps.some(i => wcLocalDate(i.imported_at) > w.end),
+      commission: sum('commission'), fromSweep: sum('agency_fees'), expense: -sum('expense'), ownerDraw: -sum('owner_draw'), unclassified: tx.filter(t => t.category === 'unclassified').length,
+      inTotal: tx.filter(t => Number(t.amount_cents) > 0).reduce((x, t) => x + Number(t.amount_cents), 0), outTotal: tx.filter(t => Number(t.amount_cents) < 0).reduce((x, t) => x - Number(t.amount_cents), 0) }; });
+  // Fees de la agencia cobrados en el CRM esa semana
+  try{
+    const from = wcAdd(w.start, -1) + 'T00:00:00Z', to = wcAdd(w.end, 2) + 'T00:00:00Z';
+    const r = await sb.from('client_transactions').select('service_fee_amount, processing_fee_estimate, created_at, deleted_at').gte('created_at', from).lt('created_at', to);
+    if(r.error) throw new Error(r.error.message);
+    const rows = (r.data || []).filter(t => !t.deleted_at && wcIn(t.created_at, w));
+    out.feesCount = rows.filter(t => Number(t.service_fee_amount) > 0).length;
+    out.fees = Math.round(rows.reduce((a, t) => a + Number(t.service_fee_amount || 0), 0) * 100);
+  }catch(e){ out.errors.push('Fees del CRM: ' + e.message); out.fees = null; }
+  return out;
+}
+function wcRow(ok, title, detail, warn){
+  const tone = ok ? 'ok' : (warn ? 'warn' : 'bad'), icon = ok ? 'check' : (warn ? 'alert' : 'x-circle');
+  return '<div style="display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-top:1px solid var(--line);"><span class="gib ' + tone + '"><i class="gi gi-' + icon + '" aria-hidden="true"></i></span><div style="flex:1; min-width:0;"><div style="font-weight:700;">' + title + '</div><div class="sub" style="margin:2px 0 0;">' + detail + '</div></div></div>';
+}
+async function wcRender(){
+  const body = document.getElementById('wc-body'), pend = wcPending(), w = WC.week;
+  let h = '';
+  if(pend.length){
+    h += '<div class="dash-card"><h4 style="margin:0 0 8px;">Semanas sin cerrar</h4><div style="display:flex; gap:8px; flex-wrap:wrap;">'
+      + pend.map(p => '<button type="button" class="btn-ghost" style="width:auto; margin:0; padding:8px 14px;' + (w && w.start === p.start ? ' border-color:var(--navy); font-weight:800;' : '') + '" onclick="wcPick(\'' + p.start + '\')">' + wcEsc(wcLabel(p)) + '</button>').join('')
+      + '</div><p class="sub" style="margin:8px 0 0;">Cierra primero la más vieja.</p></div>';
+  } else {
+    h += '<div class="dash-card" style="display:flex; gap:12px; align-items:center;"><span class="gib ok"><i class="gi gi-check" aria-hidden="true"></i></span><div><b>Estás al día.</b> El próximo cierre (semana del ' + wcEsc(wcLabel({ start: wcAdd(wcLastWeek().start, 7), end: wcAdd(wcLastWeek().start, 13) })) + ') toca el lunes.</div></div>';
+  }
+  if(w){
+    body.innerHTML = h + '<div class="dash-card">Revisando la semana del ' + wcEsc(wcLabel(w)) + '…</div>' + wcHistoryHtml();
+    const d = await wcCollect(w); WC.data = d;
+    const needNote = d.critical.length > 0 || d.blockers.length > 0 || d.accounts.some(a => a.unclassified > 0);
+    const filesOk = d.sweepOk && d.accounts.length > 0 && d.accounts.every(a => a.ok);
+    let c = '<div class="dash-card"><h4 style="margin:0 0 4px;">Semana del ' + wcEsc(wcLabel(w)) + '</h4><p class="sub" style="margin:0 0 6px;">Para cerrar, los estados de cuenta deben estar subidos <b>después del ' + wcEsc(formatDateUS(w.end)) + '</b> (así incluyen toda la semana). Bluevine deja bajar movimientos hasta el día anterior.</p>';
+    c += wcRow(d.sweepOk, 'Estado de cuenta de Bluevine (Agency Sweep ••7770)', d.trError ? wcEsc(d.trError) : (d.sweepOk ? 'Subido el ' + wcEsc(formatDateUS(wcLocalDate(d.sweepLastImport))) + '.' : (d.sweepLastImport ? 'El último se subió el ' + wcEsc(formatDateUS(wcLocalDate(d.sweepLastImport))) + ': no cubre toda la semana. ' : 'Nunca se ha subido. ') + '<a href="#" onclick="switchTab(\'tesoreria\'); return false;">Ir a Tesorería → Importar CSV</a>'));
+    if(d.cmError) c += wcRow(false, 'Estados de cuenta de Checking y Salud', wcEsc(d.cmError));
+    else if(!d.accounts.length) c += wcRow(false, 'Estados de cuenta de Checking y Salud', 'No hay cuentas registradas en Comisiones.');
+    d.accounts.forEach(a => { c += wcRow(a.ok, 'Estado de cuenta de ' + wcEsc(a.name), a.ok ? 'Subido el ' + wcEsc(formatDateUS(wcLocalDate(a.lastImport))) + '.' : (a.lastImport ? 'El último se subió el ' + wcEsc(formatDateUS(wcLocalDate(a.lastImport))) + ': no cubre toda la semana. ' : 'Nunca se ha subido. ') + '<a href="#" onclick="switchTab(\'comisiones\'); return false;">Ir a Comisiones → Importar</a>'); });
+    const crit = d.critical.length;
+    const avisos = d.blockers.filter(b => b.code !== 'critical_exceptions');
+    c += wcRow(crit === 0 && !avisos.length, 'Conciliación de Tesorería', (crit ? crit + ' problema(s) grave(s) sin resolver: ' + wcEsc(d.critical.slice(0, 3).map(e => e.title || e.message || e.key).join(' · ')) + '. ' : '') + (avisos.length ? 'Tesorería avisa: ' + wcEsc(avisos.map(b => b.message).join(' ')) + ' ' : '') + (crit || avisos.length ? 'Revísalo en Tesorería, o explica abajo por qué cierras así.' : 'Todo cuadra: sin problemas ni avisos.'), true);
+    const unc = d.accounts.reduce((a, x) => a + x.unclassified, 0);
+    c += wcRow(unc === 0, 'Movimientos sin clasificar en Comisiones', unc ? unc + ' movimiento(s) de esta semana sin clasificar. Clasifícalos en Comisiones → Por clasificar para que el resumen sea exacto, o explica abajo.' : 'Todo clasificado.', true);
+    c += '</div>';
+    const comm = d.accounts.reduce((a, x) => a + x.commission, 0), fromSweep = d.accounts.reduce((a, x) => a + x.fromSweep, 0), exp = d.accounts.reduce((a, x) => a + x.expense, 0), draw = d.accounts.reduce((a, x) => a + x.ownerDraw, 0);
+    const tile = (label, v, sub) => '<div style="background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px;"><div class="sub" style="margin:0;">' + label + '</div><div style="font-size:22px; font-weight:800; color:var(--navy);">' + v + '</div>' + (sub ? '<div class="sub" style="margin:2px 0 0; font-size:12px;">' + sub + '</div>' : '') + '</div>';
+    c += '<div class="dash-card"><h4 style="margin:0 0 10px;">Cuánto entró esa semana</h4><div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;">'
+      + tile('Comisiones recibidas', wcMoney(comm), d.accounts.map(a => wcEsc(a.name) + ': ' + wcMoney(a.commission)).join(' · '))
+      + tile('Fees de la agencia cobrados (CRM)', d.fees === null ? '—' : wcMoney(d.fees), d.fees === null ? 'No se pudo leer' : (d.feesCount || 0) + ' cobro(s) con service fee')
+      + tile('Depósitos en Agency Sweep', wcMoney(d.sweepIn), 'Salidas: ' + wcMoney(d.sweepOut))
+      + tile('Pasado de Sweep a Checking', wcMoney(fromSweep), 'Fees que ya movieron a tu cuenta')
+      + tile('Gastos operativos', wcMoney(exp), '')
+      + tile('Retirado a tu cuenta personal', wcMoney(draw), '')
+      + '</div><p class="sub" style="margin:10px 0 0;">Las comisiones salen de lo que clasificaste como «comisión» en Comisiones. Si falta clasificar algo, este número puede quedar corto.</p></div>';
+    c += '<div class="dash-card"><div class="form-row"><label for="wc-note">Nota del cierre' + (needNote ? ' <span style="color:#B42C2C;">(obligatoria: hay pendientes)</span>' : ' (opcional)') + '</label><textarea id="wc-note" rows="3" maxlength="2000" placeholder="Qué quedó pendiente y por qué cierras así"></textarea></div>'
+      + (filesOk ? '' : '<p style="color:#B42C2C; font-weight:600; margin:0 0 10px;">No se puede cerrar todavía: falta subir los estados de cuenta marcados en rojo.</p>')
+      + '<button type="button" class="btn-primary" style="width:auto; margin:0; padding:12px 24px;" ' + (filesOk ? '' : 'disabled ') + 'onclick="wcClose(' + (needNote ? 'true' : 'false') + ')">Cerrar la semana del ' + wcEsc(wcLabel(w)) + '</button></div>';
+    h += c;
+  }
+  body.innerHTML = h + wcHistoryHtml();
+}
+function wcHistoryHtml(){
+  if(!WC.rows.length) return '';
+  return '<div class="dash-card"><h4 style="margin:0 0 8px;">Cierres anteriores</h4><div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Semana</th><th>Comisiones</th><th>Fees agencia</th><th>Depósitos Sweep</th><th>Gastos</th><th>Cerrado</th><th></th></tr></thead><tbody>'
+    + WC.rows.slice(0, 26).map(r => { const s = r.summary || {}; return '<tr><td>' + wcEsc(wcLabel({ start: r.week_start, end: r.week_end })) + (r.note ? ' <span title="' + wcEsc(r.note) + '" class="gi gi-edit warn" aria-label="Cerrado con nota"></span>' : '') + '</td><td>' + wcMoney(s.commission) + '</td><td>' + (s.fees === null || s.fees === undefined ? '—' : wcMoney(s.fees)) + '</td><td>' + wcMoney(s.sweepIn) + '</td><td>' + wcMoney(s.expense) + '</td><td>' + wcEsc(formatDateUS(wcLocalDate(r.closed_at))) + (r.closed_by_name ? ' · ' + wcEsc(r.closed_by_name) : '') + '</td><td><button type="button" class="btn-ghost pw-mini" style="width:auto; margin:0; padding:5px 10px; color:#B42C2C;" onclick="wcReopen(\'' + r.week_start + '\')">Rehacer</button></td></tr>'; }).join('')
+    + '</tbody></table></div></div>';
+}
+async function wcClose(needNote){
+  const w = WC.week, d = WC.data; if(!w || !d || WC.busy) return;
+  const note = (document.getElementById('wc-note').value || '').trim();
+  if(needNote && note.length < 15){ wcMsg('error', 'Escribe en la nota (mínimo 15 letras) qué quedó pendiente y por qué cierras así.'); document.getElementById('wc-note').focus(); return; }
+  if(!(d.sweepOk && d.accounts.length && d.accounts.every(a => a.ok))){ wcMsg('error', 'Falta subir estados de cuenta.'); return; }
+  const sum = k => d.accounts.reduce((a, x) => a + (x[k] || 0), 0);
+  const summary = { commission: sum('commission'), fromSweep: sum('fromSweep'), expense: sum('expense'), ownerDraw: sum('ownerDraw'), fees: d.fees, feesCount: d.feesCount || 0, sweepIn: d.sweepIn, sweepOut: d.sweepOut,
+    byAccount: d.accounts.map(a => ({ name: a.name, commission: a.commission, inTotal: a.inTotal, outTotal: a.outTotal })) };
+  const checks = { sweepLastImport: d.sweepLastImport, accounts: d.accounts.map(a => ({ name: a.name, lastImport: a.lastImport })), criticalExceptions: d.critical.length, treasuryWarnings: d.blockers.map(b => b.code), unclassified: sum('unclassified') };
+  WC.busy = true;
+  const r = await sb.from('weekly_closes').insert({ week_start: w.start, week_end: w.end, summary, checks, note: note || null, closed_by: currentProfile && currentProfile.id, closed_by_name: currentProfile && currentProfile.full_name || null });
+  WC.busy = false;
+  if(r.error){ wcMsg('error', /duplicate|unique/i.test(r.error.message) ? 'Esa semana ya estaba cerrada.' : 'No se pudo guardar el cierre: ' + r.error.message); return; }
+  WC.week = null; await wcOpen(); wcMsg('success', '✔ Semana del ' + wcLabel(w) + ' cerrada. Comisiones: ' + wcMoney(summary.commission) + '.');
+}
+async function wcReopen(start){
+  if(!confirm('¿Borrar el cierre de la semana del ' + wcLabel({ start, end: wcAdd(start, 6) }) + ' para volver a hacerlo? Lo que se guardó de esa semana se pierde.')) return;
+  const r = await sb.from('weekly_closes').delete().eq('week_start', start);
+  if(r.error){ wcMsg('error', 'No se pudo borrar: ' + r.error.message); return; }
+  WC.week = { start, end: wcAdd(start, 6) }; await wcLoadCloses(); wcReminder(); await wcRender(); wcMsg('success', 'Listo, vuelve a hacer el cierre de esa semana.');
+}
+// ===== WEEKLY-CLOSE-END =====
 async function loadPagina(){ const b = document.getElementById('navPagina'); if(b) b.style.display = pwIsAdmin() ? '' : 'none'; }
 
 // ---------- Fechas / rangos ----------
