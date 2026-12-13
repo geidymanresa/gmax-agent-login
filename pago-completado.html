@@ -14,10 +14,27 @@
   .en { color:#6b7a8d; font-size:14px; border-top:1px solid #e3e8ef; margin-top:18px; padding-top:14px; }
   small { color:#6b7a8d; }
 </style>
+<style id="gi-icons">
+/* ===== GI-ICONS-START (librería de íconos GMAX; generada por icons.py, no editar a mano) ===== */
+.gi{display:inline-block; width:1.15em; height:1.15em; vertical-align:-0.2em; flex:none; background-color:currentColor; -webkit-mask:var(--gi) center/contain no-repeat; mask:var(--gi) center/contain no-repeat;}
+.gi.thin, .dash-nav .gi, .vs-navbtn .gi{-webkit-mask-image:var(--git); mask-image:var(--git);}
+.gi + .gi-sp, .gi-l{margin-right:.5em;}
+/* Estilo C: cuadrito de color (avisos, tarjetas) */
+.gib{display:inline-flex; align-items:center; justify-content:center; width:2em; height:2em; border-radius:.6em; flex:none; vertical-align:middle; background:#EAF0FA; color:var(--navy,#0B2D6E);}
+.gib > .gi{width:1.1em; height:1.1em; vertical-align:0;}
+.gib.ok{background:#E7F5EE; color:#177A54;} .gib.warn{background:#FDF3E1; color:#A8620A;} .gib.bad{background:#FBEAEA; color:#B42C2C;} .gib.money{background:#FBF4E4; color:#8A5A00;} .gib.base{background:#EAF0FA; color:#0B2D6E;} .gib.vs{background:#F6E9F0; color:#6B1D45;}
+/* Estilo C sin cuadrito (botones y tablas): solo el color */
+.gi.ok{color:#177A54;} .gi.warn{color:#A8620A;} .gi.bad{color:#B42C2C;} .gi.money{color:#8A5A00;} .gi.base{color:#0B2D6E;} .gi.vs{color:#6B1D45;}
+.dash-nav .dash-nav-btn{position:relative; padding-left:44px;} .dash-nav .gi{position:absolute; left:14px; top:calc(50% - 9px); width:18px; height:18px; margin:0;}
+.gi-check{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); --git:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");}
+.gi-info{--gi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E"); --git:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");}
+/* ===== GI-ICONS-END ===== */
+.icon .gib{font-size:30px;}
+</style>
 </head>
 <body>
 <div class="box">
-  <div class="icon" id="icon">✅</div>
+  <div class="icon" id="icon"><span class="gib ok"><i class="gi gi-check" aria-hidden="true"></i></span></div>
   <h1 id="t-es">¡Gracias! Recibimos su pago</h1>
   <p id="p-es">Si pagó con tarjeta, ya quedó registrado. Si pagó con su cuenta bancaria, el banco puede tardar de 3 a 5 días hábiles en confirmarlo; nosotros lo veremos apenas llegue.</p>
   <p class="en"><strong id="t-en">Thank you! We received your payment.</strong><br><span id="p-en">Card payments are recorded right away. Bank-account payments can take 3–5 business days to clear.</span></p>
@@ -27,7 +44,7 @@
   // Si el cliente canceló desde la pantalla de pago, el mensaje cambia (el link sigue sirviendo hasta que venza)
   try {
     if (new URLSearchParams(location.search).get('status') === 'cancelled') {
-      document.getElementById('icon').textContent = 'ℹ️';
+      document.getElementById('icon').innerHTML = '<span class="gib base"><i class="gi gi-info" aria-hidden="true"></i></span>';
       document.getElementById('t-es').textContent = 'No se completó el pago';
       document.getElementById('p-es').textContent = 'No se le cobró nada. Si todavía quiere pagar, vuelva a abrir el link que le enviamos por correo (sirve por 24 horas) o llámenos.';
       document.getElementById('t-en').textContent = 'The payment was not completed.';
