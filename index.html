@@ -2255,6 +2255,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
               <button class="btn-primary vsx-newpol" id="cd-newPolicyBtn" style="width:auto; padding:10px 18px; display:none;" onclick="vsxNewPolicyDialog()">+ Nueva póliza</button>
               <button class="btn-primary vsx-pc-only" id="cd-newTxBtn" style="width:auto; padding:10px 18px;" onclick="toggleNewTransaction()">+ Nueva Transacción</button>
               <button class="btn-primary support-only" id="cd-transferBtn" style="width:auto; padding:10px 18px;" onclick="openTransferDialog()">↪ Transferir a un agente</button>
+              <button class="btn-ghost" id="cd-reviewBtn" style="width:auto; padding:10px 18px; margin:0;" onclick="rvAskOpen()"><i class="gi gi-star" aria-hidden="true"></i> Pedir reseña</button>
               <button class="btn-primary" id="cd-editBtn" style="width:auto; padding:10px 18px;" onclick="toggleEditClient()">Editar</button>
               <button class="btn-ghost" id="cd-deleteBtn" style="width:auto; padding:10px 18px; display:none; color:#c0392b; border-color:#c0392b;" onclick="deleteCurrentClient()">Eliminar cliente</button>
             </div>
@@ -8256,6 +8257,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   });
 
   function fillClientDetail(c){
+    window.RV_CLIENT = c;
     currentClientEmail = c.email || '';
     document.getElementById('cd-nombre').textContent = c.full_name;
     document.getElementById('cd-subtitulo').textContent = c.email || c.phone || 'Sin datos de contacto';
@@ -24222,7 +24224,7 @@ function lhFilterOptionsHtml(){ return '<optgroup label="Vida y Salud">' + LH_PR
 // Pestaña «Página»: visitas a la página pública + editor del contenido (aviso festivo, aseguradoras, equipo).
 const PW_DEFAULTS = {"team": {"geidy": {"name": "Geidy Manresa", "role": "Founder & Chief Executive Officer (CEO)", "bio": "Geidy Manresa es la fundadora y Chief Executive Officer (CEO) de GMAX All Insurance, una agencia independiente con sede en Texas dedicada a ofrecer soluciones de seguros para individuos, familias y empresas. Desde la creación de la compañía, ha liderado su crecimiento con una visión centrada en la innovación, la excelencia operativa y el compromiso de brindar una experiencia moderna y transparente a cada cliente.\n\nComo CEO, Geidy supervisa la estrategia, el desarrollo comercial y la expansión de la agencia, estableciendo alianzas con aseguradoras líderes del mercado y desarrollando procesos que permiten ofrecer un servicio ágil, eficiente y de alto nivel. Su enfoque combina tecnología, capacitación continua y una cultura organizacional basada en la confianza, la integridad y la mejora constante.\n\nBajo su liderazgo, GMAX All Insurance continúa ampliando su presencia en Texas mientras impulsa nuevos proyectos orientados a fortalecer la educación financiera y profesional dentro de la industria de los seguros, con el objetivo de crear oportunidades tanto para clientes como para futuros agentes.\n\nSu visión es convertir a GMAX All Insurance en una de las agencias independientes de mayor crecimiento en el estado, reconocida por su innovación, liderazgo y compromiso con la comunidad a la que sirve."}, "margelys": {"name": "Margelys Molerio", "role": "Executive Director | Licensed Insurance Agent", "bio": "Como inmigrante cubana y Agente de Seguros Licenciada en el estado de Texas, Margelys Molerio ha dedicado su carrera a brindar tranquilidad y protección a las familias y pequeños negocios de la comunidad hispana. Su compromiso va más allá de ofrecer una póliza: se enfoca en comprender las necesidades de cada cliente para ayudarle a encontrar la cobertura adecuada con honestidad, transparencia y atención personalizada.\n\nReconocida por su profesionalismo y vocación de servicio, Margelys cree que la confianza se construye a través de un acompañamiento cercano antes, durante y después de cada proceso."}}, "carriers": ["GEICO", "National General", "Kemper", "ERGO Next Insurance", "Burns & Wilcox", "Wellington Insurance Group", "Wright Flood", "Commonwealth Casualty", "Bamboo Insurance", "Venture General Agency", "Attune", "Coterie", "Y muchas más"]};
 const PW = { view: 'visitas', range: '30d', from: '', to: '', stats: null, settings: {}, settingsLoaded: false, busy: false, tmp: null };
-const PW_VIEWS = [['visitas', 'Visitas'], ['aviso', 'Aviso o imagen festiva'], ['aseguradoras', 'Aseguradoras'], ['equipo', 'Equipo'], ['redes', 'Redes sociales'], ['video', 'Video'], ['mipagina', 'Mi página personal']];
+const PW_VIEWS = [['visitas', 'Visitas'], ['aviso', 'Aviso o imagen festiva'], ['aseguradoras', 'Aseguradoras'], ['equipo', 'Equipo'], ['redes', 'Redes sociales'], ['video', 'Video'], ['resenas', 'Reseñas y mapa'], ['mipagina', 'Mi página personal']];
 const PW_PRESETS = [
   { k: 'halloween', label: '🎃 Halloween', title: '¡Feliz Halloween!', text: 'Que esta noche solo se asusten con los disfraces, no con el precio de su seguro. De parte de todo el equipo de GMAX All Insurance.' },
   { k: 'gracias', label: '🦃 Acción de Gracias', title: 'Feliz Día de Acción de Gracias', text: 'Gracias por confiar en nosotros. Que lo pasen en familia. Estaremos cerrados el día feriado.' },
@@ -24512,7 +24514,7 @@ async function pwOpen(){
 function pwRenderViews(){ const el = document.getElementById('pw-views'); if(el) el.innerHTML = PW_VIEWS.map(v => '<button type="button" class="pw-pill' + (v[0] === PW.view ? ' on' : '') + '" onclick="pwShow(\'' + v[0] + '\')">' + v[1] + '</button>').join(''); }
 async function pwShow(v){
   PW.view = v; pwRenderViews(); pwMsg('', '');
-  if(v === 'visitas') return pwVisitas(); if(v === 'aviso') return pwAviso(); if(v === 'aseguradoras') return pwCarriers(); if(v === 'equipo') return pwTeam(); if(v === 'redes') return pwSocial('agency'); if(v === 'video') return pwVideo(); if(v === 'mipagina') return pwSocial('geidy');
+  if(v === 'visitas') return pwVisitas(); if(v === 'aviso') return pwAviso(); if(v === 'aseguradoras') return pwCarriers(); if(v === 'equipo') return pwTeam(); if(v === 'redes') return pwSocial('agency'); if(v === 'video') return pwVideo(); if(v === 'resenas') return pwReviews(); if(v === 'mipagina') return pwSocial('geidy');
 }
 async function pwLoadSettings(){
   const r = await sb.from('site_settings').select('key,value,updated_at');
@@ -24837,6 +24839,7 @@ function pwPreviewFrom(what){
     else if(what === 'team'){ draft.team = pwTeamDraft(); }
     else if(what === 'social'){ draft.social = { items: pwSocRead() }; }
     else if(what === 'video'){ draft.video = pwVideoRead(); }
+    else if(what === 'reviews'){ draft.reviews = pwRevRead(); }
     else if(what === 'geidy'){ draft.geidy = pwGeidyValue(pwSocRead()); site = 'geidy'; }
   }catch(e){ pwMsg('error', e.message); return; }
   pwPreviewOpen(site, Object.assign({}, PW.settings, draft));
@@ -24861,6 +24864,163 @@ function pwPreviewOpen(site, settings){
   fr.src = base + '?gmax_preview=1&t=' + Date.now();
 }
 function pwPreviewSize(k){ const b = document.getElementById('pw-live-box'); if(!b) return; b.style.maxWidth = k === 'mob' ? '400px' : '1280px'; document.getElementById('pw-live-desk').classList.toggle('on', k !== 'mob'); document.getElementById('pw-live-mob').classList.toggle('on', k === 'mob'); }
+
+
+// ---------- Pedir reseña de Google a un cliente ----------
+const RV_ASK_TAG = 'Se le pidió una reseña de Google';
+function rvEsc(t){ return String(t === null || t === undefined ? '' : t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function rvDigits(p){ let d = String(p || '').replace(/\D/g, ''); if(d.length === 11 && d[0] === '1') d = d.slice(1); return d.length === 10 ? d : ''; }
+function rvAskText(c, link, lang){
+  const first = String(c.first_name || (c.full_name || '').split(' ')[0] || '').trim(), me = String((currentProfile && currentProfile.full_name) || '').split(' ')[0] || 'GMAX';
+  return lang === 'en'
+    ? 'Hi' + (first ? ' ' + first : '') + ', thank you for trusting GMAX All Insurance. Would you help us with a Google review about your experience with us? It takes less than a minute: ' + link + '\n\nThank you, ' + me + '.'
+    : 'Hola' + (first ? ' ' + first : '') + ', gracias por confiar en GMAX All Insurance. ¿Nos ayudas con una reseña en Google contando cómo fue tu experiencia con nosotros? Toma menos de un minuto: ' + link + '\n\nGracias, ' + me + '.';
+}
+async function rvAskOpen(){
+  const c = window.RV_CLIENT; if(!c) return; const old = document.getElementById('rv-ask'); if(old) old.remove();
+  const ov = document.createElement('div'); ov.id = 'rv-ask'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Pedir reseña');
+  ov.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(11,45,110,.55); display:flex; align-items:center; justify-content:center; padding:16px;';
+  ov.innerHTML = '<div class="dash-card" style="max-width:560px; width:100%; max-height:92vh; overflow:auto; margin:0;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><h3 style="margin:0;">Pedir reseña en Google</h3><button type="button" class="btn-ghost pw-mini" style="width:auto; margin:0; padding:6px 12px;" onclick="document.getElementById(\'rv-ask\').remove()">Cerrar</button></div><div id="rv-ask-body"><p class="sub">Cargando…</p></div></div>';
+  ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); }); document.body.appendChild(ov);
+  const [cfg, last] = await Promise.all([
+    sb.from('site_settings').select('value').eq('key', 'reviews').maybeSingle().then(r => r.data && r.data.value || null, () => null),
+    sb.from('client_notes').select('created_at,note').eq('client_id', c.id).ilike('note', RV_ASK_TAG + '%').order('created_at', { ascending: false }).limit(1).then(r => (r.data || [])[0] || null, () => null)
+  ]);
+  const body = document.getElementById('rv-ask-body'); if(!body) return;
+  const link = cfg && rvUrlOk(cfg.review_url) ? cfg.review_url : '';
+  if(!link){ body.innerHTML = '<p>Todavía no está puesto el link para escribir reseñas.</p><p class="sub">' + (pwIsAdmin() ? 'Ponlo en <b>Página → Reseñas y mapa</b> y vuelve aquí.' : 'Pídele a la administradora que lo ponga en Página → Reseñas y mapa.') + '</p>'; return; }
+  const lang = c.preferred_language === 'en' ? 'en' : 'es', ph = rvDigits(c.phone), em = String(c.email || '').trim();
+  body.innerHTML = (last ? '<p style="background:#FFF8E8; border:1px solid #EFAF3E; border-radius:10px; padding:8px 12px; margin:10px 0;">Ya se le pidió el ' + rvEsc(new Date(last.created_at).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'America/Chicago' })) + '. Si no la dejó, un solo recordatorio está bien; más de eso molesta.</p>' : '')
+    + '<p class="sub" style="margin:10px 0 6px;">Mensaje en ' + (lang === 'en' ? 'inglés' : 'español') + ' (su idioma preferido). Puedes cambiarlo antes de enviar.</p>'
+    + '<textarea id="rv-ask-text" rows="6" style="width:100%; padding:12px; border:1.5px solid var(--line); border-radius:10px; font-family:inherit;">' + rvEsc(rvAskText(c, link, lang)) + '</textarea>'
+    + '<div class="pw-row" style="margin-top:12px; gap:8px;">'
+    + (ph ? '<button type="button" class="btn-primary" style="width:auto; margin:0; padding:10px 16px;" onclick="rvAskSend(\'whatsapp\')">WhatsApp</button><button type="button" class="btn-ghost" style="width:auto; margin:0; padding:10px 16px;" onclick="rvAskSend(\'sms\')">Mensaje de texto</button>' : '')
+    + (em ? '<button type="button" class="btn-ghost" style="width:auto; margin:0; padding:10px 16px;" onclick="rvAskSend(\'email\')">Correo</button>' : '')
+    + '<button type="button" class="btn-ghost" style="width:auto; margin:0; padding:10px 16px;" onclick="rvAskSend(\'copy\')">Copiar</button></div>'
+    + (ph ? '' : '<p class="sub" style="margin:8px 0 0;">No tiene un teléfono de 10 dígitos guardado: corrígelo en «Editar» para poder mandarlo por WhatsApp o texto.</p>')
+    + '<p class="sub" style="margin:12px 0 0;">Pídesela a todos tus clientes, no solo a los que crees contentos, y nunca a cambio de nada (descuento, regalo o rifa): Google lo prohíbe y puede quitar las reseñas. Al enviar se anota en las notas del cliente.</p>'
+    + '<div class="msg" id="rv-ask-msg" style="margin-top:8px;"></div>';
+}
+async function rvAskSend(how){
+  const c = window.RV_CLIENT, t = (document.getElementById('rv-ask-text') || {}).value || ''; if(!c || !t.trim()) return;
+  const ph = rvDigits(c.phone), msg = document.getElementById('rv-ask-msg');
+  if(how === 'whatsapp') window.open('https://wa.me/1' + ph + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  else if(how === 'sms') location.href = 'sms:+1' + ph + '?&body=' + encodeURIComponent(t);
+  else if(how === 'email') location.href = 'mailto:' + encodeURIComponent(String(c.email || '').trim()) + '?subject=' + encodeURIComponent(c.preferred_language === 'en' ? 'Your opinion matters to us' : 'Tu opinión nos importa') + '&body=' + encodeURIComponent(t);
+  else { try{ await navigator.clipboard.writeText(t); }catch(e){ const ta = document.getElementById('rv-ask-text'); ta.select(); document.execCommand('copy'); } }
+  const label = { whatsapp: 'por WhatsApp', sms: 'por mensaje de texto', email: 'por correo', copy: '(mensaje copiado para enviarlo aparte)' }[how];
+  try{
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await sb.from('client_notes').insert({ client_id: c.id, author_id: session.user.id, author_name: currentProfile ? currentProfile.full_name : session.user.email, note: RV_ASK_TAG + ' ' + label + '.' });
+    if(r.error) throw new Error(r.error.message);
+    if(typeof loadClientNotes === 'function' && typeof currentClientId !== 'undefined' && currentClientId === c.id) loadClientNotes(c.id);
+    if(msg){ msg.className = 'msg success'; msg.textContent = how === 'copy' ? '✔ Copiado. Pégalo donde le escribas.' : '✔ Listo. Quedó anotado en sus notas.'; }
+  }catch(e){ if(msg){ msg.className = 'msg error'; msg.textContent = 'Se abrió el mensaje, pero no se pudo anotar en las notas: ' + e.message; } }
+}
+// ---------- Reseñas de Google y mapa ----------
+const RV_GOOGLE = /^https:\/\/(?:g\.page|search\.google\.com|(?:www\.)?google\.com|maps\.app\.goo\.gl|goo\.gl|maps\.google\.com|g\.co)\//i;
+function rvUrlOk(u){ return RV_GOOGLE.test(String(u || '').trim()); }
+function rvIsWriteLink(u){ return /\/review\b|writereview|placeid=/i.test(String(u || '')); }
+function rvMapFromCode(code){
+  code = String(code || '').trim(); if(!code) return '';
+  const m = /src\s*=\s*["']([^"']+)["']/i.exec(code); const u = (m ? m[1] : code).replace(/&amp;/g, '&').trim();
+  if(/^https:\/\/(?:www\.)?google\.com\/maps\/embed\?pb=[\w!.%*:-]+$/i.test(u) || /^https:\/\/(?:www\.|maps\.)?google\.com\/maps\?[^"'<>\s]*output=embed[^"'<>\s]*$/i.test(u)) return u;
+  return null;
+}
+function pwReviews(){
+  if(PW.loadErr && pwMissing(PW.loadErr)) return pwNeedMigration();
+  const r = PW.settings.reviews || {};
+  PW.tmp = { kind: 'reviews', items: (Array.isArray(r.items) ? r.items : []).map(x => ({ name: x.name || '', stars: x.stars || 5, date: x.date || '', text: x.text || '' })) };
+  const steps = (t, l) => '<details style="margin:8px 0;"><summary style="cursor:pointer; font-weight:700; color:var(--navy);">' + t + '</summary><ol style="margin:8px 0 0 18px; line-height:1.6; color:var(--slate);">' + l.map(x => '<li>' + x + '</li>').join('') + '</ol></details>';
+  document.getElementById('pw-body').innerHTML =
+    '<div class="dash-card"><h4 style="margin:0 0 6px;">Dónde sacar cada link</h4><p class="sub" style="margin:0 0 4px;">Solo se hace una vez. Entra con la cuenta de Google que administra el perfil de GMAX.</p>'
+    + steps('Link para que el cliente escriba la reseña', ['En Google, busca <b>GMAX All Insurance</b> (o entra a business.google.com). Te sale el panel de tu negocio.', 'Toca <b>Pedir reseñas</b> (en inglés: «Ask for reviews»).', 'Toca <b>Copiar enlace</b>. Empieza con <b>https://g.page/r/</b>… Pégalo abajo.'])
+    + steps('Código del mapa', ['Abre Google Maps y busca <b>GMAX All Insurance</b>. Abre tu negocio (el pin con tu nombre, no la dirección suelta).', 'Toca <b>Compartir</b> → pestaña <b>Insertar un mapa</b>.', 'Toca <b>Copiar HTML</b> y pégalo completo abajo. Desde el celular esa opción no sale: hazlo en la computadora.'])
+    + steps('Link de tu perfil («Ver todas en Google» y «Cómo llegar»)', ['En Google Maps, en tu negocio, toca <b>Compartir</b> → <b>Copiar vínculo</b>. Empieza con https://maps.app.goo.gl/…'])
+    + '</div>'
+    + '<div class="dash-card"><h4 style="margin:0 0 10px;">Links</h4>'
+    + '<div class="form-row"><label>Link para escribir reseña</label><input type="text" id="pw-rv-write" placeholder="https://g.page/r/…/review" value="' + pwE(r.review_url || '') + '" oninput="pwRevCheck()"><p class="sub" id="pw-rv-write-chk" style="margin-top:6px;"></p></div>'
+    + '<div class="form-row"><label>Link de tu perfil en Google Maps</label><input type="text" id="pw-rv-maps" placeholder="https://maps.app.goo.gl/…" value="' + pwE(r.maps_url || '') + '" oninput="pwRevCheck()"><p class="sub" id="pw-rv-maps-chk" style="margin-top:6px;"></p></div>'
+    + '<div class="form-row"><label>Código del mapa (Insertar un mapa → Copiar HTML)</label><textarea id="pw-rv-map" rows="3" placeholder="&lt;iframe src=&quot;https://www.google.com/maps/embed?pb=…&quot; …&gt;&lt;/iframe&gt;" oninput="pwRevCheck()">' + pwE(r.map_src || '') + '</textarea><p class="sub" id="pw-rv-map-chk" style="margin-top:6px;"></p><div id="pw-rv-map-prev"></div></div>'
+    + '</div>'
+    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Calificación que se muestra</h4><p class="sub">Copia lo que dice Google en tu perfil (por ejemplo 4.9 y 37 reseñas). Déjalo vacío si todavía tienes pocas reseñas: la página invita a escribir una en vez de mostrar el número. Actualízalo cuando cambie: un número viejo en tu página es información falsa.</p>'
+    + '<div class="pw-grid"><div class="form-row"><label>Estrellas (1 a 5)</label><input type="text" id="pw-rv-rating" inputmode="decimal" maxlength="3" placeholder="4.9" value="' + pwE(r.rating || '') + '"></div><div class="form-row"><label>Cantidad de reseñas</label><input type="text" id="pw-rv-count" inputmode="numeric" maxlength="5" placeholder="37" value="' + pwE(r.count || '') + '"></div></div></div>'
+    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Reseñas destacadas (hasta 6)</h4><p class="sub">Copia reseñas reales de tu perfil de Google, palabra por palabra, con el nombre como sale allá. No las corrijas, no las resumas y no escribas reseñas tú: publicar reseñas inventadas o cambiadas está prohibido por la FTC (multas por cada una) y Google puede castigar el perfil.</p><div id="pw-rv-items"></div></div>'
+    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Código QR para pedir reseñas</h4><p class="sub">Imprímelo y ponlo en el escritorio o en la puerta. El cliente lo escanea con la cámara y le abre la ventana para escribir la reseña.</p><div id="pw-rv-qr"></div></div>'
+    + '<div class="pw-row" style="margin-top:4px;"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwRevSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'reviews\')">Vista previa</button>'
+    + (PW.settings.reviews ? '<button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwRevReset()">Borrar todo</button>' : '') + '</div>';
+  pwRevItemsDraw(); pwRevCheck();
+}
+function pwRevItemsDraw(){
+  const st = PW.tmp, box = document.getElementById('pw-rv-items'); if(!box) return;
+  box.innerHTML = st.items.map((it, n) => '<div class="pw-item"><div class="pw-grid"><div class="form-row"><label>Nombre (como sale en Google)</label><input type="text" class="pw-rv-name" data-n="' + n + '" maxlength="60" value="' + pwE(it.name) + '"></div>'
+      + '<div class="form-row"><label>Estrellas</label><select class="pw-rv-stars" data-n="' + n + '" style="padding:10px; border:1.5px solid var(--line); border-radius:10px;">' + [5, 4, 3, 2, 1].map(k => '<option value="' + k + '"' + (+it.stars === k ? ' selected' : '') + '>' + k + ' de 5</option>').join('') + '</select></div>'
+      + '<div class="form-row"><label>Fecha (opcional)</label><input type="text" class="pw-rv-date" data-n="' + n + '" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this)" value="' + pwE(formatDateUS(it.date)) + '"></div></div>'
+      + '<div class="form-row"><label>Lo que escribió</label><textarea class="pw-rv-text" data-n="' + n + '" rows="3" maxlength="900">' + pwE(it.text) + '</textarea></div>'
+      + '<div class="pw-row"><button type="button" class="btn-ghost pw-mini" onclick="pwRevMove(' + n + ',-1)"' + (n === 0 ? ' disabled' : '') + ' aria-label="Subir">▲</button><button type="button" class="btn-ghost pw-mini" onclick="pwRevMove(' + n + ',1)"' + (n === st.items.length - 1 ? ' disabled' : '') + ' aria-label="Bajar">▼</button><button type="button" class="btn-ghost pw-mini" style="color:#B42C2C;" onclick="pwRevDel(' + n + ')">Quitar</button></div></div>').join('')
+    + (st.items.length ? '' : '<p class="sub">Sin reseñas destacadas: la página muestra solo la calificación y los botones.</p>')
+    + (st.items.length < 6 ? '<div class="pw-row" style="margin-top:10px;"><button type="button" class="btn-ghost pw-mini" onclick="pwRevAdd()">+ Agregar reseña</button></div>' : '');
+}
+function pwRevSync(){ const st = PW.tmp; if(!st || st.kind !== 'reviews') return; const f = (c, k, fn) => document.querySelectorAll(c).forEach(i => { st.items[+i.dataset.n][k] = fn ? fn(i.value) : i.value; });
+  f('.pw-rv-name', 'name'); f('.pw-rv-stars', 'stars', v => +v); f('.pw-rv-text', 'text'); document.querySelectorAll('.pw-rv-date').forEach(i => { st.items[+i.dataset.n].dateText = i.value; st.items[+i.dataset.n].date = mmddyyyyToISO(i.value.trim()) || ''; }); }
+function pwRevAdd(){ pwRevSync(); PW.tmp.items.push({ name: '', stars: 5, date: '', text: '' }); pwRevItemsDraw(); const l = document.querySelectorAll('.pw-rv-name'); if(l.length) l[l.length - 1].focus(); }
+function pwRevDel(n){ pwRevSync(); PW.tmp.items.splice(n, 1); pwRevItemsDraw(); }
+function pwRevMove(n, d){ pwRevSync(); const a = PW.tmp.items, j = n + d; if(j < 0 || j >= a.length) return; const t = a[n]; a[n] = a[j]; a[j] = t; pwRevItemsDraw(); }
+function pwRevCheck(){
+  const v = id => (document.getElementById(id) || {}).value || '', ok = t => '<span style="color:#177A54;">' + t + '</span>', bad = t => '<span style="color:#B42C2C;">' + t + '</span>', warn = t => '<span style="color:#9A6B00;">' + t + '</span>';
+  const w = v('pw-rv-write').trim(), mp = v('pw-rv-maps').trim(), code = v('pw-rv-map');
+  document.getElementById('pw-rv-write-chk').innerHTML = !w ? 'Sin este link, «Escribe tu reseña» abre tu perfil y el cliente tiene que buscar el botón.' : !rvUrlOk(w) ? bad('Ese no es un link de Google. Debe empezar con https://g.page/r/…') : rvIsWriteLink(w) ? ok('Link para escribir reseña reconocido.') : warn('Este link abre tu perfil, no directo la ventana de reseña. Funciona, pero es un paso más para el cliente. Usa el de «Pedir reseñas».');
+  document.getElementById('pw-rv-maps-chk').innerHTML = !mp ? 'Vacío: se usa el link que ya tenía la página.' : rvUrlOk(mp) ? ok('Link de Google reconocido.') : bad('Ese no es un link de Google Maps.');
+  const src = rvMapFromCode(code), pv = document.getElementById('pw-rv-map-prev');
+  document.getElementById('pw-rv-map-chk').innerHTML = !code.trim() ? 'Vacío: se queda el mapa que ya tenía la página.' : src ? ok('Mapa reconocido. Así se verá:') : bad('No reconozco ese código. Pega el HTML completo de «Insertar un mapa» (empieza con &lt;iframe src="https://www.google.com/maps/embed?pb=…).');
+  pv.innerHTML = src ? '<iframe src="' + pwE(src) + '" title="Vista previa del mapa" loading="lazy" style="width:100%; max-width:560px; height:240px; border:1px solid var(--line); border-radius:12px; margin-top:8px;"></iframe>' : '';
+  pwRevQr(rvUrlOk(w) ? w : '');
+}
+function pwRevRead(){
+  pwRevSync(); const v = id => document.getElementById(id).value.trim();
+  const out = {}, w = v('pw-rv-write'), mp = v('pw-rv-maps'), code = v('pw-rv-map');
+  if(w){ if(!rvUrlOk(w)) throw new Error('El link para escribir reseña tiene que ser de Google (https://g.page/r/…).'); out.review_url = w; }
+  if(mp){ if(!rvUrlOk(mp)) throw new Error('El link de tu perfil tiene que ser de Google Maps.'); out.maps_url = mp; }
+  if(code){ const src = rvMapFromCode(code); if(!src) throw new Error('No reconozco el código del mapa. Pega el HTML completo de «Insertar un mapa».'); out.map_src = src; }
+  const rt = v('pw-rv-rating').replace(',', '.'), ct = v('pw-rv-count');
+  if(rt || ct){
+    const rating = Number(rt), count = parseInt(ct, 10);
+    if(!(rating >= 1 && rating <= 5) || !/^\d(\.\d)?$/.test(rt)) throw new Error('Las estrellas van de 1 a 5, con un decimal como mucho (ejemplo: 4.9).');
+    if(!(count > 0) || !/^\d+$/.test(ct)) throw new Error('Pon cuántas reseñas tienes en Google (un número entero), o deja los dos campos vacíos.');
+    out.rating = rating; out.count = count;
+  }
+  const items = [];
+  PW.tmp.items.forEach((it, n) => {
+    const name = it.name.trim(), text = it.text.trim(); if(!name && !text) return;
+    if(!name || !text) throw new Error('A la reseña ' + (n + 1) + ' le falta ' + (name ? 'el texto' : 'el nombre') + '.');
+    if(it.dateText && it.dateText.trim() && !it.date) throw new Error('La fecha de la reseña ' + (n + 1) + ' no es válida. Usa MM/DD/AAAA.');
+    const o = { name, stars: Math.max(1, Math.min(5, +it.stars || 5)), text }; if(it.date) o.date = it.date; items.push(o);
+  });
+  if(items.length) out.items = items.slice(0, 6);
+  return out;
+}
+async function pwRevSave(){ let v; try{ v = pwRevRead(); }catch(e){ pwMsg('error', e.message); return; } pwBusy(true); const ok = Object.keys(v).length ? await pwSave('reviews', v) : await pwDelete('reviews'); pwBusy(false); if(!ok) return; pwReviews(); pwMsg('success', '✔ Guardado. La página principal ya muestra estos cambios.'); }
+async function pwRevReset(){ if(!confirm('¿Borrar los links, la calificación y las reseñas destacadas? La página vuelve a la invitación sencilla.')) return; pwBusy(true); const ok = await pwDelete('reviews'); pwBusy(false); if(!ok) return; pwReviews(); pwMsg('success', '✔ Listo.'); }
+// QR (la librería se carga solo cuando hace falta)
+let RV_QR_LIB = null;
+function rvQrLib(){ if(window.qrcode) return Promise.resolve(window.qrcode); if(RV_QR_LIB) return RV_QR_LIB; RV_QR_LIB = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; sc.onload = () => window.qrcode ? ok(window.qrcode) : no(new Error('sin librería')); sc.onerror = () => { RV_QR_LIB = null; no(new Error('No se pudo cargar el generador de QR.')); }; document.head.appendChild(sc); }); return RV_QR_LIB; }
+async function rvQrCanvas(url){
+  const q = (await rvQrLib())(0, 'M'); q.addData(url); q.make(); const n = q.getModuleCount(), cell = Math.floor(560 / (n + 8)), qs = cell * (n + 8), W = qs + 80, H = qs + 250;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#0B2D6E'; x.textAlign = 'center';
+  x.font = '800 36px Poppins, Arial, sans-serif'; x.fillText('Tu opinión nos importa', W / 2, 70); x.font = '500 24px Inter, Arial, sans-serif'; x.fillStyle = '#334155'; x.fillText('Escanea y déjanos tu reseña en Google', W / 2, 110);
+  const ox = 40, oy = 140; x.fillStyle = '#000'; for(let r = 0; r < n; r++) for(let k = 0; k < n; k++) if(q.isDark(r, k)) x.fillRect(ox + (k + 4) * cell, oy + (r + 4) * cell, cell, cell);
+  x.fillStyle = '#0B2D6E'; x.font = '800 28px Poppins, Arial, sans-serif'; x.fillText('GMAX All Insurance', W / 2, oy + qs + 56); x.font = '500 20px Inter, Arial, sans-serif'; x.fillStyle = '#64748B'; x.fillText('Toma menos de un minuto. ¡Gracias!', W / 2, oy + qs + 90);
+  return c;
+}
+async function pwRevQr(url){
+  const box = document.getElementById('pw-rv-qr'); if(!box) return;
+  if(!url){ box.innerHTML = '<p class="sub" style="margin:0;">Pon arriba el link para escribir reseña y aquí aparece el QR.</p>'; return; }
+  if(box.dataset.url === url && box.querySelector('img')) return; box.dataset.url = url;
+  try{ const c = await rvQrCanvas(url); if(box.dataset.url !== url) return; const png = c.toDataURL('image/png');
+    box.innerHTML = '<img src="' + png + '" alt="Código QR para dejar una reseña en Google" style="width:220px; border:1px solid var(--line); border-radius:12px; display:block;"><div class="pw-row" style="margin-top:10px;"><a class="btn-ghost pw-mini" href="' + png + '" download="QR resenas GMAX.png" style="text-decoration:none;">Descargar QR (PNG)</a></div>'; }
+  catch(e){ box.innerHTML = '<p class="sub" style="color:#B42C2C; margin:0;">' + pwE(e.message) + '</p>'; }
+}
 function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, #tab-pagina input[type=file]').forEach(x => { x.disabled = b; }); }
 // ===== PAGINA-UI-END =====
 
