@@ -12628,20 +12628,24 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         const subido = !!item.done;
         const rechazado = !subido && !!item.rejection_note;
         const esFirmaAgente = (item.label || '').includes('Firmar') && (item.label || '').includes('Statement of No Loss');
+        const enSistema = subido && !!item.in_system;
+        const puedeSistema = !esFirmaAgente && !isMandatoryReceiptItem(item);
         const accionHtml = esFirmaAgente
           ? `<button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" ${r.expired || !r.transaction_id ? 'disabled' : ''} onclick="showReinstatementForm('${r.transaction_id}')">✍️ Ir a firmar</button>`
           : `<input type="file" accept="image/*,application/pdf" id="${inputId}" style="display:none;" onchange="uploadRequirementItemFile('${r.id}', ${idx}, this)">
-             <button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" ${r.expired ? 'disabled' : ''} onclick="document.getElementById('${inputId}').click()">${subido ? '📎 Reemplazar' : '📎 Subir documento'}</button>`;
+             <button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" ${r.expired ? 'disabled' : ''} onclick="document.getElementById('${inputId}').click()">${subido ? (enSistema ? '📎 Subir uno nuevo' : '📎 Reemplazar') : '📎 Subir documento'}</button>
+             ${puedeSistema ? `<button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" ${r.expired ? 'disabled' : ''} onclick="rqSysOpen('${r.id}', ${idx})">${enSistema ? 'Cambiar cuál' : '🗂 Ya está en el sistema'}</button>` : ''}`;
         const itemLabelHtml = requirementItemLabelHtml(item.label);
         return `
         <div style="margin-top:8px; padding:8px 10px; background:#fff; border:1px solid ${rechazado ? '#C23B3B' : '#F0C6C6'}; border-radius:8px;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
             <span style="${subido ? 'color:var(--slate-light); text-decoration:line-through;' : ''}">${itemLabelHtml}</span>
             <span style="flex-shrink:0;">
-              ${subido ? '<span style="color:var(--success); font-weight:700; font-size:13px;">✓ Listo</span> ' : ''}
+              ${subido ? (enSistema ? '<span style="color:var(--success); font-weight:700; font-size:13px;">✓ Ya está en el sistema</span> ' : '<span style="color:var(--success); font-weight:700; font-size:13px;">✓ Listo</span> ') : ''}
               ${accionHtml}
             </span>
           </div>
+          ${enSistema ? `<div style="font-size:12.5px; color:var(--slate-light); margin-top:6px;">Se usa el que ya está guardado: ${escapeHtml(item.in_system.file_name || '')}. Underwriting lo revisa.</div>` : ''}
           ${rechazado ? `<div style="font-size:12.5px; color:#C23B3B; margin-top:6px;">⚠ Este documento fue rechazado — ${item.rejection_note}. Por favor vuelve a subirlo.</div>` : ''}
         </div>
       `;
@@ -12661,7 +12665,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       return `
         <div class="dash-card" style="background:#FDEAEA; border:2px solid #E39C9C; margin-bottom:14px;">
           <h4 style="margin-top:0; color:#8a3030;">⚠ Documento pendiente: ${r.title}</h4>
-          <p class="sub">Sube cada foto directo aquí — se guarda automáticamente en Documentos y se marca como lista. Un administrador la revisa y da el visto bueno final.</p>
+          <p class="sub">Sube cada foto directo aquí — se guarda automáticamente en Documentos y se marca como lista. Si el documento ya lo tenemos guardado (mismo conductor, la tarjeta de seguro anterior, las mismas fotos), toca «Ya está en el sistema» y escoge cuál es. Un administrador lo revisa y da el visto bueno final.</p>
           ${itemsHtml}
           ${plazoHtml}
         </div>
@@ -12708,9 +12712,74 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     // que el agente marque nada a mano.
     checklist[itemIndex].done = true;
     checklist[itemIndex].rejection_note = null;
+    delete checklist[itemIndex].in_system;
     await sb.from('client_requirements').update({ checklist: checklist }).eq('id', requirementId);
     await loadClientRequirements(currentClientId);
     await loadClientDocuments(currentClientId);
+  }
+
+
+  // ---------- «Ya está en el sistema»: el agente señala cuál documento guardado sirve ----------
+  // Pide escoger el archivo exacto: así Underwriting lo abre de una vez y no tiene que buscarlo,
+  // y nadie puede saltarse un documento solo marcando una casilla.
+  const RQ_SYS_HINTS = [
+    [/licencia|pasaporte|identificaci/i, /licen|pasaport|passport|identific|\bid\b|driver|conducir|matr[ií]cula/i],
+    [/aseguranza previa|seguro anterior/i, /aseguranza|seguro|insurance|tarjeta|card|declara|\bdec\b|poliza|póliza|proof/i],
+    [/veh[ií]culo|vin|od[oó]metro/i, /foto|veh[ií]c|vin|od[oó]m|millaje|frontal|trasera|lado|photo|carro|auto/i],
+    [/dueño de casa|home owner|propiedad/i, /casa|home|propiedad|deed|escritura|hipoteca|mortgage|tax|impuesto|owner/i]
+  ];
+  let RQ_SYS = null;
+  function rqSysClose(){ const o = document.getElementById('rq-sys'); if(o) o.remove(); RQ_SYS = null; }
+  async function rqSysOpen(requirementId, idx){
+    rqSysClose();
+    const ov = document.createElement('div'); ov.id = 'rq-sys'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Ya está en el sistema');
+    ov.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(11,45,110,.55); display:flex; align-items:center; justify-content:center; padding:16px;';
+    ov.innerHTML = '<div class="dash-card" style="max-width:640px; width:100%; max-height:90vh; overflow:auto; margin:0;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><h3 style="margin:0;">Ya está en el sistema</h3><button type="button" class="btn-ghost" style="width:auto; margin:0; padding:6px 12px;" onclick="rqSysClose()">Cerrar</button></div><div id="rq-sys-body"><p class="sub">Cargando los documentos del cliente…</p></div></div>';
+    ov.addEventListener('click', e => { if(e.target === ov) rqSysClose(); }); document.body.appendChild(ov);
+    const [{ data: req }, { data: docs }] = await Promise.all([
+      sb.from('client_requirements').select('*').eq('id', requirementId).single(),
+      sb.from('client_documents').select('id, file_name, storage_path, category, uploaded_at').eq('client_id', currentClientId).order('uploaded_at', { ascending: false }).limit(300)
+    ]);
+    const body = document.getElementById('rq-sys-body'); if(!body) return;
+    const item = req && (req.checklist || [])[idx]; if(!item){ body.innerHTML = '<p class="sub">No se encontró ese documento pendiente.</p>'; return; }
+    const usables = (docs || []).filter(d => d.storage_path);
+    if(!usables.length){ body.innerHTML = '<p>Este cliente todavía no tiene documentos guardados en el sistema.</p><p class="sub">Entonces no está: hay que pedírselo al cliente y subirlo con «Subir documento».</p>'; return; }
+    const hint = RQ_SYS_HINTS.find(h => h[0].test(item.label || '')), pat = hint ? hint[1] : null;
+    const scored = usables.map(d => ({ d, ok: pat ? pat.test((d.file_name || '') + ' ' + (d.category || '')) : false }));
+    scored.sort((a, b) => (b.ok - a.ok));
+    const cur = item.in_system && item.in_system.doc_id;
+    RQ_SYS = { requirementId, idx, docs: usables };
+    body.innerHTML = '<p style="margin:10px 0 4px;">Escoge el documento guardado que sirve para:</p><p style="margin:0 0 12px; font-weight:700; color:var(--navy);">' + escapeHtml(item.label) + '</p>'
+      + '<div style="max-height:46vh; overflow:auto; border:1px solid var(--line); border-radius:10px;">'
+      + scored.map(({ d, ok }) => '<label style="display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--line); cursor:pointer; font-weight:500;"><input type="radio" name="rq-sys-doc" value="' + d.id + '" style="width:auto; flex-shrink:0;"' + (cur === d.id ? ' checked' : '') + '>'
+        + '<span style="flex:1; min-width:0;"><span style="display:block; overflow-wrap:anywhere;">' + escapeHtml(d.file_name || 'Documento') + (ok ? ' <span style="font-size:11px; font-weight:700; color:#177A54; background:#E9F7EF; border-radius:99px; padding:1px 8px;">Sugerido</span>' : '') + '</span>'
+        + '<span class="sub" style="font-size:12px;">' + escapeHtml(d.category || '') + (d.uploaded_at ? ' · ' + formatDateUS(String(d.uploaded_at).slice(0, 10)) : '') + '</span></span>'
+        + '<button type="button" class="btn-ghost" style="width:auto; margin:0; padding:5px 10px; font-size:12px;" onclick="event.preventDefault(); rqSysView(\'' + d.id + '\')">Ver</button></label>').join('')
+      + '</div>'
+      + '<div class="form-row" style="margin-top:12px;"><label for="rq-sys-note">Nota para Underwriting (opcional)</label><input type="text" id="rq-sys-note" maxlength="300" placeholder="Ej.: es la misma licencia de la póliza anterior" value="' + escapeHtml((item.in_system && item.in_system.note) || '') + '"></div>'
+      + '<div class="msg" id="rq-sys-msg"></div>'
+      + '<div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;"><button type="button" class="btn-primary" style="width:auto; margin:0; padding:11px 20px;" onclick="rqSysSave()">Usar este documento</button><button type="button" class="btn-ghost" style="width:auto; margin:0; padding:11px 16px;" onclick="rqSysClose()">Cancelar</button></div>'
+      + '<p class="sub" style="margin:10px 0 0;">Underwriting abre ese documento y confirma que sirve. Si no sirve, te lo devuelve con una nota y hay que pedírselo al cliente.</p>';
+  }
+  async function rqSysView(docId){
+    const d = RQ_SYS && RQ_SYS.docs.find(x => x.id === docId); if(!d) return;
+    const w = window.open('', '_blank');
+    const { data } = await sb.storage.from('client-documents').createSignedUrl(d.storage_path, 300);
+    if(data && data.signedUrl){ if(w) w.location = data.signedUrl; else window.open(data.signedUrl, '_blank'); } else if(w) w.close();
+  }
+  async function rqSysSave(){
+    if(!RQ_SYS) return; const sel = document.querySelector('input[name="rq-sys-doc"]:checked'), msg = document.getElementById('rq-sys-msg');
+    if(!sel){ msg.className = 'msg error'; msg.textContent = 'Escoge cuál de los documentos es.'; return; }
+    const d = RQ_SYS.docs.find(x => x.id === sel.value); if(!d) return;
+    const { data: req } = await sb.from('client_requirements').select('*').eq('id', RQ_SYS.requirementId).single();
+    const checklist = (req && req.checklist) || []; const it = checklist[RQ_SYS.idx]; if(!it){ rqSysClose(); return; }
+    const { data: { session } } = await sb.auth.getSession();
+    it.done = true; it.rejection_note = null;
+    it.in_system = { doc_id: d.id, file_name: String(d.file_name || '').slice(0, 200), storage_path: d.storage_path, note: (document.getElementById('rq-sys-note').value || '').trim().slice(0, 300) || null,
+      by: session.user.id, by_name: (currentProfile && currentProfile.full_name) || '', at: new Date().toISOString() };
+    const { error } = await sb.from('client_requirements').update({ checklist }).eq('id', RQ_SYS.requirementId);
+    if(error){ msg.className = 'msg error'; msg.textContent = 'No se pudo guardar: ' + error.message; return; }
+    rqSysClose(); await loadClientRequirements(currentClientId);
   }
 
   async function toggleRequirementItem(requirementId, itemIndex, checked){
@@ -25282,7 +25351,7 @@ function pwAgency(){
     + '<div class="form-row"><label>Link del video</label><input type="text" id="pw-ag-video" placeholder="https://www.youtube.com/watch?v=…" value="' + pwE(a.video_url || '') + '" oninput="pwAgCheck()"><p class="sub" id="pw-ag-video-chk" style="margin-top:6px;"></p></div></div>'
     + '<div class="dash-card"><h4 style="margin:0 0 6px;">Datos de la agencia</h4>'
     + '<div class="pw-grid"><div class="form-row"><label>Número de WhatsApp Business</label><input type="text" id="pw-ag-wa" inputmode="tel" maxlength="20" placeholder="(832) 480-0217" value="' + pwE(a.whatsapp || '') + '"><p class="sub" style="margin-top:6px;">Vacío = (832) 480-0217. Lo usan el botón flotante, el encabezado, Contacto y el pie de página.</p></div>'
-    + '<div class="form-row"><label>Licencia de la agencia en TDI</label><input type="text" id="pw-ag-lic" maxlength="40" placeholder="Número de licencia" value="' + pwE(a.license || '') + '"><p class="sub" style="margin-top:6px;">Cópialo tal cual de tu licencia en tdi.texas.gov. Sale en Nosotros y en el pie de página.</p></div></div>'
+    + '<div class="form-row"><label>Licencia de la agencia en TDI</label><input type="text" id="pw-ag-lic" maxlength="40" placeholder="3336288" value="' + pwE(a.license || '') + '"><p class="sub" style="margin-top:6px;">Vacío = 3336288. Sale en Nosotros y en el pie de página. Solo cámbialo si TDI te da otro número.</p></div></div>'
     + '<div class="form-row"><label>Dirección de la oficina</label><input type="text" id="pw-ag-addr" maxlength="200" placeholder="Vacío = «Atención en persona con cita y a distancia en todo Texas»" value="' + pwE(a.address || '') + '"><p class="sub" style="margin-top:6px;">Ponla solo si atiendes al público en esa dirección. Una casa particular no va aquí.</p></div></div>'
     + '<div class="pw-row" style="margin-top:4px;"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwAgSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'agency\')">Vista previa</button></div>';
   pwAgPhotoDraw(); pwAgCheck();
@@ -25327,7 +25396,7 @@ function rvMapFromCode(code){
 function pwReviews(){
   if(PW.loadErr && pwMissing(PW.loadErr)) return pwNeedMigration();
   const r = PW.settings.reviews || {};
-  PW.tmp = { kind: 'reviews', items: (Array.isArray(r.items) ? r.items : []).map(x => ({ name: x.name || '', stars: x.stars || 5, date: x.date || '', text: x.text || '' })) };
+  PW.tmp = { kind: 'reviews', place: r.place_id ? { id: r.place_id, name: r.place_name || '' } : null, items: (Array.isArray(r.items) ? r.items : []).map(x => ({ name: x.name || '', stars: x.stars || 5, date: x.date || '', text: x.text || '' })) };
   const steps = (t, l) => '<details style="margin:8px 0;"><summary style="cursor:pointer; font-weight:700; color:var(--navy);">' + t + '</summary><ol style="margin:8px 0 0 18px; line-height:1.6; color:var(--slate);">' + l.map(x => '<li>' + x + '</li>').join('') + '</ol></details>';
   document.getElementById('pw-body').innerHTML =
     '<div class="dash-card"><h4 style="margin:0 0 6px;">Dónde sacar cada link</h4><p class="sub" style="margin:0 0 4px;">Solo se hace una vez. Entra con la cuenta de Google que administra el perfil de GMAX.</p>'
@@ -25340,13 +25409,39 @@ function pwReviews(){
     + '<div class="form-row"><label>Link de tu perfil en Google Maps</label><input type="text" id="pw-rv-maps" placeholder="https://maps.app.goo.gl/…" value="' + pwE(r.maps_url || '') + '" oninput="pwRevCheck()"><p class="sub" id="pw-rv-maps-chk" style="margin-top:6px;"></p></div>'
     + '<div class="form-row"><label>Código del mapa (Insertar un mapa → Copiar HTML)</label><textarea id="pw-rv-map" rows="3" placeholder="&lt;iframe src=&quot;https://www.google.com/maps/embed?pb=…&quot; …&gt;&lt;/iframe&gt;" oninput="pwRevCheck()">' + pwE(r.map_src || '') + '</textarea><p class="sub" id="pw-rv-map-chk" style="margin-top:6px;"></p><div id="pw-rv-map-prev"></div></div>'
     + '</div>'
-    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Calificación que se muestra</h4><p class="sub">Copia lo que dice Google en tu perfil (por ejemplo 4.9 y 37 reseñas). Déjalo vacío si todavía tienes pocas reseñas: la página invita a escribir una en vez de mostrar el número. Actualízalo cuando cambie: un número viejo en tu página es información falsa.</p>'
+    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Reseñas automáticas de Google</h4><p class="sub">La página trae sola desde Google tu calificación, cuántas reseñas tienes y las reseñas, y las pasa en carrusel. Cuando alguien deja una reseña nueva, el número y las estrellas se actualizan solos. Límite de Google: solo entrega <b>5 reseñas</b> (las que Google considera más relevantes); de esas, salen primero las más nuevas.</p>'
+    + '<label style="display:flex; gap:8px; align-items:center; font-weight:700; margin:8px 0 12px;"><input type="checkbox" id="pw-rv-google" style="width:auto;"' + (r.google ? ' checked' : '') + '> Mostrar las reseñas de Google automáticamente</label>'
+    + '<div class="form-row"><label>Tu negocio en Google</label><input type="text" id="pw-rv-place-q" placeholder="Escribe: GMAX All Insurance" autocomplete="off" oninput="pwRevPlaceSearch()"><div id="pw-rv-place-list"></div><p class="sub" id="pw-rv-place-chk" style="margin-top:6px;"></p></div>'
+    + '<div class="pw-row"><button type="button" class="btn-ghost pw-mini" onclick="pwRevPlaceTest()">Probar con Google</button></div></div>'
+    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Calificación que se muestra</h4><p class="sub">Solo si no usas las reseñas automáticas (o de respaldo, si Google falla). Copia lo que dice Google en tu perfil (por ejemplo 4.9 y 37 reseñas). Déjalo vacío si todavía tienes pocas reseñas: la página invita a escribir una en vez de mostrar el número. Actualízalo cuando cambie: un número viejo en tu página es información falsa.</p>'
     + '<div class="pw-grid"><div class="form-row"><label>Estrellas (1 a 5)</label><input type="text" id="pw-rv-rating" inputmode="decimal" maxlength="3" placeholder="4.9" value="' + pwE(r.rating || '') + '"></div><div class="form-row"><label>Cantidad de reseñas</label><input type="text" id="pw-rv-count" inputmode="numeric" maxlength="5" placeholder="37" value="' + pwE(r.count || '') + '"></div></div></div>'
-    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Reseñas destacadas (hasta 6)</h4><p class="sub">Copia reseñas reales de tu perfil de Google, palabra por palabra, con el nombre como sale allá. No las corrijas, no las resumas y no escribas reseñas tú: publicar reseñas inventadas o cambiadas está prohibido por la FTC (multas por cada una) y Google puede castigar el perfil.</p><div id="pw-rv-items"></div></div>'
+    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Reseñas destacadas (hasta 6)</h4><p class="sub">Salen cuando las reseñas automáticas están apagadas o Google no contesta. Copia reseñas reales de tu perfil de Google, palabra por palabra, con el nombre como sale allá. No las corrijas, no las resumas y no escribas reseñas tú: publicar reseñas inventadas o cambiadas está prohibido por la FTC (multas por cada una) y Google puede castigar el perfil.</p><div id="pw-rv-items"></div></div>'
     + '<div class="dash-card"><h4 style="margin:0 0 6px;">Código QR para pedir reseñas</h4><p class="sub">Imprímelo y ponlo en el escritorio o en la puerta. El cliente lo escanea con la cámara y le abre la ventana para escribir la reseña.</p><div id="pw-rv-qr"></div></div>'
     + '<div class="pw-row" style="margin-top:4px;"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwRevSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'reviews\')">Vista previa</button>'
     + (PW.settings.reviews ? '<button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwRevReset()">Borrar todo</button>' : '') + '</div>';
-  pwRevItemsDraw(); pwRevCheck();
+  pwRevItemsDraw(); pwRevCheck(); pwRevPlaceShow();
+}
+function pwRevPlaceShow(){ const p = PW.tmp && PW.tmp.place, el = document.getElementById('pw-rv-place-chk'); if(!el) return; el.innerHTML = p ? '<span style="color:#177A54;">Escogido: <b>' + pwE(p.name || p.id) + '</b></span>' : 'Escribe el nombre de tu negocio y escógelo de la lista.'; }
+let PW_RV_PT = null;
+function pwRevPlaceSearch(){
+  clearTimeout(PW_RV_PT); const q = (document.getElementById('pw-rv-place-q').value || '').trim(), box = document.getElementById('pw-rv-place-list');
+  if(q.length < 3){ box.innerHTML = ''; return; }
+  PW_RV_PT = setTimeout(async () => {
+    const lib = typeof ensurePlacesLibrary === 'function' ? await ensurePlacesLibrary() : null;
+    if(!lib){ box.innerHTML = '<p class="sub" style="color:#B42C2C;">Google Maps no cargó en el CRM. Recarga la página e inténtalo otra vez.</p>'; return; }
+    try{ const res = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: q, includedRegionCodes: ['us'] });
+      const preds = (res.suggestions || []).map(x => x.placePrediction).filter(Boolean).slice(0, 6); PW.tmp.preds = preds;
+      box.innerHTML = preds.length ? preds.map((p, i) => '<button type="button" class="btn-ghost pw-mini" style="display:block; width:100%; text-align:left; margin:6px 0 0;" onclick="pwRevPlacePick(' + i + ')">' + pwE(p.text ? p.text.text : p.placeId) + '</button>').join('') : '<p class="sub">Sin resultados.</p>'; }
+    catch(e){ box.innerHTML = '<p class="sub" style="color:#B42C2C;">Google no contestó: ' + pwE(e.message || '') + '</p>'; }
+  }, 300);
+}
+function pwRevPlacePick(i){ const p = (PW.tmp.preds || [])[i]; if(!p) return; PW.tmp.place = { id: p.placeId, name: (p.mainText && p.mainText.text) || (p.text && p.text.text) || '' }; document.getElementById('pw-rv-place-list').innerHTML = ''; document.getElementById('pw-rv-place-q').value = ''; document.getElementById('pw-rv-google').checked = true; pwRevPlaceShow(); pwRevPlaceTest(); }
+async function pwRevPlaceTest(){
+  const p = PW.tmp && PW.tmp.place, el = document.getElementById('pw-rv-place-chk'); if(!p){ el.innerHTML = '<span style="color:#B42C2C;">Primero escoge tu negocio.</span>'; return; }
+  el.textContent = 'Preguntando a Google…';
+  try{ const lib = await ensurePlacesLibrary(); if(!lib) throw new Error('Google Maps no cargó.'); const pl = new lib.Place({ id: p.id, requestedLanguage: 'es' }); await pl.fetchFields({ fields: ['displayName', 'rating', 'userRatingCount', 'reviews'] });
+    el.innerHTML = '<span style="color:#177A54;"><b>' + pwE(pl.displayName || p.name) + '</b>: ' + (pl.rating ? pl.rating.toFixed(1) + ' estrellas, ' + (pl.userRatingCount || 0) + ' reseñas. Google manda ' + (pl.reviews || []).length + ' para el carrusel.' : 'todavía no tiene reseñas en Google.') + '</span>'; }
+  catch(e){ el.innerHTML = '<span style="color:#B42C2C;">Google no dejó leer las reseñas: ' + pwE(e.message || '') + '. Revisa que la llave de Google tenga activado «Places API (New)».</span>'; }
 }
 function pwRevItemsDraw(){
   const st = PW.tmp, box = document.getElementById('pw-rv-items'); if(!box) return;
@@ -25394,6 +25489,10 @@ function pwRevRead(){
     const o = { name, stars: Math.max(1, Math.min(5, +it.stars || 5)), text }; if(it.date) o.date = it.date; items.push(o);
   });
   if(items.length) out.items = items.slice(0, 6);
+  const gOn = document.getElementById('pw-rv-google').checked, pl = PW.tmp.place;
+  if(gOn && !pl) throw new Error('Para las reseñas automáticas, escoge tu negocio en Google.');
+  if(pl){ if(!/^[A-Za-z0-9_-]{10,300}$/.test(pl.id)) throw new Error('El negocio escogido no es válido. Búscalo otra vez.'); out.place_id = pl.id; out.place_name = String(pl.name || '').slice(0, 120); }
+  if(gOn) out.google = true;
   return out;
 }
 async function pwRevSave(){ let v; try{ v = pwRevRead(); }catch(e){ pwMsg('error', e.message); return; } pwBusy(true); const ok = Object.keys(v).length ? await pwSave('reviews', v) : await pwDelete('reviews'); pwBusy(false); if(!ok) return; pwReviews(); pwMsg('success', '✔ Guardado. La página principal ya muestra estos cambios.'); }
@@ -25553,7 +25652,7 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
     }
     tbody.innerHTML = reqs.map(r => {
       const checklist = r.checklist || [];
-      const done = checklist.filter(i => i.done).length;
+      const done = checklist.filter(i => i.done).length, enSis = checklist.filter(i => i.done && i.in_system).length;
       const dias = businessDaysRemaining(r.due_date);
       const plazoTxt = r.expired ? '⛔ Vencido' : (dias !== null ? `${dias} día(s)` : '—');
       return `
@@ -25562,7 +25661,7 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
           <td>${r.policy ? r.policy.company : '—'}</td>
           <td>${r.policy ? (r.policy.policy_number || 'pendiente') : '—'}</td>
           <td>${r.title}</td>
-          <td>${done}/${checklist.length} subidos</td>
+          <td>${done}/${checklist.length} listos${enSis ? `<div style="font-size:12px; color:#8A4B0B; font-weight:700;">${enSis} «ya está en el sistema»: revisar</div>` : ''}</td>
           <td>${plazoTxt}</td>
           <td style="white-space:nowrap;">
             <button class="btn-ghost" style="width:auto; padding:6px 10px;" onclick="toggleUwReview('${r.id}')">Revisar</button>
@@ -25598,8 +25697,9 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
     const itemsHtml = await Promise.all(checklist.map(async (item, idx) => {
       // Amarramos cada documento subido con su renglón por el nombre del archivo,
       // que siempre empieza con la etiqueta del requisito (ej. "Foto frontal del vehículo — ...").
-      const matchingDoc = (docs || []).find(d => d.file_name && d.file_name.startsWith(item.label));
-      let viewLink = '<span class="sub" style="margin:0;">Sin subir todavía</span>';
+      const sys = item.done && item.in_system ? item.in_system : null;
+      const matchingDoc = sys ? (docs || []).find(d => d.id === sys.doc_id) : (docs || []).find(d => d.file_name && d.file_name.startsWith(item.label));
+      let viewLink = sys && !matchingDoc ? '<span style="color:#C23B3B; font-size:12.5px; font-weight:700;">El documento señalado ya no existe</span>' : '<span class="sub" style="margin:0;">Sin subir todavía</span>';
       if(matchingDoc && matchingDoc.storage_path){
         const { data: signed } = await sb.storage.from('client-documents').createSignedUrl(matchingDoc.storage_path, 300);
         if(signed) viewLink = `<a href="${signed.signedUrl}" target="_blank" rel="noopener">👁 Ver documento</a>`;
@@ -25610,12 +25710,13 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
       return `
         <div style="padding:10px 12px; background:#fff; border:1px solid var(--line); border-radius:8px; margin-bottom:8px;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-            <span>${item.done ? '✅' : '⏳'} ${requirementItemLabelHtml(item.label)}</span>
+            <span>${item.done ? '✅' : '⏳'} ${requirementItemLabelHtml(item.label)}${sys ? ' <span style="font-size:11.5px; font-weight:700; color:#8A4B0B; background:#FFF1E3; border:1px solid #F1CFA8; border-radius:99px; padding:1px 8px; white-space:nowrap;">Ya está en el sistema</span>' : ''}</span>
             <span style="display:flex; gap:12px; align-items:center; flex-shrink:0;">
               ${viewLink}
-              ${(item.done && matchingDoc) ? `<button type="button" class="btn-ghost" style="width:auto; padding:5px 12px; font-size:12px; color:#C23B3B; border-color:#F0C6C6;" onclick="rejectRequirementItem('${requirementId}', ${idx})">✕ Rechazar / pedir reenvío</button>` : ''}
+              ${(item.done && (matchingDoc || sys)) ? `<button type="button" class="btn-ghost" style="width:auto; padding:5px 12px; font-size:12px; color:#C23B3B; border-color:#F0C6C6;" onclick="rejectRequirementItem('${requirementId}', ${idx})">✕ Rechazar / pedir reenvío</button>` : ''}
             </span>
           </div>
+          ${sys ? `<div style="font-size:12.5px; color:var(--slate); margin-top:6px;">${escapeHtml(sys.by_name || 'El agente')} dijo el ${escapeHtml(formatDateUS(String(sys.at || '').slice(0, 10)))} que ya está guardado: <b>${escapeHtml(sys.file_name || '')}</b>.${sys.note ? ' Nota: «' + escapeHtml(sys.note) + '».' : ''} Ábrelo y confirma que es el correcto y está vigente; si no, toca «Rechazar» para que se lo pidan al cliente.</div>` : ''}
           ${notaHtml}
         </div>
       `;
@@ -25628,14 +25729,17 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
   }
 
   async function rejectRequirementItem(requirementId, itemIndex){
-    const nota = prompt('¿Por qué se rechaza este documento? El agente va a ver este motivo y le va a volver a aparecer como pendiente.', '');
-    if(nota === null) return; // canceló
     const { data: req } = await sb.from('client_requirements').select('*').eq('id', requirementId).single();
     if(!req) return;
     const checklist = req.checklist || [];
     if(!checklist[itemIndex]) return;
+    const eraSistema = !!checklist[itemIndex].in_system;
+    const nota = prompt(eraSistema ? 'El agente dijo que este documento ya estaba en el sistema. ¿Qué le falta? El agente verá este motivo y le volverá a salir como pendiente.' : '¿Por qué se rechaza este documento? El agente va a ver este motivo y le va a volver a aparecer como pendiente.',
+      eraSistema ? 'Este documento no está en el sistema (o no es el correcto). Por favor, solicíteselo al cliente y súbalo' : '');
+    if(nota === null) return; // canceló
     checklist[itemIndex].done = false;
     checklist[itemIndex].rejection_note = nota || null;
+    delete checklist[itemIndex].in_system;
     const { error } = await sb.from('client_requirements').update({ checklist: checklist, resolved: false }).eq('id', requirementId);
     if(error){ alert('No se pudo rechazar: ' + error.message); return; }
     await loadUnderwritingPending();
