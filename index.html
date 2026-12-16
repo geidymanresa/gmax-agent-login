@@ -479,6 +479,63 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   .fin-tabs .fin-b{ background:#C23B3B; color:#fff; border-radius:99px; padding:1px 8px; font-size:11px; }
   .fin-bar .sub{ margin:10px 0 0; }
 </style>
+<style id="gd-css">
+  #gd-ov{position:fixed; inset:0; z-index:10001; background:#EEF1F6; display:flex; flex-direction:column; font-family:'Inter',sans-serif;}
+  #gd-ov .gd-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 14px; background:#fff; border-bottom:1px solid var(--line);}
+  #gd-ov .gd-title{color:var(--navy); font-family:'Poppins',sans-serif; font-size:16px; margin-right:4px;}
+  #gd-ov #gd-page{padding:8px 10px; border:1.5px solid var(--line); border-radius:9px; font:600 13.5px 'Inter',sans-serif; width:auto;}
+  #gd-ov .gd-pills{display:inline-flex; gap:6px;} #gd-ov .gd-sp{flex:1;}
+  #gd-ov .gd-b{width:auto !important; margin:0 !important; padding:9px 14px !important; font-size:13.5px !important; min-height:38px;}
+  #gd-ov .gd-b:disabled{opacity:.45; cursor:default;}
+  #gd-ov .gd-main{flex:1; display:flex; min-height:0;}
+  #gd-ov .gd-side{width:350px; flex-shrink:0; background:#fff; border-right:1px solid var(--line); overflow:auto; padding:12px;}
+  #gd-ov .gd-tabs{display:flex; gap:4px; margin-bottom:10px;}
+  #gd-ov .gd-tabs button{flex:1; border:1.5px solid var(--line); background:#fff; border-radius:9px; padding:8px 4px; font:700 12.5px 'Inter',sans-serif; color:var(--slate); cursor:pointer;}
+  #gd-ov .gd-tabs button.on{border-color:var(--navy); color:var(--navy); background:#F4F7FD;}
+  #gd-ov .gd-stage{flex:1; display:flex; flex-direction:column; align-items:center; padding:12px; min-width:0;}
+  #gd-ov .gd-help{font-size:13px; color:var(--slate-light); margin:0 0 8px; text-align:center;}
+  #gd-ov .gd-box{position:relative; flex:1; width:100%; max-width:1280px; background:#fff; border-radius:12px; box-shadow:0 10px 30px rgba(11,45,110,.12); overflow:hidden; transition:max-width .2s;}
+  #gd-ov .gd-box.mob{max-width:390px; border:10px solid #1B2433; border-radius:28px;}
+  #gd-ov .gd-box iframe{width:100%; height:100%; border:0; display:block;}
+  #gd-ov .gd-wait{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:30px; color:var(--slate); background:#fff; font-size:15px; line-height:1.5;}
+  #gd-ov .gd-sec{border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px;}
+  #gd-ov .gd-sec h5{margin:0 0 8px; font:700 14px 'Poppins',sans-serif; color:var(--navy);}
+  #gd-ov .gd-sec label{display:block; font-weight:700; font-size:12.5px; color:var(--slate); margin:10px 0 4px;}
+  #gd-ov .gd-sec input[type=text], #gd-ov .gd-sec textarea, #gd-ov .gd-sec select{width:100%; padding:9px 10px; border:1.5px solid var(--line); border-radius:9px; font:14px 'Inter',sans-serif; box-sizing:border-box; background:#fff;}
+  #gd-ov .gd-pals{display:grid; grid-template-columns:1fr 1fr; gap:6px;}
+  #gd-ov .gd-pal{border:1.5px solid var(--line); background:#fff; border-radius:10px; padding:7px; font:600 12px 'Inter',sans-serif; text-align:left; cursor:pointer; color:var(--slate);}
+  #gd-ov .gd-pal:hover{border-color:var(--navy);} #gd-ov .gd-pal span{display:flex; gap:2px; margin-bottom:5px;} #gd-ov .gd-pal i{flex:1; height:16px; border-radius:3px;}
+  #gd-ov .gd-col{display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--line);}
+  #gd-ov .gd-sw{width:40px; height:40px; border-radius:10px; border:3px solid #fff; box-shadow:0 0 0 1.5px var(--line); cursor:pointer; flex-shrink:0; padding:0;}
+  #gd-ov .gd-col.open .gd-sw{box-shadow:0 0 0 2.5px var(--navy);}
+  #gd-ov .gd-cl{flex:1; min-width:0;} #gd-ov .gd-cl b{display:block; font-size:13.5px; color:var(--navy);} #gd-ov .gd-cl span{display:block; font-size:12px; color:var(--slate-light);} #gd-ov .gd-cl small{display:block; font-size:11.5px; color:var(--slate-light); line-height:1.35;}
+  #gd-ov .gd-rs{border:1.5px solid var(--line); background:#fff; border-radius:8px; width:34px; height:34px; cursor:pointer; color:var(--navy); font-size:16px; flex-shrink:0;}
+  #gd-ov .gd-picker{background:#F7F9FC; border:1px solid var(--line); border-radius:12px; padding:12px; margin:6px 0 10px;}
+  #gd-ov .gd-wheel-wrap{display:flex; justify-content:center;} #gd-ov #gd-wheel{width:220px; height:220px; touch-action:none; cursor:crosshair; border-radius:50%;}
+  #gd-ov #gd-val{width:100%; -webkit-appearance:none; appearance:none; height:14px; border-radius:99px; outline:none; border:1px solid var(--line); padding:0;}
+  #gd-ov #gd-val::-webkit-slider-thumb{-webkit-appearance:none; width:22px; height:22px; border-radius:50%; background:#fff; border:2px solid var(--navy); cursor:pointer;}
+  #gd-ov #gd-val::-moz-range-thumb{width:20px; height:20px; border-radius:50%; background:#fff; border:2px solid var(--navy); cursor:pointer;}
+  #gd-ov .gd-hexrow{display:flex; gap:8px; align-items:center; margin-top:10px;} #gd-ov .gd-now{width:38px; height:38px; border-radius:9px; border:1px solid var(--line); flex-shrink:0;}
+  #gd-ov .gd-chips{display:flex; flex-wrap:wrap; gap:6px;} #gd-ov .gd-chip{width:30px; height:30px; border-radius:8px; border:1px solid rgba(0,0,0,.18); cursor:pointer; padding:0;}
+  #gd-ov .gd-warn{margin-top:10px; background:#FFF4E5; border:1px solid #EFAF3E; border-radius:9px; padding:8px 10px; font-size:12.5px; color:#7A4B00; line-height:1.45;}
+  #gd-ov .gd-sample{border:1px dashed var(--line); border-radius:9px; padding:10px; margin-top:6px; color:var(--navy); line-height:1.35;}
+  #gd-ov .gd-row{display:flex; align-items:center; gap:4px; padding:7px 0; border-bottom:1px solid var(--line);}
+  #gd-ov .gd-row.off .gd-nm{opacity:.5;} #gd-ov .gd-nm{flex:1; font-size:13.5px; font-weight:600; color:var(--navy); min-width:0; overflow-wrap:anywhere;}
+  #gd-ov .gd-nm em{font-style:normal; font-size:11px; color:var(--slate-light); margin-left:4px; font-weight:600;}
+  #gd-ov .gd-row button, #gd-ov .gd-chg button{border:1.5px solid var(--line); background:#fff; border-radius:7px; padding:6px 8px; font:700 12px 'Inter',sans-serif; cursor:pointer; color:var(--navy); min-height:32px;}
+  #gd-ov .gd-row button:disabled{opacity:.35; cursor:default;} #gd-ov .gd-row button.r{color:#B42C2C;}
+  #gd-ov .gd-type{display:block; width:100%; text-align:left; border:1.5px solid var(--line); background:#fff; border-radius:10px; padding:10px 12px; margin-bottom:6px; cursor:pointer;}
+  #gd-ov .gd-type:hover{border-color:var(--navy);} #gd-ov .gd-type b{display:block; color:var(--navy); font-size:14px;} #gd-ov .gd-type span{font-size:12.5px; color:var(--slate-light);}
+  #gd-ov .gd-seg{display:flex; gap:4px;} #gd-ov .gd-seg button{flex:1; border:1.5px solid var(--line); background:#fff; border-radius:8px; padding:8px 4px; font:700 12px 'Inter',sans-serif; cursor:pointer; color:var(--slate);}
+  #gd-ov .gd-seg button.on{border-color:var(--navy); background:var(--navy); color:#fff;}
+  #gd-ov .gd-thumb{display:block; max-width:100%; max-height:150px; border-radius:9px; border:1px solid var(--line); margin:4px 0 8px;}
+  #gd-ov label.btn-primary{color:#fff !important;}
+  #gd-ov .gd-up{display:inline-flex !important; width:auto !important; cursor:pointer; padding:9px 14px !important; margin:0 !important; font-size:13px !important;}
+  #gd-ov .gd-chg{border-bottom:1px solid var(--line); padding:8px 0; font-size:13px;} #gd-ov .gd-chg s{display:block; color:var(--slate-light);} #gd-ov .gd-chg b{display:block; color:var(--navy); margin:2px 0 6px;}
+  #gd-ov .gd-msg{font-size:13px; margin:0 0 8px; padding:8px 10px; border-radius:9px; background:#F4F7FD; color:var(--navy);} #gd-ov .gd-msg:empty{display:none;}
+  #gd-ov .gd-msg.error{background:#FDECEC; color:#B42C2C;} #gd-ov .gd-msg.success{background:#E9F7EF; color:#177A54;} #gd-ov .gd-msg.warn{background:#FFF4E5; color:#7A4B00;}
+  @media (max-width:900px){ #gd-ov .gd-main{flex-direction:column;} #gd-ov .gd-side{width:auto; max-height:45vh; border-right:0; border-bottom:1px solid var(--line);} #gd-ov .gd-help{display:none;} }
+</style>
 </head>
 <body>
 
@@ -24222,9 +24279,9 @@ function lhFilterOptionsHtml(){ return '<optgroup label="Vida y Salud">' + LH_PR
 
 // ===== PAGINA-UI-START =====
 // Pestaña «Página»: visitas a la página pública + editor del contenido (aviso festivo, aseguradoras, equipo).
-const PW_DEFAULTS = {"team": {"geidy": {"name": "Geidy Manresa", "role": "Founder & Chief Executive Officer (CEO)", "bio": "Geidy Manresa es la fundadora y Chief Executive Officer (CEO) de GMAX All Insurance, una agencia independiente con sede en Texas dedicada a ofrecer soluciones de seguros para individuos, familias y empresas. Desde la creación de la compañía, ha liderado su crecimiento con una visión centrada en la innovación, la excelencia operativa y el compromiso de brindar una experiencia moderna y transparente a cada cliente.\n\nComo CEO, Geidy supervisa la estrategia, el desarrollo comercial y la expansión de la agencia, estableciendo alianzas con aseguradoras líderes del mercado y desarrollando procesos que permiten ofrecer un servicio ágil, eficiente y de alto nivel. Su enfoque combina tecnología, capacitación continua y una cultura organizacional basada en la confianza, la integridad y la mejora constante.\n\nBajo su liderazgo, GMAX All Insurance continúa ampliando su presencia en Texas mientras impulsa nuevos proyectos orientados a fortalecer la educación financiera y profesional dentro de la industria de los seguros, con el objetivo de crear oportunidades tanto para clientes como para futuros agentes.\n\nSu visión es convertir a GMAX All Insurance en una de las agencias independientes de mayor crecimiento en el estado, reconocida por su innovación, liderazgo y compromiso con la comunidad a la que sirve."}, "margelys": {"name": "Margelys Molerio", "role": "Executive Director | Licensed Insurance Agent", "bio": "Como inmigrante cubana y Agente de Seguros Licenciada en el estado de Texas, Margelys Molerio ha dedicado su carrera a brindar tranquilidad y protección a las familias y pequeños negocios de la comunidad hispana. Su compromiso va más allá de ofrecer una póliza: se enfoca en comprender las necesidades de cada cliente para ayudarle a encontrar la cobertura adecuada con honestidad, transparencia y atención personalizada.\n\nReconocida por su profesionalismo y vocación de servicio, Margelys cree que la confianza se construye a través de un acompañamiento cercano antes, durante y después de cada proceso."}}, "carriers": ["GEICO", "National General", "Kemper", "ERGO Next Insurance", "Burns & Wilcox", "Wellington Insurance Group", "Wright Flood", "Commonwealth Casualty", "Bamboo Insurance", "Venture General Agency", "Attune", "Coterie", "Y muchas más"]};
+const PW_DEFAULTS = {"team": {"geidy": {"name": "Geidy Manresa", "role": "Fundadora y CEO", "bio": "Geidy Manresa es la fundadora y CEO de GMAX All Insurance, una agencia independiente con sede en Texas dedicada a ofrecer soluciones de seguros para individuos, familias y empresas. Desde la creación de la compañía, ha liderado su crecimiento con una visión centrada en la innovación, la excelencia operativa y el compromiso de brindar una experiencia moderna y transparente a cada cliente.\n\nComo CEO, Geidy supervisa la estrategia, el desarrollo comercial y la expansión de la agencia, estableciendo alianzas con aseguradoras líderes del mercado y desarrollando procesos que permiten ofrecer un servicio ágil, eficiente y de alto nivel. Su enfoque combina tecnología, capacitación continua y una cultura organizacional basada en la confianza, la integridad y la mejora constante.\n\nBajo su liderazgo, GMAX All Insurance continúa ampliando su presencia en Texas mientras impulsa nuevos proyectos orientados a fortalecer la educación financiera y profesional dentro de la industria de los seguros, con el objetivo de crear oportunidades tanto para clientes como para futuros agentes.\n\nSu visión es convertir a GMAX All Insurance en una de las agencias independientes de mayor crecimiento en el estado, reconocida por su innovación, liderazgo y compromiso con la comunidad a la que sirve."}, "margelys": {"name": "Margelys Molerio", "role": "Directora Ejecutiva | Agente de Seguros con Licencia", "bio": "Como inmigrante cubana y Agente de Seguros Licenciada en el estado de Texas, Margelys Molerio ha dedicado su carrera a brindar tranquilidad y protección a las familias y pequeños negocios de la comunidad hispana. Su compromiso va más allá de ofrecer una póliza: se enfoca en comprender las necesidades de cada cliente para ayudarle a encontrar la cobertura adecuada con honestidad, transparencia y atención personalizada.\n\nReconocida por su profesionalismo y vocación de servicio, Margelys cree que la confianza se construye a través de un acompañamiento cercano antes, durante y después de cada proceso."}}, "carriers": ["GEICO", "National General", "Kemper", "ERGO Next Insurance", "Burns & Wilcox", "Wellington Insurance Group", "Wright Flood", "Commonwealth Casualty", "Bamboo Insurance", "Venture General Agency", "Attune", "Coterie", "Y muchas más"]};
 const PW = { view: 'visitas', range: '30d', from: '', to: '', stats: null, settings: {}, settingsLoaded: false, busy: false, tmp: null };
-const PW_VIEWS = [['visitas', 'Visitas'], ['aviso', 'Aviso o imagen festiva'], ['aseguradoras', 'Aseguradoras'], ['equipo', 'Equipo'], ['redes', 'Redes sociales'], ['video', 'Video'], ['resenas', 'Reseñas y mapa'], ['mipagina', 'Mi página personal']];
+const PW_VIEWS = [['disenar', 'Diseñar página'], ['visitas', 'Visitas'], ['agencia', 'Encabezado y datos'], ['aviso', 'Aviso o imagen festiva'], ['aseguradoras', 'Aseguradoras'], ['equipo', 'Equipo'], ['redes', 'Redes sociales'], ['video', 'Video'], ['resenas', 'Reseñas y mapa'], ['mipagina', 'Mi página personal']];
 const PW_PRESETS = [
   { k: 'halloween', label: '🎃 Halloween', title: '¡Feliz Halloween!', text: 'Que esta noche solo se asusten con los disfraces, no con el precio de su seguro. De parte de todo el equipo de GMAX All Insurance.' },
   { k: 'gracias', label: '🦃 Acción de Gracias', title: 'Feliz Día de Acción de Gracias', text: 'Gracias por confiar en nosotros. Que lo pasen en familia. Estaremos cerrados el día feriado.' },
@@ -24514,7 +24571,7 @@ async function pwOpen(){
 function pwRenderViews(){ const el = document.getElementById('pw-views'); if(el) el.innerHTML = PW_VIEWS.map(v => '<button type="button" class="pw-pill' + (v[0] === PW.view ? ' on' : '') + '" onclick="pwShow(\'' + v[0] + '\')">' + v[1] + '</button>').join(''); }
 async function pwShow(v){
   PW.view = v; pwRenderViews(); pwMsg('', '');
-  if(v === 'visitas') return pwVisitas(); if(v === 'aviso') return pwAviso(); if(v === 'aseguradoras') return pwCarriers(); if(v === 'equipo') return pwTeam(); if(v === 'redes') return pwSocial('agency'); if(v === 'video') return pwVideo(); if(v === 'resenas') return pwReviews(); if(v === 'mipagina') return pwSocial('geidy');
+  if(v === 'visitas') return pwVisitas(); if(v === 'aviso') return pwAviso(); if(v === 'aseguradoras') return pwCarriers(); if(v === 'equipo') return pwTeam(); if(v === 'redes') return pwSocial('agency'); if(v === 'video') return pwVideo(); if(v === 'resenas') return pwReviews(); if(v === 'agencia') return pwAgency(); if(v === 'disenar') return pwDesign(); if(v === 'mipagina') return pwSocial('geidy');
 }
 async function pwLoadSettings(){
   const r = await sb.from('site_settings').select('key,value,updated_at');
@@ -24840,6 +24897,7 @@ function pwPreviewFrom(what){
     else if(what === 'social'){ draft.social = { items: pwSocRead() }; }
     else if(what === 'video'){ draft.video = pwVideoRead(); }
     else if(what === 'reviews'){ draft.reviews = pwRevRead(); }
+    else if(what === 'agency'){ draft.agency = pwAgRead(); }
     else if(what === 'geidy'){ draft.geidy = pwGeidyValue(pwSocRead()); site = 'geidy'; }
   }catch(e){ pwMsg('error', e.message); return; }
   pwPreviewOpen(site, Object.assign({}, PW.settings, draft));
@@ -24916,6 +24974,345 @@ async function rvAskSend(how){
     if(typeof loadClientNotes === 'function' && typeof currentClientId !== 'undefined' && currentClientId === c.id) loadClientNotes(c.id);
     if(msg){ msg.className = 'msg success'; msg.textContent = how === 'copy' ? '✔ Copiado. Pégalo donde le escribas.' : '✔ Listo. Quedó anotado en sus notas.'; }
   }catch(e){ if(msg){ msg.className = 'msg error'; msg.textContent = 'Se abrió el mensaje, pero no se pudo anotar en las notas: ' + e.message; } }
+}
+
+
+// ===================== DISEÑADOR DE PÁGINAS (Página → Diseñar página) =====================
+// Edita la página real dentro de un cuadro: textos, imágenes, colores, tipografía, orden de secciones y bloques nuevos.
+// Nada se publica hasta tocar «Publicar». Cada publicación guarda la anterior en el historial.
+const GD_FONTS_HEAD = ['Poppins', 'Montserrat', 'Raleway', 'Nunito', 'Playfair Display', 'Merriweather', 'Lora', 'Oswald', 'DM Serif Display'];
+const GD_FONTS_BODY = ['Inter', 'Poppins', 'Open Sans', 'Lato', 'Roboto', 'Nunito Sans', 'Source Sans 3', 'Work Sans', 'Merriweather'];
+const GD_SITES = {
+  agency: { label: 'Página de GMAX', key: 'design', hist: 'design_history', extraKey: 'agency', imgKey: 'hero', base: () => (window.GD_TEST_BASE && window.GD_TEST_BASE.agency) || PW_SITE_URL,
+    pages: [['home', 'Principal', ''], ['unete', 'Únete como agente', 'unete.html']],
+    colors: [['navy', 'Color principal', '#0B2D6E', '', 'Fondos oscuros, botón «Cotiza» y bordes'], ['head', 'Títulos', '#0B2D6E', 'navy'], ['name', 'Nombre «All Insurance»', '#1E4FA0', 'blue'], ['blue', 'Color secundario', '#1E4FA0', '', 'Íconos, enlaces y detalles'],
+      ['gold', 'Botones dorados y acentos', '#EFAF3E'], ['btntext', 'Texto de los botones dorados', '#0B2D6E', 'navy'], ['slate', 'Texto', '#33415C'], ['canvas', 'Fondo de secciones', '#F6F7FB'], ['header', 'Fondo del menú', '#FFFFFF'], ['footer', 'Fondo del pie de página', '#0B2D6E', 'navy']],
+    fontOrig: { head: 'Poppins', body: 'Inter' } },
+  geidy: { label: 'Mi página personal', key: 'design_geidy', hist: 'design_geidy_history', extraKey: 'geidy', imgKey: 'geidy-photo', base: () => (window.GD_TEST_BASE && window.GD_TEST_BASE.geidy) || PW_GEIDY_URL,
+    pages: [['home', 'Principal', '']],
+    colors: [['navy', 'Color principal', '#0B2D6E', '', 'Fondo de arriba, íconos y botones blancos'], ['name', 'Tu nombre', '#FFFFFF'], ['head', 'Títulos de las secciones', '#0B2D6E', 'navy'], ['gold', 'Botón principal', '#EFAF3E'], ['btntext', 'Texto del botón principal', '#0B2D6E', 'navy'], ['slate', 'Texto', '#33415C'], ['canvas', 'Fondo de la página', '#F6F7FB']],
+    fontOrig: { head: 'Poppins', body: 'Poppins' } }
+};
+const GD_PALETTES = [
+  ['Original', null],
+  ['Marino y cielo', { navy: '#0B2D6E', blue: '#2D7DD2', gold: '#F2C14E', canvas: '#F3F7FC', slate: '#2B3A55' }],
+  ['Elegante', { navy: '#1C1C1E', blue: '#48484A', gold: '#C9A227', canvas: '#F5F5F3', slate: '#2C2C2E' }],
+  ['Dorado intenso', { navy: '#0A2558', blue: '#1E4FA0', gold: '#D69428', btntext: '#FFFFFF', canvas: '#FBF7EF', slate: '#33415C' }],
+  ['Morado', { navy: '#4A1D6B', blue: '#7B3FA0', gold: '#F2B134', canvas: '#F7F4FA', slate: '#3A2E44' }],
+  ['Rojo y azul', { navy: '#14213D', blue: '#274C77', gold: '#E63946', canvas: '#F5F6F8', slate: '#2B2D42' }]
+];
+const GD_BLOCK_TYPES = [['texto', 'Texto', 'Un título y uno o más párrafos'], ['imagen', 'Imagen', 'Una foto grande con texto opcional'], ['imagen-texto', 'Imagen y texto', 'Foto a un lado, texto al otro'], ['boton', 'Llamado a la acción', 'Recuadro de color con un botón'], ['video', 'Video', 'Un video de YouTube o Vimeo']];
+let GD = null;
+
+function gdEmpty(){ return { v: 1, theme: { colors: {} }, pages: {} }; }
+function gdNorm(d){ d = d && typeof d === 'object' ? JSON.parse(JSON.stringify(d)) : gdEmpty(); d.v = 1; d.theme = d.theme && typeof d.theme === 'object' ? d.theme : {}; d.theme.colors = d.theme.colors || {}; d.pages = d.pages && typeof d.pages === 'object' ? d.pages : {}; return d; }
+function gdPg(){ const p = GD.draft.pages[GD.page] = GD.draft.pages[GD.page] || {}; ['texts', 'images'].forEach(k => { if(!p[k] || typeof p[k] !== 'object') p[k] = {}; }); ['order', 'hidden', 'blocks'].forEach(k => { if(!Array.isArray(p[k])) p[k] = []; }); return p; }
+function gdClean(d){ // quita lo vacío para guardar
+  d = JSON.parse(JSON.stringify(d)); Object.keys(d.theme.colors).forEach(k => { if(!/^#[0-9a-f]{6}$/i.test(d.theme.colors[k])) delete d.theme.colors[k]; }); if(!d.theme.head) delete d.theme.head; if(!d.theme.body) delete d.theme.body;
+  Object.keys(d.pages).forEach(k => { const p = d.pages[k]; ['texts', 'images'].forEach(x => { if(p[x] && !Object.keys(p[x]).length) delete p[x]; }); ['order', 'hidden', 'blocks'].forEach(x => { if(Array.isArray(p[x]) && !p[x].length) delete p[x]; }); if(!Object.keys(p).length) delete d.pages[k]; });
+  return d;
+}
+function gdIsEmpty(d){ d = gdClean(gdNorm(d)); return !Object.keys(d.theme.colors).length && !d.theme.head && !d.theme.body && !Object.keys(d.pages).length; }
+function gdSame(a, b){ return JSON.stringify(gdClean(gdNorm(a))) === JSON.stringify(gdClean(gdNorm(b))); }
+function gdDirty(){ return !gdSame(GD.draft, GD.pub) || JSON.stringify(GD.extra) !== JSON.stringify(GD.extraPub); }
+function gdLocalKey(){ return 'gmax_gd_' + GD.site; }
+function gdSaveLocal(){ try{ if(gdDirty()) localStorage.setItem(gdLocalKey(), JSON.stringify({ draft: GD.draft, extra: GD.extra, at: Date.now() })); else localStorage.removeItem(gdLocalKey()); }catch(e){} }
+function gdRand(){ return 'cb' + Math.random().toString(36).slice(2, 9).replace(/[^a-z0-9]/g, 'x'); }
+function gdHex(c){ c = String(c || '').trim(); if(/^#[0-9a-f]{3}$/i.test(c)) c = '#' + c.slice(1).split('').map(x => x + x).join(''); return /^#[0-9a-f]{6}$/i.test(c) ? c.toUpperCase() : ''; }
+function gdLum(hex){ const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); }
+function gdContrast(a, b){ const x = gdLum(a), y = gdLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+function gdColor(k){ const def = GD_SITES[GD.site].colors.find(c => c[0] === k); return gdHex(GD.draft.theme.colors[k]) || (def && def[3] ? gdColor(def[3]) : (def ? def[2] : '#000000')); }
+function gdHsv(hex){ const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if(d){ h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if(h < 0) h += 360; } return [h, mx ? d / mx : 0, mx]; }
+function gdRgb(h, s, v){ const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)].map(x => Math.round(x * 255)); }
+function gdHexOf(h, s, v){ return '#' + gdRgb(h, s, v).map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase(); }
+function gdMsg(type, t){ const el = document.getElementById('gd-msg'); if(!el) return; el.className = 'gd-msg ' + (type || ''); el.textContent = t || ''; if(t && type !== 'error') setTimeout(() => { if(el.textContent === t) el.textContent = ''; }, 5000); }
+
+// ---------- Abrir y cerrar ----------
+function pwDesign(){
+  if(PW.loadErr && pwMissing(PW.loadErr)) return pwNeedMigration();
+  const card = (site, txt) => '<div class="pw-item" style="display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap;"><div><b style="font-size:16px; color:var(--navy);">' + GD_SITES[site].label + '</b><p class="sub" style="margin:4px 0 0;">' + txt + '</p></div><button type="button" class="btn-primary" style="width:auto; margin:0; padding:11px 20px;" onclick="gdOpen(\'' + site + '\')">Abrir editor</button></div>';
+  document.getElementById('pw-body').innerHTML = '<div class="dash-card"><h4 style="margin:0 0 6px;">Diseñar página</h4><p class="sub">Cambia lo que quieras viendo la página tal cual: toca un texto para cambiarlo, toca una imagen para reemplazarla, sube o baja secciones, ocúltalas, agrega bloques nuevos (texto, imagen, video, botón) y cambia colores y tipografía. Lo ves en computadora y en celular. Nada sale al público hasta que tocas «Publicar», y cada publicación guarda la anterior por si quieres volver.</p>'
+    + card('agency', 'gmaxallinsurance.com: principal y Únete como agente.') + card('geidy', 'geidy.gmaxallinsurance.com') + '</div>';
+}
+function gdOpen(site){
+  const S = GD_SITES[site]; const pub = gdNorm(PW.settings[S.key]); const extraPub = JSON.parse(JSON.stringify(PW.settings[S.extraKey] || {}));
+  GD = { site, page: 'home', pub, draft: gdNorm(pub), extraPub, extra: JSON.parse(JSON.stringify(extraPub)), undo: [], redo: [], device: 'desk', sections: [], sel: null, tab: 'estilo', panel: null, ready: false, origin: new URL(S.base()).origin };
+  let restored = false; try{ const raw = JSON.parse(localStorage.getItem(gdLocalKey()) || 'null'); if(raw && raw.draft){ GD.draft = gdNorm(raw.draft); GD.extra = raw.extra || GD.extra; restored = gdDirty(); } }catch(e){}
+  const old = document.getElementById('gd-ov'); if(old) old.remove();
+  const ov = document.createElement('div'); ov.id = 'gd-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Editor de diseño');
+  ov.innerHTML = '<div class="gd-top"><b class="gd-title">' + pwE(S.label) + '</b>'
+    + (S.pages.length > 1 ? '<select id="gd-page" onchange="gdSetPage(this.value)" aria-label="Página">' + S.pages.map(p => '<option value="' + p[0] + '">' + pwE(p[1]) + '</option>').join('') + '</select>' : '')
+    + '<span class="gd-pills"><button type="button" id="gd-desk" class="pw-pill on" onclick="gdDevice(\'desk\')">Computadora</button><button type="button" id="gd-mob" class="pw-pill" onclick="gdDevice(\'mob\')">Celular</button></span>'
+    + '<span class="gd-sp"></span><button type="button" class="btn-ghost gd-b" id="gd-undo" onclick="gdUndo()" title="Deshacer">Deshacer</button><button type="button" class="btn-ghost gd-b" id="gd-redo" onclick="gdRedo()" title="Rehacer">Rehacer</button>'
+    + '<button type="button" class="btn-primary gd-b" id="gd-pub" onclick="gdPublish()">Publicar</button><button type="button" class="btn-ghost gd-b" onclick="gdClose()">Cerrar</button></div>'
+    + '<div class="gd-main"><aside class="gd-side"><div class="gd-tabs" role="tablist"><button type="button" data-t="estilo" onclick="gdTab(\'estilo\')">Estilo</button><button type="button" data-t="secciones" onclick="gdTab(\'secciones\')">Secciones</button><button type="button" data-t="cambios" onclick="gdTab(\'cambios\')">Cambios</button><button type="button" data-t="historial" onclick="gdTab(\'historial\')">Historial</button></div>'
+    + '<div id="gd-msg" class="gd-msg" role="status"></div><div id="gd-panel"></div></aside>'
+    + '<div class="gd-stage"><div class="gd-help">Toca cualquier texto o imagen de la página para cambiarlo. Pasa el ratón por una sección para moverla, ocultarla o agregar un bloque debajo.</div><div id="gd-box" class="gd-box"><iframe id="gd-frame" title="Página en edición"></iframe><div id="gd-wait" class="gd-wait">Cargando la página…</div></div></div></div>'
+    + '<input type="file" id="gd-file" accept="image/png,image/jpeg,image/webp" style="display:none;">';
+  (document.getElementById('tab-pagina') || document.body).appendChild(ov); document.body.style.overflow = 'hidden';
+  window.addEventListener('message', gdOnMsg);
+  gdLoadFrame(); gdTab('estilo'); gdButtons();
+  if(restored) gdMsg('warn', 'Recuperé los cambios que no habías publicado. Si no los quieres, usa «Historial» → «Descartar borrador».');
+}
+function gdClose(){
+  if(GD && gdDirty() && !confirm('Tienes cambios sin publicar. Se quedan guardados como borrador en esta computadora y los encuentras cuando vuelvas a abrir el editor. ¿Cerrar?')) return;
+  window.removeEventListener('message', gdOnMsg); const ov = document.getElementById('gd-ov'); if(ov) ov.remove(); document.body.style.overflow = ''; GD = null;
+}
+function gdLoadFrame(){
+  const S = GD_SITES[GD.site], p = S.pages.find(x => x[0] === GD.page) || S.pages[0], fr = document.getElementById('gd-frame'); GD.ready = false; GD.sections = [];
+  document.getElementById('gd-wait').style.display = 'flex'; document.getElementById('gd-wait').textContent = 'Cargando la página…';
+  fr.src = S.base() + p[2] + '?gmax_preview=1&gmax_edit=1&lang=es&t=' + Date.now();
+  clearTimeout(GD.waitT); GD.waitT = setTimeout(() => { if(GD && !GD.ready){ const w = document.getElementById('gd-wait'); if(w) w.textContent = 'La página no contesta. Si todavía no subiste los archivos nuevos de la página (con el editor incluido), súbelos primero y vuelve a abrir el editor.'; } }, 9000);
+}
+function gdSetPage(p){ GD.page = p; GD.sel = null; GD.panel = null; gdLoadFrame(); gdTab(GD.tab === 'bloque' ? 'secciones' : GD.tab); }
+function gdDevice(d){ GD.device = d; document.getElementById('gd-box').classList.toggle('mob', d === 'mob'); document.getElementById('gd-desk').classList.toggle('on', d !== 'mob'); document.getElementById('gd-mob').classList.toggle('on', d === 'mob'); }
+function gdSettings(){
+  const S = GD_SITES[GD.site], s = Object.assign({}, PW.settings); Object.keys(s).forEach(k => { if(/_history$/.test(k)) delete s[k]; }); s[S.key] = gdClean(GD.draft); s[S.extraKey] = GD.extra; return s;
+}
+function gdSend(){ const fr = document.getElementById('gd-frame'); if(!fr || !GD.ready) return; try{ fr.contentWindow.postMessage({ type: 'gmax-preview', settings: JSON.parse(JSON.stringify(gdSettings())) }, GD.origin === 'null' ? '*' : GD.origin); }catch(e){} }
+function gdOkOrigin(o){ if(!GD) return false; if(o === GD.origin) return true; try{ const a = new URL(GD.origin), b = new URL(o); return a.protocol === b.protocol && a.hostname.replace(/^www\./, '') === b.hostname.replace(/^www\./, ''); }catch(e){ return false; } }
+function gdOnMsg(e){
+  const fr = document.getElementById('gd-frame'); if(!GD || !fr || e.source !== fr.contentWindow || !gdOkOrigin(e.origin) || !e.data) return;
+  const m = e.data;
+  if(m.type === 'gmax-preview-ready'){ GD.ready = true; document.getElementById('gd-wait').style.display = 'none'; gdSend(); return; }
+  if(m.type !== 'gmax-ed' || m.site !== GD.site || m.page !== GD.page) return;
+  if(m.action === 'sections'){ GD.sections = Array.isArray(m.list) ? m.list.slice(0, 80) : []; if(GD.tab === 'secciones') gdRenderPanel(); return; }
+  if(m.action === 'text') return gdChange(() => { const p = gdPg(), k = String(m.key || '').slice(0, 60), to = String(m.to || '').slice(0, 2000), href = m.href ? String(m.href).slice(0, 500) : null;
+    if(!k) return; if(to === m.from && !href) delete p.texts[k]; else { const o = { from: String(m.from || '').slice(0, 2000), to }; if(href) o.href = href; p.texts[k] = o; } }, 'Texto cambiado.');
+  if(m.action === 'img'){ GD.panel = { kind: 'img', key: String(m.key || '').slice(0, 60), from: String(m.from || '').slice(0, 200) }; gdTab('imagen'); return; }
+  if(m.action === 'move'){ const ids = GD.sections.map(s => s.id), i = ids.indexOf(m.id), j = i + (m.dir < 0 ? -1 : 1); if(i < 0 || j < 0 || j >= ids.length) return; return gdChange(() => { const t = ids[i]; ids[i] = ids[j]; ids[j] = t; gdPg().order = ids; }); }
+  if(m.action === 'hide') return gdToggleHide(m.id);
+  if(m.action === 'add'){ GD.panel = { kind: 'add', after: m.id }; gdTab('agregar'); return; }
+  if(m.action === 'block'){ GD.sel = m.id; gdTab('bloque'); return; }
+  if(m.action === 'del') return gdDelBlock(m.id);
+}
+function gdButtons(){ const u = document.getElementById('gd-undo'), r = document.getElementById('gd-redo'), p = document.getElementById('gd-pub'); if(!u) return; u.disabled = !GD.undo.length; r.disabled = !GD.redo.length; const d = gdDirty(); p.disabled = !d; p.textContent = d ? 'Publicar' : 'Publicado'; }
+function gdSnap(){ GD.undo.push(JSON.stringify({ d: GD.draft, x: GD.extra })); if(GD.undo.length > 60) GD.undo.shift(); GD.redo = []; }
+function gdChange(fn, note){ gdSnap(); fn(); gdAfter(); if(note) gdMsg('', note); }
+function gdAfter(){ gdSaveLocal(); gdSend(); gdButtons(); if(GD.tab !== 'bloque' && GD.tab !== 'imagen' && GD.tab !== 'agregar') gdRenderPanel(); }
+function gdUndo(){ if(!GD.undo.length) return; GD.redo.push(JSON.stringify({ d: GD.draft, x: GD.extra })); const s = JSON.parse(GD.undo.pop()); GD.draft = gdNorm(s.d); GD.extra = s.x; gdAfter(); if(GD.tab === 'bloque') gdRenderPanel(); }
+function gdRedo(){ if(!GD.redo.length) return; GD.undo.push(JSON.stringify({ d: GD.draft, x: GD.extra })); const s = JSON.parse(GD.redo.pop()); GD.draft = gdNorm(s.d); GD.extra = s.x; gdAfter(); if(GD.tab === 'bloque') gdRenderPanel(); }
+function gdToggleHide(id){ gdChange(() => { const p = gdPg(), i = p.hidden.indexOf(id); if(i >= 0) p.hidden.splice(i, 1); else p.hidden.push(id); }); }
+
+// ---------- Paneles ----------
+function gdTab(t){ GD.tab = t; document.querySelectorAll('#gd-ov .gd-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); gdRenderPanel(); }
+function gdRenderPanel(){
+  const el = document.getElementById('gd-panel'); if(!el || !GD) return; const t = GD.tab;
+  if(t === 'estilo') el.innerHTML = gdStyleHtml();
+  else if(t === 'secciones') el.innerHTML = gdSectionsHtml();
+  else if(t === 'cambios') el.innerHTML = gdChangesHtml();
+  else if(t === 'historial') el.innerHTML = gdHistoryHtml();
+  else if(t === 'bloque') el.innerHTML = gdBlockHtml();
+  else if(t === 'imagen') el.innerHTML = gdImageHtml();
+  else if(t === 'agregar') el.innerHTML = gdAddHtml();
+}
+function gdWarns(){
+  const c = gdColor, w = [], S = GD.site;
+  if(gdContrast('#FFFFFF', c('navy')) < 4.5) w.push('El texto blanco sobre el color principal se lee mal: escoge un principal más oscuro.');
+  if(gdContrast(c('slate'), '#FFFFFF') < 4.5) w.push('El texto es muy claro: cuesta leerlo sobre blanco.');
+  if(gdContrast(c('btntext'), c('gold')) < 3) w.push('El texto de los botones casi no se lee sobre el color de los botones.');
+  if(c('head') && gdContrast(c('head'), S === 'geidy' ? c('canvas') : '#FFFFFF') < 3) w.push('Los títulos se leen mal sobre el fondo.');
+  if(S === 'agency'){ if(gdContrast(c('name'), c('header')) < 3) w.push('«All Insurance» casi no se ve sobre el fondo del menú.'); if(gdContrast(c('navy'), c('header')) < 4.5) w.push('Las palabras del menú se leen mal sobre el fondo del menú.'); if(gdContrast('#FFFFFF', c('footer')) < 4.5) w.push('El texto del pie de página se lee mal: escoge un fondo más oscuro.'); }
+  else if(gdContrast(c('name'), c('navy')) < 3) w.push('Tu nombre casi no se ve sobre el color principal.');
+  return w;
+}
+function gdStyleHtml(){
+  const S = GD_SITES[GD.site], th = GD.draft.theme;
+  const pal = GD_PALETTES.map(([n, c], i) => { const cols = c || {}; return '<button type="button" class="gd-pal" onclick="gdPalette(' + i + ')" title="' + pwE(n) + '"><span>' + ['navy', 'blue', 'gold', 'canvas', 'slate'].filter(k => S.colors.some(x => x[0] === k)).map(k => '<i style="background:' + (cols[k] || S.colors.find(x => x[0] === k)[2]) + '"></i>').join('') + '</span>' + pwE(n) + '</button>'; }).join('');
+  const rows = S.colors.map(([k, label, def, follow, hint]) => { const v = gdColor(k), set = !!gdHex(th.colors[k]);
+    return '<div class="gd-col' + (GD.pick === k ? ' open' : '') + '"><button type="button" class="gd-sw" id="gd-sw-' + k + '" style="background:' + v + '" onclick="gdPick(\'' + k + '\')" aria-label="Escoger ' + pwE(label) + '"></button><div class="gd-cl"><b>' + pwE(label) + '</b><span id="gd-hx-' + k + '">' + v + (set ? '' : follow ? ' · igual que ' + pwE(S.colors.find(x => x[0] === follow)[1].toLowerCase()) : ' · original') + '</span>' + (hint ? '<small>' + pwE(hint) + '</small>' : '') + '</div>'
+      + (set ? '<button type="button" class="gd-rs" onclick="gdColorReset(\'' + k + '\')" title="Volver al original" aria-label="Volver al original">↺</button>' : '') + '</div>' + (GD.pick === k ? gdPickerHtml(k) : ''); }).join('');
+  const warns = gdWarns();
+  gdLoadCrmFont(th.head); gdLoadCrmFont(th.body);
+  const fsel = (id, list, cur, orig) => '<select id="' + id + '" onchange="gdSetFont(\'' + (id === 'gd-fh' ? 'head' : 'body') + '\', this.value)"><option value="">Original (' + orig + ')</option>' + list.filter(f => f !== orig).map(f => '<option value="' + f + '"' + (cur === f ? ' selected' : '') + '>' + f + '</option>').join('') + '</select>';
+  setTimeout(gdWheelInit, 0);
+  return '<div class="gd-sec"><h5>Combinaciones listas</h5><div class="gd-pals">' + pal + '</div></div>'
+    + '<div class="gd-sec"><h5>Colores, uno por uno</h5><p class="sub" style="margin:0 0 8px;">Toca el cuadrito de color para abrir la rueda y escoger el que quieras.</p>' + rows
+    + '<div id="gd-warns">' + (warns.length ? '<div class="gd-warn">' + warns.map(pwE).join('<br>') + '</div>' : '<p class="sub" style="margin:8px 0 0;">Todo se lee bien.</p>') + '</div></div>'
+    + '<div class="gd-sec"><h5>Tipografía</h5><label>Títulos</label>' + fsel('gd-fh', GD_FONTS_HEAD, th.head, S.fontOrig.head) + '<div class="gd-sample" style="font-family:\'' + (th.head || S.fontOrig.head) + '\'; font-weight:800; font-size:20px;">Todos los seguros en un solo lugar</div>'
+    + '<label style="margin-top:12px;">Texto</label>' + fsel('gd-fb', GD_FONTS_BODY, th.body, S.fontOrig.body) + '<div class="gd-sample" style="font-family:\'' + (th.body || S.fontOrig.body) + '\';">Te explicamos cada opción en español, sin letra pequeña.</div>'
+    + '<p class="sub" style="margin:10px 0 0;">Consejo: una letra con personalidad para los títulos y una sencilla para el texto.</p></div>';
+}
+const GD_BRAND = ['#0B2D6E', '#1E4FA0', '#EFAF3E', '#D69428', '#FFFFFF', '#F6F7FB', '#33415C', '#1B2433', '#000000'];
+function gdPickerHtml(k){
+  const v = gdColor(k), hsv = gdHsv(v), rec = (GD.recent || []).filter(c => !GD_BRAND.includes(c)).slice(0, 8);
+  const sw = l => l.map(c => '<button type="button" class="gd-chip" style="background:' + c + '" title="' + c + '" onclick="gdPickSet(\'' + c + '\')"></button>').join('');
+  return '<div class="gd-picker"><div class="gd-wheel-wrap"><canvas id="gd-wheel" width="220" height="220" aria-label="Rueda de colores"></canvas></div>'
+    + '<label for="gd-val">Claro / oscuro</label><input type="range" id="gd-val" min="0" max="100" value="' + Math.round(hsv[2] * 100) + '" oninput="gdPickVal(this.value)">'
+    + '<div class="gd-hexrow"><span class="gd-now" id="gd-now" style="background:' + v + '"></span><input type="text" id="gd-hexin" value="' + v + '" maxlength="7" aria-label="Código del color" onchange="gdPickSet(this.value)"></div>'
+    + '<label>Colores de tu marca</label><div class="gd-chips">' + sw(GD_BRAND) + '</div>' + (rec.length ? '<label>Usados hace poco</label><div class="gd-chips">' + sw(rec) + '</div>' : '')
+    + '<button type="button" class="btn-ghost" style="width:100%; margin:10px 0 0;" onclick="gdPick(null)">Listo</button></div>';
+}
+function gdPick(k){ if(GD.pick && GD.pick !== k){ const c = gdColor(GD.pick); GD.recent = [c].concat((GD.recent || []).filter(x => x !== c)).slice(0, 12); } GD.pick = GD.pick === k ? null : k; if(GD.pick){ GD.hsv = gdHsv(gdColor(GD.pick)); gdSnap(); gdButtons(); } gdRenderPanel(); }
+function gdWheelDraw(){
+  const cv = document.getElementById('gd-wheel'); if(!cv || !GD.hsv) return; const x = cv.getContext('2d'), W = cv.width, R = W / 2 - 2, img = x.createImageData(W, W), V = GD.hsv[2];
+  for(let py = 0; py < W; py++) for(let px = 0; px < W; px++){ const dx = px - W / 2, dy = py - W / 2, d = Math.sqrt(dx * dx + dy * dy), i = (py * W + px) * 4; if(d > R + 1){ img.data[i + 3] = 0; continue; }
+    let h = Math.atan2(dy, dx) * 180 / Math.PI; if(h < 0) h += 360; const c = gdRgb(h, Math.min(1, d / R), V); img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = d > R ? Math.round(255 * (R + 1 - d)) : 255; }
+  x.putImageData(img, 0, 0);
+  const a = GD.hsv[0] * Math.PI / 180, mx = W / 2 + Math.cos(a) * GD.hsv[1] * R, my = W / 2 + Math.sin(a) * GD.hsv[1] * R;
+  x.beginPath(); x.arc(mx, my, 8, 0, Math.PI * 2); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke(); x.beginPath(); x.arc(mx, my, 10, 0, Math.PI * 2); x.lineWidth = 1.5; x.strokeStyle = 'rgba(0,0,0,.55)'; x.stroke();
+  const val = document.getElementById('gd-val'); if(val){ const full = gdHexOf(GD.hsv[0], GD.hsv[1], 1); val.style.background = 'linear-gradient(90deg, #000, ' + full + ')'; }
+}
+function gdWheelInit(){
+  const cv = document.getElementById('gd-wheel'); if(!cv) return; gdWheelDraw();
+  const at = e => { const r = cv.getBoundingClientRect(), W = cv.width, s = W / r.width, dx = (e.clientX - r.left) * s - W / 2, dy = (e.clientY - r.top) * s - W / 2, R = W / 2 - 2; let h = Math.atan2(dy, dx) * 180 / Math.PI; if(h < 0) h += 360; GD.hsv = [h, Math.min(1, Math.sqrt(dx * dx + dy * dy) / R), GD.hsv[2] < 0.08 ? 0.85 : GD.hsv[2]]; gdPickApply(); };
+  cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); at(e); cv.onpointermove = at; };
+  cv.onpointerup = cv.onpointercancel = () => { cv.onpointermove = null; };
+}
+function gdPickVal(v){ if(!GD.hsv) return; GD.hsv[2] = Math.max(0, Math.min(1, v / 100)); gdPickApply(); }
+function gdPickSet(c){ c = gdHex(c); if(!c || !GD.pick) return; GD.hsv = gdHsv(c); const val = document.getElementById('gd-val'); if(val) val.value = Math.round(GD.hsv[2] * 100); gdPickApply(c); }
+function gdPickApply(exact){ const k = GD.pick; if(!k) return; const c = exact || gdHexOf(GD.hsv[0], GD.hsv[1], GD.hsv[2]); gdSetColor(k, c, true); gdWheelDraw(); const n = document.getElementById('gd-now'), hx = document.getElementById('gd-hexin'); if(n) n.style.background = c; if(hx && document.activeElement !== hx) hx.value = c; }
+function gdColorReset(k){ gdChange(() => { delete GD.draft.theme.colors[k]; }); }
+function gdStyleRefresh(){
+  GD_SITES[GD.site].colors.forEach(([k, l, d, follow]) => { const v = gdColor(k), sw = document.getElementById('gd-sw-' + k), hx = document.getElementById('gd-hx-' + k), set = !!gdHex(GD.draft.theme.colors[k]); if(sw) sw.style.background = v; if(hx) hx.textContent = v + (set ? '' : follow ? ' · igual que ' + GD_SITES[GD.site].colors.find(x => x[0] === follow)[1].toLowerCase() : ' · original'); });
+  const w = document.getElementById('gd-warns'), warns = gdWarns(); if(w) w.innerHTML = warns.length ? '<div class="gd-warn">' + warns.map(pwE).join('<br>') + '</div>' : '<p class="sub" style="margin:8px 0 0;">Todo se lee bien.</p>';
+}
+function gdLoadCrmFont(f){ if(!f || f === 'Poppins' || f === 'Inter') return; const id = 'gd-crm-font-' + f.replace(/\s+/g, '-'); if(document.getElementById(id)) return; const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(f).replace(/%20/g, '+') + ':wght@400;700;800&display=swap'; document.head.appendChild(l); }
+function gdPalette(i){ const S = GD_SITES[GD.site], c = GD_PALETTES[i][1]; GD.pick = null; gdChange(() => { GD.draft.theme.colors = {}; if(c) S.colors.forEach(([k]) => { if(c[k]) GD.draft.theme.colors[k] = c[k]; }); }, 'Colores: ' + GD_PALETTES[i][0] + '.'); }
+function gdSetColor(k, v, live){ v = gdHex(v); if(!v) return; const def = GD_SITES[GD.site].colors.find(c => c[0] === k); if(!live) gdSnap();
+  const base = def ? (def[3] ? gdColor(def[3]) : def[2].toUpperCase()) : ''; if(v === base) delete GD.draft.theme.colors[k]; else GD.draft.theme.colors[k] = v;
+  gdSaveLocal(); clearTimeout(GD.colT); GD.colT = setTimeout(() => { if(GD){ gdSend(); gdButtons(); } }, 40); if(GD.tab === 'estilo') gdStyleRefresh(); }
+function gdSetFont(w, f){ gdChange(() => { if(f) GD.draft.theme[w] = f; else delete GD.draft.theme[w]; }); }
+function gdSectionsHtml(){
+  if(!GD.ready) return '<p class="sub">Esperando la página…</p>';
+  const p = gdPg(), list = GD.sections;
+  return '<div class="gd-sec"><h5>Secciones de esta página</h5><p class="sub" style="margin:0 0 10px;">En el orden en que salen. Las ocultas no las ven tus visitantes.</p>'
+    + list.map((s, i) => '<div class="gd-row' + (s.hidden ? ' off' : '') + '"><span class="gd-nm">' + pwE(s.name) + (s.custom ? ' <em>bloque tuyo</em>' : '') + (s.hidden ? ' <em>oculta</em>' : '') + '</span>'
+      + '<button type="button" onclick="gdMoveSec(' + i + ',-1)"' + (i === 0 ? ' disabled' : '') + ' aria-label="Subir">↑</button><button type="button" onclick="gdMoveSec(' + i + ',1)"' + (i === list.length - 1 ? ' disabled' : '') + ' aria-label="Bajar">↓</button>'
+      + '<button type="button" onclick="gdToggleHide(\'' + pwE(s.id) + '\')">' + (s.hidden ? 'Mostrar' : 'Ocultar') + '</button>'
+      + (s.custom ? '<button type="button" onclick="GD.sel=\'' + pwE(s.id) + '\'; gdTab(\'bloque\')">Editar</button><button type="button" class="r" onclick="gdDelBlock(\'' + pwE(s.id) + '\')">Borrar</button>' : '') + '</div>').join('')
+    + '<button type="button" class="btn-primary" style="width:100%; margin:12px 0 0;" onclick="GD.panel={kind:\'add\', after:null}; gdTab(\'agregar\')">+ Agregar un bloque</button>'
+    + (p.order.length || p.hidden.length ? '<button type="button" class="btn-ghost" style="width:100%; margin:8px 0 0;" onclick="gdResetOrder()">Volver al orden original</button>' : '') + '</div>';
+}
+function gdMoveSec(i, d){ const ids = GD.sections.map(s => s.id), j = i + d; if(j < 0 || j >= ids.length) return; gdChange(() => { const t = ids[i]; ids[i] = ids[j]; ids[j] = t; gdPg().order = ids; }); }
+function gdResetOrder(){ gdChange(() => { const p = gdPg(); const custom = p.blocks.map(b => b.id); p.order = p.order.filter(id => custom.includes(id)); p.hidden = []; }, 'Orden original (tus bloques quedan al final).'); }
+function gdAddHtml(){
+  return '<div class="gd-sec"><h5>Agregar un bloque</h5><p class="sub" style="margin:0 0 10px;">' + (GD.panel && GD.panel.after ? 'Va debajo de la sección que escogiste.' : 'Va al final de la página. Después lo puedes subir o bajar.') + '</p>'
+    + GD_BLOCK_TYPES.map(([k, n, d]) => '<button type="button" class="gd-type" onclick="gdAddBlock(\'' + k + '\')"><b>' + n + '</b><span>' + d + '</span></button>').join('')
+    + '<button type="button" class="btn-ghost" style="width:100%; margin:10px 0 0;" onclick="gdTab(\'secciones\')">Cancelar</button></div>';
+}
+function gdAddBlock(type){
+  const id = gdRand(), after = GD.panel && GD.panel.after;
+  gdChange(() => { const p = gdPg(); const b = { id, type, title: type === 'imagen' ? '' : 'Escribe aquí tu título', text: type === 'imagen' ? '' : 'Escribe aquí tu texto. Deja una línea en blanco para empezar otro párrafo.', bg: type === 'boton' ? 'blanco' : 'blanco', align: type === 'boton' || type === 'video' ? 'centro' : 'izq' };
+    if(type === 'boton'){ b.btn_label = 'Cotiza tu Seguro'; b.btn_url = GD.site === 'geidy' ? 'https://gmaxallinsurance.com/cotizar.html' : '/cotizar.html'; }
+    p.blocks.push(b); const ids = GD.sections.map(s => s.id); const i = after ? ids.indexOf(after) : -1; if(i >= 0) ids.splice(i + 1, 0, id); else ids.push(id); p.order = ids; }, 'Bloque agregado. Llénalo aquí a la izquierda.');
+  GD.sel = id; gdTab('bloque');
+}
+function gdBlock(){ return gdPg().blocks.find(b => b.id === GD.sel); }
+function gdBlockHtml(){
+  const b = gdBlock(); if(!b) return '<p class="sub">Ese bloque ya no existe.</p><button type="button" class="btn-ghost" onclick="gdTab(\'secciones\')">Volver</button>';
+  const t = GD_BLOCK_TYPES.find(x => x[0] === b.type) || GD_BLOCK_TYPES[0], f = (k, label, tag, extra) => '<label for="gd-b-' + k + '">' + label + '</label>' + (tag === 'ta' ? '<textarea id="gd-b-' + k + '" rows="5" maxlength="' + (k === 'text' ? 5000 : 300) + '" onfocus="gdSnap()" oninput="gdBSet(\'' + k + '\', this.value)">' + pwE(b[k] || '') + '</textarea>' : '<input type="text" id="gd-b-' + k + '" value="' + pwE(b[k] || '') + '" maxlength="' + (k === 'btn_url' || k === 'video_url' ? 500 : 160) + '" ' + (extra || '') + ' onfocus="gdSnap()" oninput="gdBSet(\'' + k + '\', this.value)">');
+  const opt = (k, label, opts) => '<label>' + label + '</label><span class="gd-seg">' + opts.map(([v, n]) => '<button type="button" class="' + ((b[k] || opts[0][0]) === v ? 'on' : '') + '" onclick="gdBPick(\'' + k + '\', \'' + v + '\')">' + n + '</button>').join('') + '</span>';
+  let h = '<div class="gd-sec"><h5>Bloque: ' + t[1] + '</h5>';
+  if(b.type === 'imagen' || b.type === 'imagen-texto') h += '<label>Imagen</label>' + (b.image_url ? '<img src="' + pwE(b.image_url) + '" alt="" class="gd-thumb">' : '<p class="sub" style="margin:0 0 6px;">Todavía sin imagen.</p>') + '<label class="btn-ghost gd-up">' + (b.image_url ? 'Cambiar imagen' : 'Subir imagen') + '<input type="file" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="gdBImage(this)"></label>';
+  if(b.type === 'video') h += f('video_url', 'Link del video (YouTube o Vimeo)', 'in', 'placeholder="https://www.youtube.com/watch?v=…"') + '<p class="sub" id="gd-b-vchk" style="margin:4px 0 0;">' + (b.video_url ? (pwVideoEmbed(b.video_url) ? 'Link reconocido.' : 'No reconozco ese link.') : '') + '</p>';
+  h += f('title', 'Título', 'in') + f('text', b.type === 'imagen' ? 'Texto debajo (opcional)' : 'Texto', 'ta');
+  if(b.type !== 'video') h += f('btn_label', 'Texto del botón (opcional)', 'in', 'placeholder="Ej.: Cotiza tu Seguro"') + f('btn_url', 'A dónde lleva el botón', 'in', 'placeholder="/cotizar.html, https://…, tel:+18324800217"') + '<p class="sub" id="gd-b-uchk" style="margin:4px 0 0;"></p>';
+  if(b.type === 'imagen-texto') h += opt('side', 'Imagen a la', [['izq', 'Izquierda'], ['der', 'Derecha']]);
+  h += opt('align', 'Alineación del texto', [['izq', 'Izquierda'], ['centro', 'Centro']]) + opt('bg', 'Fondo', [['blanco', 'Blanco'], ['gris', 'Suave'], ['principal', 'Color principal']]);
+  h += '<div class="pw-row" style="margin-top:14px;"><button type="button" class="btn-primary" style="width:auto; margin:0; padding:10px 18px;" onclick="GD.sel=null; gdTab(\'secciones\')">Listo</button><button type="button" class="btn-ghost" style="width:auto; margin:0; padding:10px 14px; color:#B42C2C;" onclick="gdDelBlock(\'' + b.id + '\')">Borrar bloque</button></div></div>';
+  setTimeout(gdBUrlCheck, 0); return h;
+}
+function gdBSet(k, v){ const b = gdBlock(); if(!b) return; b[k] = v; gdSaveLocal(); clearTimeout(GD.bT); GD.bT = setTimeout(() => { gdSend(); gdButtons(); if(k === 'btn_url') gdBUrlCheck(); if(k === 'video_url'){ const c = document.getElementById('gd-b-vchk'); if(c) c.textContent = v ? (pwVideoEmbed(v) ? 'Link reconocido.' : 'No reconozco ese link.') : ''; } }, 250); }
+function gdBUrlCheck(){ const b = gdBlock(), c = document.getElementById('gd-b-uchk'); if(!b || !c) return; const u = String(b.btn_url || '').trim(); c.innerHTML = !b.btn_label ? 'Sin texto de botón no se muestra botón.' : !u ? '<span style="color:#B42C2C;">Falta a dónde lleva.</span>' : /^(https:\/\/|mailto:|tel:|\/|#)/i.test(u) && !/[<>"\s]/.test(u) ? '<span style="color:#177A54;">Link correcto.</span>' : '<span style="color:#B42C2C;">Debe empezar con https://, /, #, tel: o mailto:</span>'; }
+function gdBPick(k, v){ gdChange(() => { const b = gdBlock(); if(b) b[k] = v; }); gdRenderPanel(); }
+async function gdBImage(inp){ const f = inp.files[0]; if(!f) return; gdMsg('', 'Subiendo imagen…'); try{ const r = await pwUpload(f, 'design', 1800); gdChange(() => { const b = gdBlock(); if(b) b.image_url = r.url; }, 'Imagen lista.'); gdRenderPanel(); }catch(e){ gdMsg('error', 'No se pudo subir la imagen: ' + e.message); } finally{ inp.value = ''; } }
+function gdDelBlock(id){ if(!confirm('¿Borrar este bloque?')) return; gdChange(() => { const p = gdPg(); p.blocks = p.blocks.filter(b => b.id !== id); p.order = p.order.filter(x => x !== id); p.hidden = p.hidden.filter(x => x !== id); }, 'Bloque borrado. Puedes deshacerlo.'); if(GD.sel === id){ GD.sel = null; gdTab('secciones'); } }
+function gdImageHtml(){
+  const P = GD.panel || {}, S = GD_SITES[GD.site], special = P.key === S.imgKey, p = gdPg(), cur = special ? GD.extra.photo_url : (p.images[P.key] || {}).to;
+  return '<div class="gd-sec"><h5>' + (special ? (GD.site === 'geidy' ? 'Tu foto de perfil' : 'Foto del encabezado') : 'Cambiar imagen') + '</h5>'
+    + (cur ? '<img src="' + pwE(cur) + '" alt="" class="gd-thumb">' : '<p class="sub">Ahora se ve la imagen original.</p>')
+    + '<label class="btn-primary gd-up" style="margin-top:6px;">Subir otra imagen<input type="file" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="gdImgUpload(this)"></label>'
+    + (cur ? '<button type="button" class="btn-ghost" style="width:100%; margin:8px 0 0;" onclick="gdImgReset()">Volver a la original</button>' : '')
+    + '<p class="sub" style="margin:10px 0 0;">Usa fotos tuyas o con permiso. Mejor horizontales y de buena calidad; la subo ya optimizada.</p>'
+    + '<button type="button" class="btn-ghost" style="width:100%; margin:10px 0 0;" onclick="GD.panel=null; gdTab(\'secciones\')">Listo</button></div>';
+}
+async function gdImgUpload(inp){
+  const f = inp.files[0]; if(!f) return; const P = GD.panel || {}, S = GD_SITES[GD.site]; gdMsg('', 'Subiendo imagen…');
+  try{ const r = await pwUpload(f, P.key === S.imgKey ? (GD.site === 'geidy' ? 'geidy' : 'hero') : 'design', P.key === S.imgKey && GD.site === 'geidy' ? 900 : 1800);
+    gdChange(() => { if(P.key === S.imgKey) GD.extra.photo_url = r.url; else gdPg().images[P.key] = { from: P.from, to: r.url }; }, 'Imagen cambiada.'); gdRenderPanel(); }
+  catch(e){ gdMsg('error', 'No se pudo subir la imagen: ' + e.message); } finally{ inp.value = ''; }
+}
+function gdImgReset(){ const P = GD.panel || {}, S = GD_SITES[GD.site]; gdChange(() => { if(P.key === S.imgKey) delete GD.extra.photo_url; else delete gdPg().images[P.key]; }, 'Vuelve la imagen original.'); gdRenderPanel(); }
+function gdChangesHtml(){
+  const p = gdPg(), tx = Object.entries(p.texts), im = Object.entries(p.images);
+  return '<div class="gd-sec"><h5>Textos cambiados en esta página (' + tx.length + ')</h5>' + (tx.length ? tx.map(([k, v]) => '<div class="gd-chg"><s>' + pwE(String(v.from).slice(0, 90)) + '</s><b>' + pwE(String(v.to).slice(0, 120)) + '</b>' + (v.href ? '<span class="sub">Link: ' + pwE(v.href) + '</span>' : '') + '<button type="button" onclick="gdUndoText(\'' + pwE(k) + '\')">Volver al original</button></div>').join('') : '<p class="sub">Ninguno todavía. Toca un texto en la página para cambiarlo.</p>')
+    + '<p class="sub" style="margin:8px 0 0;">Los textos que cambies salen en español también cuando el visitante elige inglés: la traducción automática solo conoce los textos originales.</p></div>'
+    + '<div class="gd-sec"><h5>Imágenes cambiadas (' + im.length + ')</h5>' + im.map(([k, v]) => '<div class="gd-chg"><img src="' + pwE(v.to) + '" alt="" class="gd-thumb" style="max-height:70px;"><button type="button" onclick="GD.panel={kind:\'img\', key:\'' + pwE(k) + '\', from:\'' + pwE(v.from) + '\'}; gdImgReset()">Volver a la original</button></div>').join('') + '</div>'
+    + '<div class="gd-sec"><button type="button" class="btn-ghost" style="width:100%; color:#B42C2C;" onclick="gdResetAll()">Volver al diseño original (todo)</button></div>';
+}
+function gdUndoText(k){ gdChange(() => { delete gdPg().texts[k]; }, 'Vuelve el texto original.'); }
+function gdResetAll(){ if(!confirm('¿Quitar todos los cambios de diseño (colores, letras, textos, imágenes, orden y bloques) de ' + GD_SITES[GD.site].label + '? Lo puedes deshacer antes de publicar.')) return; gdChange(() => { GD.draft = gdEmpty(); }, 'Diseño original. Toca «Publicar» para que lo vean así.'); }
+function gdHistoryHtml(){
+  const S = GD_SITES[GD.site], h = Array.isArray(PW.settings[S.hist]) ? PW.settings[S.hist] : [];
+  return '<div class="gd-sec"><h5>Versiones publicadas antes</h5><p class="sub" style="margin:0 0 10px;">Cada vez que publicas se guarda la versión que había. «Cargar» la trae al editor; la ves y, si te gusta, la publicas.</p>'
+    + (h.length ? h.map((v, i) => '<div class="gd-row"><span class="gd-nm">' + pwE(new Date(v.at).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' })) + (v.by ? ' · ' + pwE(v.by) : '') + '</span><button type="button" onclick="gdLoadVersion(' + i + ')">Cargar</button></div>').join('') : '<p class="sub">Todavía no hay versiones anteriores.</p>')
+    + (gdDirty() ? '<button type="button" class="btn-ghost" style="width:100%; margin:12px 0 0; color:#B42C2C;" onclick="gdDiscard()">Descartar borrador (volver a lo publicado)</button>' : '') + '</div>';
+}
+function gdLoadVersion(i){ const S = GD_SITES[GD.site], v = (PW.settings[S.hist] || [])[i]; if(!v) return; gdChange(() => { GD.draft = gdNorm(v.design); }, 'Versión cargada. Revísala y toca «Publicar» si la quieres.'); }
+function gdDiscard(){ if(!confirm('¿Descartar todos los cambios que no has publicado?')) return; gdChange(() => { GD.draft = gdNorm(GD.pub); GD.extra = JSON.parse(JSON.stringify(GD.extraPub)); }, 'Borrador descartado.'); }
+
+// ---------- Publicar ----------
+async function gdPublish(){
+  if(!GD || !gdDirty()) return; const S = GD_SITES[GD.site];
+  for(const pg of Object.values(GD.draft.pages)) for(const b of (pg.blocks || [])){ if(b.btn_label && !/^(https:\/\/|mailto:|tel:|\/|#)/i.test(String(b.btn_url || '').trim())){ gdMsg('error', 'El botón «' + b.btn_label + '» no tiene un link correcto. Arréglalo o quita el texto del botón.'); return; } if((b.type === 'imagen' || b.type === 'imagen-texto') && !b.image_url){ gdMsg('error', 'Hay un bloque de imagen sin imagen («' + (b.title || 'sin título') + '»).'); return; } }
+  if(!confirm('¿Publicar? Tus visitantes van a ver la página así desde ahora.')) return;
+  const btn = document.getElementById('gd-pub'); btn.disabled = true; btn.textContent = 'Publicando…';
+  const fail = () => { gdMsg('error', document.getElementById('pw-msg') ? (document.getElementById('pw-msg').textContent || 'No se pudo publicar.') : 'No se pudo publicar.'); gdButtons(); };
+  if(!gdSame(GD.draft, GD.pub)){
+    if(!gdIsEmpty(GD.pub)){ const h = Array.isArray(PW.settings[S.hist]) ? PW.settings[S.hist].slice() : []; h.unshift({ at: new Date().toISOString(), by: currentProfile && currentProfile.full_name || '', design: gdClean(GD.pub) }); if(!(await pwSave(S.hist, h.slice(0, 15)))) return fail(); }
+    const ok = gdIsEmpty(GD.draft) ? (PW.settings[S.key] ? await pwDelete(S.key) : true) : await pwSave(S.key, gdClean(GD.draft)); if(!ok) return fail();
+    GD.pub = gdNorm(GD.draft);
+  }
+  if(JSON.stringify(GD.extra) !== JSON.stringify(GD.extraPub)){
+    const old = GD.extraPub.photo_url; if(!(await pwSave(S.extraKey, GD.extra))) return fail();
+    if(old && old !== GD.extra.photo_url) pwRemoveAsset(old); GD.extraPub = JSON.parse(JSON.stringify(GD.extra));
+  }
+  gdSaveLocal(); gdButtons(); if(GD.tab === 'historial') gdRenderPanel(); gdMsg('success', '✔ Publicado. Tus visitantes ya ven la página nueva (recarga si la tienes abierta).');
+}
+
+// ---------- Encabezado y datos de la agencia (foto, video, WhatsApp, licencia, oficina) ----------
+function pwAgency(){
+  if(PW.loadErr && pwMissing(PW.loadErr)) return pwNeedMigration();
+  const a = PW.settings.agency || {}; PW.tmp = { kind: 'agency', photo: a.photo_url || '', oldPhoto: a.photo_url || '' };
+  document.getElementById('pw-body').innerHTML =
+    '<div class="dash-card"><h4 style="margin:0 0 6px;">Tu foto en el encabezado</h4><p class="sub">Sale a la derecha del título, en lugar de la foto de Houston. Una foto real tuya, profesional pero cercana, horizontal (más ancha que alta). Sin foto se queda la de Houston.</p><div id="pw-ag-photo"></div>'
+    + '<div class="pw-row" style="margin-top:8px;"><label class="btn-ghost pw-mini" style="cursor:pointer;">Subir foto<input type="file" accept="image/*" style="display:none;" onchange="pwAgPhoto(this)"></label></div></div>'
+    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Video de presentación</h4><p class="sub">De 30 a 60 segundos. Súbelo a YouTube (puede ser «No listado») con subtítulos en español y pega el link. No se reproduce solo: el visitante toca «Conoce a Geidy».</p>'
+    + '<div class="form-row"><label>Link del video</label><input type="text" id="pw-ag-video" placeholder="https://www.youtube.com/watch?v=…" value="' + pwE(a.video_url || '') + '" oninput="pwAgCheck()"><p class="sub" id="pw-ag-video-chk" style="margin-top:6px;"></p></div></div>'
+    + '<div class="dash-card"><h4 style="margin:0 0 6px;">Datos de la agencia</h4>'
+    + '<div class="pw-grid"><div class="form-row"><label>Número de WhatsApp Business</label><input type="text" id="pw-ag-wa" inputmode="tel" maxlength="20" placeholder="(832) 480-0217" value="' + pwE(a.whatsapp || '') + '"><p class="sub" style="margin-top:6px;">Vacío = (832) 480-0217. Lo usan el botón flotante, el encabezado, Contacto y el pie de página.</p></div>'
+    + '<div class="form-row"><label>Licencia de la agencia en TDI</label><input type="text" id="pw-ag-lic" maxlength="40" placeholder="Número de licencia" value="' + pwE(a.license || '') + '"><p class="sub" style="margin-top:6px;">Cópialo tal cual de tu licencia en tdi.texas.gov. Sale en Nosotros y en el pie de página.</p></div></div>'
+    + '<div class="form-row"><label>Dirección de la oficina</label><input type="text" id="pw-ag-addr" maxlength="200" placeholder="Vacío = «Atención en persona con cita y a distancia en todo Texas»" value="' + pwE(a.address || '') + '"><p class="sub" style="margin-top:6px;">Ponla solo si atiendes al público en esa dirección. Una casa particular no va aquí.</p></div></div>'
+    + '<div class="pw-row" style="margin-top:4px;"><button type="button" class="btn-primary" style="width:auto; padding:11px 22px; margin:0;" onclick="pwAgSave()">Guardar</button><button type="button" class="btn-ghost" style="width:auto; padding:11px 18px; margin:0;" onclick="pwPreviewFrom(\'agency\')">Vista previa</button></div>';
+  pwAgPhotoDraw(); pwAgCheck();
+}
+function pwAgPhotoDraw(){ const el = document.getElementById('pw-ag-photo'); if(!el) return; const u = PW.tmp.photo; el.innerHTML = u ? '<img src="' + pwE(u) + '" alt="Foto del encabezado" style="width:260px; max-width:100%; aspect-ratio:16/10; object-fit:cover; border-radius:14px; border:1px solid var(--line); display:block;"><div class="pw-row" style="margin-top:8px;"><button type="button" class="btn-ghost pw-mini" style="color:#B42C2C;" onclick="pwAgPhotoClear()">Quitar foto</button></div>' : '<p class="sub" style="margin:0;">Sin foto: se usa la de Houston.</p>'; }
+function pwAgPhotoClear(){ PW.tmp.photo = ''; pwAgPhotoDraw(); pwMsg('', 'Se usará la foto de Houston cuando guardes.'); }
+async function pwAgPhoto(inp){
+  const f = inp.files[0]; if(!f) return; pwMsg('', ''); pwBusy(true);
+  try{ const r = await pwUpload(f, 'hero', 1600); if(PW.tmp.photo && PW.tmp.photo !== PW.tmp.oldPhoto) await pwRemoveAsset(PW.tmp.photo); PW.tmp.photo = r.url; pwAgPhotoDraw(); pwMsg('', 'Foto lista. Toca «Guardar» para publicarla.'); }
+  catch(e){ pwMsg('error', 'No se pudo subir la foto: ' + e.message); } finally{ pwBusy(false); inp.value = ''; }
+}
+function pwAgCheck(){
+  [['pw-ag-video', 'pw-ag-video-chk']].forEach(([i, o]) => { const u = (document.getElementById(i).value || '').trim(), e = pwVideoEmbed(u), out = document.getElementById(o);
+    out.innerHTML = !u ? '' : e ? '<span style="color:#177A54;">Link de ' + e.from + ' reconocido' + (e.vertical ? ' (video vertical)' : '') + '.</span>' : '<span style="color:#B42C2C;">No reconozco ese link. Usa el link de compartir de YouTube, Instagram, TikTok, Facebook o Vimeo.</span>'; });
+}
+function pwAgRead(){
+  const v = id => document.getElementById(id).value.trim(), out = {};
+  const vid = v('pw-ag-video');
+  if(vid){ if(!pwVideoEmbed(vid)) throw new Error('No reconozco el link del video de presentación.'); out.video_url = vid; }
+  const wa = v('pw-ag-wa'); if(wa){ let d = wa.replace(/\D/g, ''); if(d.length === 11 && d[0] === '1') d = d.slice(1); if(d.length !== 10) throw new Error('El número de WhatsApp debe tener 10 dígitos.'); out.whatsapp = d; }
+  const lic = v('pw-ag-lic'); if(lic){ if(!/^[A-Za-z0-9-]{4,40}$/.test(lic)) throw new Error('La licencia lleva solo letras, números o guiones (sin espacios ni #).'); out.license = lic; }
+  const ad = v('pw-ag-addr'); if(ad) out.address = ad;
+  if(PW.tmp.photo) out.photo_url = PW.tmp.photo;
+  return out;
+}
+async function pwAgSave(){
+  let v; try{ v = pwAgRead(); }catch(e){ pwMsg('error', e.message); return; }
+  pwBusy(true); const ok = Object.keys(v).length ? await pwSave('agency', v) : await pwDelete('agency');
+  if(ok && PW.tmp.oldPhoto && PW.tmp.oldPhoto !== PW.tmp.photo) await pwRemoveAsset(PW.tmp.oldPhoto);
+  pwBusy(false); if(!ok) return; pwAgency(); pwMsg('success', '✔ Guardado. La página ya muestra estos cambios.');
 }
 // ---------- Reseñas de Google y mapa ----------
 const RV_GOOGLE = /^https:\/\/(?:g\.page|search\.google\.com|(?:www\.)?google\.com|maps\.app\.goo\.gl|goo\.gl|maps\.google\.com|g\.co)\//i;
