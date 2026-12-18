@@ -330,7 +330,7 @@ body.role-support #navAseguradoras, body.role-support .dash-nav-btn[data-tab="li
 body.role-support #libroWrap, body.role-support #libroSlotInicio, body.role-support #conversionCard, body.role-support #controlAgentesCard,
 body.role-support #misRetosCard, body.role-support #dashAgentAlertsCard, body.role-support #dashPendingPolicyCard, body.role-support #ventureEftCard,
 body.role-support #carrierUploadCard, body.role-support #openingReviewCard, body.role-support #ventureDueCard, body.role-support #venturePayCard,
-body.role-support #autoChargeAlertsCard, body.role-support #renewalFollowupCard,
+body.role-support #autoChargeAlertsCard, body.role-support #renewalFollowupCard, body.role-support #paymentCheckCard, body.role-support #renewalsCard, body.role-support #renewalsUrgentCard, body.role-support #linkPayCard,
 body.role-support #cd-smsCard, body.role-support #cd-autoPayCard, body.role-support #cd-editPolicyCard, body.role-support #cd-markCancelledCard,
 body.role-support #cd-deletedTransactionsCard, body.role-support #cd-truckingCard, body.role-support #cd-editQuoteCard,
 body.role-support .nc-cotizar-opt, body.role-support [onclick*="startVenderPoliza"], body.role-support [onclick^="sellQuote"], body.role-support #mc-contratoCard,
@@ -1459,6 +1459,10 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             <label style="display:flex; gap:6px; align-items:center; cursor:pointer;"><input type="radio" name="ct-channel" value="otro"> Otro</label>
           </div>
         </div>
+        <div class="form-row" id="ct-late-row" style="display:none;">
+          <label style="display:flex; gap:8px; align-items:center; cursor:pointer; color:#B42C2C;"><input type="checkbox" id="ct-late" style="width:auto;"> El cliente tiene el pago atrasado</label>
+          <p class="sub" style="margin:4px 0 0;">Si lo marcas, el cliente te sale todos los días hasta que esté al día o se cancele la póliza.</p>
+        </div>
         <div class="form-row">
           <label>Nota: ¿qué se habló o qué se le escribió? <span style="color:#C23B3B;">*obligatorio</span></label>
           <textarea id="ct-note" rows="4" placeholder="Ej: Dijo que cambió de tarjeta y paga mañana. / Le escribí por WhatsApp recordándole el pago." style="width:100%; padding:12px; border:1.5px solid var(--line); border-radius:10px; font-family:inherit;"></textarea>
@@ -1619,7 +1623,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           <div class="dash-card" id="paymentCheckCard" style="display:none; margin:0; grid-column:1 / -1; background:#FDF0E4; border:1.5px solid #F0B87F;">
             <div style="display:inline-block; background:#C97A2E; color:#fff; font-size:10.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; padding:3px 9px; border-radius:20px; margin-bottom:8px;">📋 Tarea del día</div>
             <h4 style="margin-top:0; color:#9a5518;">💳 Tareas del día: pagos de clientes</h4>
-            <p class="sub" style="margin:0 0 8px;">A estos clientes les tocó el pago mensual de su póliza. La tarea sale al día siguiente del pago (el mismo día la aseguradora todavía la muestra activa) y se queda hasta 10 días. Revisa en la aseguradora si el pago entró; si hay problema, contacta al cliente y anota qué se habló. Cuando todo esté bien, márcala "Al día" y la tarea desaparece.</p>
+            <p class="sub" style="margin:0 0 8px;">A estos clientes les tocó el pago mensual de su póliza. Si no pagó, márcalo «Pago atrasado»: te sale todos los días hasta que esté al día o se cancele la póliza. La tarea sale al día siguiente del pago (el mismo día la aseguradora todavía la muestra activa) y se queda hasta 10 días. Revisa en la aseguradora si el pago entró; si hay problema, contacta al cliente y anota qué se habló. Cuando todo esté bien, márcala "Al día" y la tarea desaparece.</p>
             <div id="paymentCheckList"></div>
           </div>
 
@@ -1663,6 +1667,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             .pc-pol{font-size:14px; margin-top:3px;}
             .pc-amt{font-size:20px; font-weight:800; color:#9a5518; margin-top:8px;}
             .pc-when{font-weight:700; color:#9a5518; font-size:13.5px; margin-top:2px;}
+            .pc-item.pc-late{border-color:#D64545; background:#FFF6F6;}
+            .pc-late-tag{display:inline-block; align-self:flex-start; background:#C23B3B; color:#fff; font-size:12px; font-weight:800; padding:3px 10px; border-radius:20px; margin-bottom:6px;}
+            .pc-today{font-size:12.5px; font-weight:700; color:#B42C2C; margin-bottom:6px;} .pc-today.ok{color:#177A54;}
             /* Línea de póliza clicable (aseguradora → login, número → copiar) */
             .dp-co{color:#1E4E86; font-weight:700; text-decoration:underline dotted; cursor:pointer; border-radius:4px; padding:0 2px;}
             .dp-co:hover{background:#E6F0FB; text-decoration:underline;}
@@ -5527,7 +5534,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const vis = id => { const el = document.getElementById(id); return !!el && el.style.display !== 'none'; };
     const calls = vis('callsCard') ? (parseInt((document.getElementById('lcNavBadge') || {}).textContent, 10) || 0) : 0;
     const list = document.getElementById('paymentCheckList');
-    const pays = vis('paymentCheckCard') && list ? list.querySelectorAll(':scope > div[style*="padding:10px 0"]').length : 0;
+    const pays = vis('paymentCheckCard') && list ? list.querySelectorAll('.pc-item').length : 0;
     const any = vis('callsCard') || vis('paymentCheckCard');
     const n = calls + pays;
     box.style.display = any ? 'block' : 'none';
@@ -12941,6 +12948,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
   // ---- Pólizas pendientes de número (para el dashboard principal) ----
   async function loadDashboardPendingPolicies(){
+    if(agentOnlyHide('dashPendingPolicyCard')) return;
     const { data: pendings, error } = await sb.from('client_transactions')
       .select('*, client:client_id(full_name)')
       .eq('status', 'pendiente_poliza')
@@ -13358,6 +13366,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   // Dos niveles: aviso normal desde 20 días antes, y aviso urgente (todos los
   // días, sin falta) cuando quedan 5 días o menos hasta el día 0 (el día que vence).
   async function loadRenewals(){
+    if(agentOnlyHide('renewalsUrgentCard', 'renewalsCard')) return;
     const hoy = new Date(); hoy.setHours(0,0,0,0);
     const limite = new Date(hoy); limite.setDate(limite.getDate() + 20);
     const { data: dataAll, error } = await sb.from('client_policies')
@@ -13494,6 +13503,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
 
   async function loadOpeningReviewAlerts(){
+    if(agentOnlyHide('openingReviewCard')) return;
     const card = document.getElementById('openingReviewCard');
     const list = document.getElementById('openingReviewList');
     if(!card || !list) return;
@@ -13606,6 +13616,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
 
   async function loadCarrierUploadPending(){
+    if(agentOnlyHide('carrierUploadCard')) return;
     const card = document.getElementById('carrierUploadCard');
     const list = document.getElementById('carrierUploadList');
     if(!card || !list) return;
@@ -13867,6 +13878,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.getElementById('ct-cycle').value = cycleDate;
     document.getElementById('ct-note').value = '';
     document.querySelector('input[name="ct-channel"][value="llamada"]').checked = true;
+    { const lr = document.getElementById('ct-late-row'), lc = document.getElementById('ct-late'), isLate = !!paymentLateMap[policyId + '|' + cycleDate];
+      if(lr) lr.style.display = kind === 'payment' ? 'block' : 'none'; if(lc){ lc.checked = isLate; lc.disabled = isLate; } }
     const msg = document.getElementById('ct-msg'); msg.className = 'msg'; msg.textContent = '';
     document.getElementById('ct-subtitle').textContent = t || '';
     document.getElementById('contactOverlay').style.display = 'flex';
@@ -13884,6 +13897,10 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const channel = document.querySelector('input[name="ct-channel"]:checked')?.value || 'llamada';
     const note = document.getElementById('ct-note').value.trim();
     if(!note){ showMsg('ct-msg', 'error', 'Escribe una nota de lo que se habló o se escribió.'); return; }
+    if(kind === 'payment' && document.getElementById('ct-late') && document.getElementById('ct-late').checked && !paymentLateMap[policyId + '|' + cycleDate]){
+      const lr = await setPaymentLate(policyId, cycleDate);
+      if(lr.error){ showMsg('ct-msg', 'error', 'No se pudo marcar como atrasado: ' + lr.error.message + (/policy_payment_late/.test(lr.error.message) ? ' — falta correr migracion_pago_atrasado.sql en Supabase.' : '')); return; }
+    }
 
     const { data: { session } } = await sb.auth.getSession();
     const who = currentProfile ? currentProfile.full_name : (session ? session.user.email : '');
@@ -13918,6 +13935,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   let paymentTaskPolicies = {};
 
   async function loadRenewalFollowups(){
+    if(agentOnlyHide('renewalFollowupCard')) return;
     const card = document.getElementById('renewalFollowupCard');
     const list = document.getElementById('renewalFollowupList');
     if(!card || !list) return;
@@ -14167,7 +14185,13 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
 
   // ---- Revisar pagos del mes ----
+  // Las tareas que obligan a entrar a la aseguradora o a manejar dinero (revisar pagos, pólizas nuevas,
+  // renovaciones, cobros, links de pago, subir a la aseguradora) son solo para agentes con licencia.
+  // Atención al cliente vive en el CRM: no entra a aseguradoras ni cobra.
+  function agentOnlyHide(...ids){ if(!isSupportUser()) return false; ids.forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; }); return true; }
+
   async function loadPaymentChecks(){
+    if(agentOnlyHide('paymentCheckCard')) return;
     const card = document.getElementById('paymentCheckCard');
     const list = document.getElementById('paymentCheckList');
     if(!card || !list) return;
@@ -14184,9 +14208,22 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
     const admin = seesAllClients();
     const items = [];
+    // Pagos marcados «atrasado»: salen todos los días, sin límite, hasta «Al día» o cancelar la póliza.
+    const { data: lateRows, error: lateError } = await sb.from('policy_payment_late').select('*');
+    paymentLateMap = {}; (lateRows || []).forEach(r => { paymentLateMap[r.policy_id + '|' + r.cycle_date] = r; });
+    const latePolicies = new Set();
+    data.forEach(p => {
+      if(!p.client) return;
+      if(!admin && (!currentProfile || p.client.assigned_agent_id !== currentProfile.id)) return;
+      (lateRows || []).filter(r => r.policy_id === p.id).forEach(r => {
+        if(acked.has(p.id + '|' + r.cycle_date)) return;
+        latePolicies.add(p.id); items.push({ p, cycleISO: r.cycle_date, diff: Math.round((hoy - isoToLocalDate(r.cycle_date)) / 86400000), late: r });
+      });
+    });
     data.forEach(p => {
       if(!p.effective_date || !p.client) return;
       if(!admin && (!currentProfile || p.client.assigned_agent_id !== currentProfile.id)) return;
+      if(latePolicies.has(p.id)) return;                                               // ya sale como atrasado
       if(isMonthToMonth(p)) return;                                                    // mes a mes: manda el aviso de renovación del día siguiente al pago
       if(p.auto_pay_enabled) return;                                                   // lo cobra el sistema
       const isVenture = (p.company || '').toLowerCase().includes('venture');
@@ -14215,19 +14252,26 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     });
 
     if(items.length === 0){ card.style.display = 'none'; return; }
-    items.sort((a, b) => b.diff - a.diff);
+    items.sort((a, b) => (b.late ? 1 : 0) - (a.late ? 1 : 0) || b.diff - a.diff);
     paymentTaskPolicies = {};
-    const { map: contactMap } = await fetchContactLogs('payment', toISODateLocal(desdeAck));
+    const desdeLogs = items.reduce((m, it) => it.cycleISO < m ? it.cycleISO : m, toISODateLocal(desdeAck));
+    const { map: contactMap } = await fetchContactLogs('payment', desdeLogs);
+    const hoyISO = toISODateLocal(hoy);
     items.forEach(({ p, cycleISO }) => {
       paymentTaskPolicies[p.id] = p;
       contactTaskCache[p.id + '|payment|' + cycleISO] =
         `${p.client.full_name} — ${INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || ''} con ${p.company || '—'} — pago del ${formatDateUS(cycleISO)} ($${Number(p.monthly_payment).toFixed(2)})`;
     });
     card.style.display = 'block';
-    list.innerHTML = (ackError ? ACK_MIGRATION_WARNING : '') + '<div class="pc-grid">' + items.map(({ p, cycleISO, diff }) => {
+    const lateWarn = lateError && /policy_payment_late/.test(lateError.message || '') ? '<p class="sub" style="color:#C23B3B; margin:0 0 8px;">⚠️ Falta correr <strong>migracion_pago_atrasado.sql</strong> en Supabase para poder marcar pagos atrasados.</p>' : '';
+    list.innerHTML = (ackError ? ACK_MIGRATION_WARNING : '') + lateWarn + '<div class="pc-grid">' + items.map(({ p, cycleISO, diff, late }) => {
       const cuando = diff === 0 ? 'le toca hoy' : diff === 1 ? 'le tocó ayer' : `le tocó hace ${diff} días`;
+      const logs = contactMap[p.id + '|' + cycleISO] || [];
+      const hoyContactado = logs.some(c => toISODateLocal(new Date(c.contacted_at)) === hoyISO);
       return `
-      <div class="pc-item">
+      <div class="pc-item${late ? ' pc-late' : ''}">
+        ${late ? `<div class="pc-late-tag">⚠ Pago atrasado · ${diff} día${diff === 1 ? '' : 's'}</div>
+        <div class="pc-today ${hoyContactado ? 'ok' : ''}">${hoyContactado ? '✓ Hoy ya se le dio seguimiento' : 'Falta el seguimiento de hoy'}</div>` : ''}
         <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${p.client_id}', '${p.id}')">
           <div class="pc-name">${escapeHtml(p.client.full_name || 'Cliente')}</div>
           <div class="pc-pol">${dashPolText(p)}</div>
@@ -14236,18 +14280,39 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         </div>
         ${contactStatusHtml(contactMap[p.id + '|' + cycleISO])}
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:10px;">
+          ${late ? '' : `<button class="btn-ghost" style="width:auto; padding:6px 12px; color:#B42C2C; border-color:#F0C6C6;" onclick="markPaymentLate('${p.id}', '${cycleISO}')">⚠ Pago atrasado</button>`}
           <button class="btn-ghost" style="width:auto; padding:6px 12px;" onclick="openContactDialog('${p.id}', 'payment', '${cycleISO}')">📞 Contacté al cliente</button>
           <button class="btn-ghost" style="width:auto; padding:6px 12px; color:#177A54; border-color:#A9DFC4;" onclick="markPaymentChecked('${p.id}', '${cycleISO}', 'paid')">✅ Al día</button>
           ${admin ? `<button class="btn-ghost" style="width:auto; padding:6px 12px; color:#8a3030; border-color:#E3B8B8;" onclick="goToMarkPolicyCancelledFromDashboard('${p.client_id}', '${p.id}', event, 'Falta de pago')">🚫 Cancelar (falta de pago)</button>` : ''}
-          <button class="btn-ghost" style="width:auto; padding:6px 12px;" onclick="markPaymentChecked('${p.id}', '${cycleISO}', 'hidden')">Quitar</button>
+          ${late ? '' : `<button class="btn-ghost" style="width:auto; padding:6px 12px;" onclick="markPaymentChecked('${p.id}', '${cycleISO}', 'hidden')">Quitar</button>`}
         </div>
       </div>`;
     }).join('') + '</div>';
   }
 
+  let paymentLateMap = {};
+  async function setPaymentLate(policyId, cycleISO){
+    if(paymentLateMap[policyId + '|' + cycleISO]) return { error: null };
+    const { data: { session } } = await sb.auth.getSession(); const p = paymentTaskPolicies[policyId] || {};
+    const r = await sb.from('policy_payment_late').insert({ policy_id: policyId, cycle_date: cycleISO, client_id: p.client_id || null, marked_by: session ? session.user.id : null, marked_by_name: currentProfile ? currentProfile.full_name : '' });
+    if(r.error && /duplicate|unique/i.test(r.error.message)) return { error: null };
+    if(!r.error && p.client_id && session){ try{ await sb.from('client_notes').insert({ client_id: p.client_id, author_id: session.user.id, author_name: currentProfile ? currentProfile.full_name : session.user.email, note: 'Pago del ' + formatDateUS(cycleISO) + ' marcado como ATRASADO (' + (p.company || 'aseguradora') + '). Seguimiento diario hasta que esté al día o se cancele la póliza.' }); }catch(e){} }
+    return r;
+  }
+  async function markPaymentLate(policyId, cycleISO){
+    const { error } = await setPaymentLate(policyId, cycleISO);
+    if(error){ alert('No se pudo marcar como atrasado: ' + error.message + (/policy_payment_late/.test(error.message) ? ' — falta correr migracion_pago_atrasado.sql en Supabase.' : '')); return; }
+    await loadPaymentChecks();
+  }
+
   async function markPaymentChecked(policyId, cycleISO, result){
     const { error } = await saveReminderAck(policyId, 'payment', cycleISO, result, null);
     if(error){ alert('No se pudo guardar: ' + error.message); return; }
+    if(paymentLateMap[policyId + '|' + cycleISO]){
+      await sb.from('policy_payment_late').delete().eq('policy_id', policyId).eq('cycle_date', cycleISO);
+      const p = paymentTaskPolicies[policyId] || {}; const { data: { session } } = await sb.auth.getSession();
+      if(result === 'paid' && p.client_id && session){ try{ await sb.from('client_notes').insert({ client_id: p.client_id, author_id: session.user.id, author_name: currentProfile ? currentProfile.full_name : session.user.email, note: 'Pago del ' + formatDateUS(cycleISO) + ' que estaba atrasado: ya está AL DÍA.' }); }catch(e){} }
+    }
     await loadPaymentChecks();
   }
   // =================== FIN PÓLIZAS VENCIDAS + REVISIÓN DE PAGOS MENSUALES ===================
@@ -14275,6 +14340,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
 
   async function loadVentureEftAlerts(){
+    if(agentOnlyHide('ventureEftCard')) return;
     const card = document.getElementById('ventureEftCard');
     const list = document.getElementById('ventureEftList');
     if(!card) return;
@@ -14903,6 +14969,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   let venturePayReady = null;       // null = sin comprobar, true/false
   let venturePayKnownIds = null;    // ids ya vistos en esta sesión (para avisar solo de los nuevos)
   async function loadAutoChargeAlerts(){
+    if(agentOnlyHide('autoChargeAlertsCard')) return;
     const card = document.getElementById('autoChargeAlertsCard');
     const list = document.getElementById('autoChargeAlertsList');
     if(!card) return;
@@ -15045,6 +15112,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
   // ---- Aviso en Inicio: pagos por link que acaban de llegar (o que fallaron) ----
   async function loadLinkPayAlerts(){
+    if(agentOnlyHide('linkPayCard')) return;
     if(!currentProfile) return;
     const card = document.getElementById('linkPayCard'); const list = document.getElementById('linkPayList');
     let q = sb.from('client_transactions').select('*, client:client_id(full_name)').eq('payment_link_seen', false).is('deleted_at', null).order('paid_at', { ascending: true }).limit(50);
@@ -15115,6 +15183,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
   const BASE_DOC_TITLE = document.title;
   async function loadVenturePayAlerts(){
+    if(agentOnlyHide('venturePayCard')) return;
     if(!currentProfile || !isAdminUser()) return;            // pagar a la aseguradora es de la administradora
     if(venturePayReady === null) await checkVenturePayReady();
     const card = document.getElementById('venturePayCard'); const list = document.getElementById('venturePayList');
@@ -15180,6 +15249,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.title = n ? '(' + n + ') ' + BASE_DOC_TITLE : BASE_DOC_TITLE;
   }
   async function loadVentureDueAlerts(){
+    if(agentOnlyHide('ventureDueCard')) return;
     if(!currentProfile || !isAdminUser()) return;
     const card = document.getElementById('ventureDueCard'); const list = document.getElementById('ventureDueList');
     const hide = () => { if(card) card.style.display = 'none'; ventureBadge.due = 0; updateVentureBadge(); };
