@@ -1,0 +1,5 @@
+Carpeta vin/ del CRM: patrones de VIN por marca, sacados de la base oficial de NHTSA (vPIC),
+copia sin conexión del paquete @cardog/corgi 2.0.4 (licencia ISC). Años 1990 en adelante.
+El CRM la lee para mostrar el «Inicio probable del VIN» en las cotizaciones que llegan sin VIN.
+Va en la misma carpeta que index.html del repositorio gmax-agent-login.
+Para actualizarla (una vez al año, cuando salgan modelos nuevos) hay que volver a generarla.
