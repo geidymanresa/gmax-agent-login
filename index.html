@@ -9984,9 +9984,124 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.getElementById('quoteDetailBody').innerHTML = head
       + '<div style="border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:12px;">' + quoteMoneyBlockHtml(q) + '</div>'
       + '<div style="border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:14px;">' + quoteSummaryHtml(q) + '</div>'
-      + (q.notes ? '<div style="font-weight:700; color:var(--navy); margin:6px 0;">Notas</div>' + formatQuoteNotesHTML(q.notes) : '');
+      + (q.notes ? '<div style="font-weight:700; color:var(--navy); margin:6px 0;">Notas</div>' + formatQuoteNotesHTML(q.notes) : '')
+      + vinHintsPlaceholder(q.notes);
     document.getElementById('quoteDetailOverlay').style.display = 'flex';
+    vinHintsFill();
   }
+
+  // ===================== INICIO PROBABLE DEL VIN (solo en el CRM) =====================
+  // Cuando la cotización de la página llega SIN VIN, con el año, la marca, el modelo y la versión que eligió el cliente
+  // se buscan en la base oficial de NHTSA (vPIC, copia sin conexión en la carpeta vin/) los patrones de VIN que existen
+  // para ese vehículo. Se muestran los primeros caracteres: 1-3 fabricante y país (WMI), 4-8 modelo/carrocería/motor,
+  // 9 dígito de control (nunca se puede saber), 10 año. Lo que la base no fija sale como «•».
+  // OJO: es una AYUDA para buscar el carro en la aseguradora; no reemplaza el VIN completo del cliente.
+  const VIN_YEAR_CH = 'ABCDEFGHJKLMNPRSTVWXY123456789';
+  function vinYearChar(y){ y = parseInt(y, 10); if(!y) return '•'; return VIN_YEAR_CH[((y - 1980) % 30 + 30) % 30]; }
+  const VIN_COUNTRY = { '1': 'EE. UU.', '4': 'EE. UU.', '5': 'EE. UU.', '2': 'Canadá', '3': 'México', 'J': 'Japón', 'K': 'Corea', 'W': 'Alemania', 'S': 'Reino Unido', 'Y': 'Suecia/Finlandia', 'Z': 'Italia', 'V': 'Francia/España', 'L': 'China', 'M': 'India/Tailandia', 'N': 'Turquía', '9': 'Brasil', '7': 'EE. UU./otros', '6': 'Australia' };
+  let VIN_MAKES = null; const VIN_MAKE_FILES = {}; let vinHintsQueue = [];
+  function vinNorm(x){ return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function vinToks(k){ const out = []; for(let i = 0; i < k.length; i++){ if(k[i] === '['){ const j = k.indexOf(']', i); out.push(k.slice(i + 1, j < 0 ? k.length : j)); i = j < 0 ? k.length : j; } else out.push(k[i]); } while(out.length < 5) out.push('*'); return out.slice(0, 5); }
+  function vinMerge(a, b){
+    const ta = vinToks(a), tb = b ? vinToks(b) : ['*','*','*','*','*'], out = [];
+    for(let i = 0; i < 5; i++){
+      const x = ta[i], y = tb[i];
+      if(x === '*') out.push(y); else if(y === '*') out.push(x);
+      else { const inter = x.split('').filter(ch => y.indexOf(ch) >= 0).join(''); if(!inter) return null; out.push(inter); }
+    }
+    return out;
+  }
+  function vinShow(tok){ return tok === '*' ? '•' : (tok.length === 1 ? tok : (tok.length <= 3 ? '(' + tok.split('').join('/') + ')' : '•')); }
+  async function vinLoadMakes(){
+    if(VIN_MAKES) return VIN_MAKES;
+    try{ const r = await fetch('vin/makes.json', { cache: 'force-cache' }); VIN_MAKES = r.ok ? await r.json() : {}; }catch(e){ VIN_MAKES = {}; }
+    return VIN_MAKES;
+  }
+  async function vinLoadMake(mk){
+    if(VIN_MAKE_FILES[mk] !== undefined) return VIN_MAKE_FILES[mk];
+    const info = (VIN_MAKES || {})[mk]; if(!info){ VIN_MAKE_FILES[mk] = null; return null; }
+    try{ const r = await fetch('vin/' + info.f, { cache: 'force-cache' }); VIN_MAKE_FILES[mk] = r.ok ? await r.json() : null; }catch(e){ VIN_MAKE_FILES[mk] = null; }
+    return VIN_MAKE_FILES[mk];
+  }
+  // «2020 Toyota Corolla XSE» → { year, make, model, trim }
+  function vinParseVehicle(year, rest){
+    const makes = Object.keys(VIN_MAKES || {}); const R = String(rest || '').trim(); const RU = R.toUpperCase();
+    const mk = makes.filter(m => RU === m || RU.startsWith(m + ' ')).sort((a, b) => b.length - a.length)[0];
+    if(!mk) return null;
+    const after = R.slice(mk.length).trim(); const an = vinNorm(after);
+    let model = null, trim = '';
+    for(const m of VIN_MAKES[mk].models){
+      const mn = vinNorm(m); if(!mn) continue;
+      if(an.startsWith(mn)){
+        // Avanza por las palabras de «after» hasta cubrir el nombre del modelo; lo que sobra es la versión.
+        const words = after.split(/\s+/); let acc = '', k = 0;
+        while(k < words.length && acc.length < mn.length){ acc += vinNorm(words[k]); k++; }
+        if(acc === mn){ model = m; trim = words.slice(k).join(' '); break; }
+      }
+    }
+    return model ? { year: parseInt(year, 10), make: mk, model, trim } : { year: parseInt(year, 10), make: mk, model: null, trim: '', raw: after };
+  }
+  function vinTrimMatches(name, want){
+    const w = vinNorm(want); if(!w) return false;
+    return String(name).toUpperCase().split(/[^A-Z0-9-]+/).some(t => t.replace(/-/g, '') === w) || vinNorm(name) === w;
+  }
+  async function vinStems(v){
+    const data = await vinLoadMake(v.make); if(!data || !v.model) return null;
+    const list = (data.M || {})[v.model] || []; const yc = vinYearChar(v.year); const out = []; const seen = {};
+    list.forEach(([sid, mkey]) => {
+      const sc = data.S[sid]; if(!sc) return;
+      const [wmis, yf, yt, trims] = sc; if(v.year < yf || v.year > yt) return;
+      const rowsT = trims.filter(t => vinMerge(mkey, t[0]));
+      const cand = rowsT.length ? rowsT : [[null, '']];
+      cand.forEach(([tkey, tname]) => {
+        const toks = vinMerge(mkey, tkey); if(!toks) return;
+        wmis.split(' ').forEach(w => {
+          const stem = w + toks.map(vinShow).join('') + '•' + yc;
+          const key = stem + '|' + tname; if(seen[key]) return; seen[key] = 1;
+          out.push({ stem, wmi: w, trim: tname, country: VIN_COUNTRY[w[0]] || '' });
+        });
+      });
+    });
+    const hasTrim = !!vinNorm(v.trim) && !/^NO SABE|VERSI/i.test(v.trim);
+    const hit = hasTrim ? out.filter(r => vinTrimMatches(r.trim, v.trim)) : [];
+    return { all: out, hit, hasTrim };
+  }
+  function vinHintsPlaceholder(notes){
+    vinHintsQueue = [];
+    const re = /Vehículo (\d+): (\d{4}) ([^·\n—]+?)( · versión: no la sabe)? · sin VIN/g; let m;
+    while((m = re.exec(String(notes || '')))) vinHintsQueue.push({ n: m[1], year: m[2], rest: m[3].trim(), noTrim: !!m[4] });
+    if(!vinHintsQueue.length) return '';
+    return '<div id="vinHintsBox" style="margin-top:14px; border:1.5px solid #8DB6EA; background:#EEF6FF; border-radius:12px; padding:12px 14px;">'
+      + '<div style="font-weight:800; color:#1E4E86;">Inicio probable del VIN <span class="sub" style="font-weight:400;">(solo para el agente — el cliente no lo ve)</span></div>'
+      + '<p class="sub" style="margin:4px 0 8px; font-size:12.5px;">Sale de la base oficial de NHTSA según el año, la marca, el modelo y la versión que eligió el cliente. Posiciones 1-3: fabricante y país · 4-8: modelo, carrocería y motor · 9: dígito de control (no se puede saber) · 10: año. «•» = no se puede saber sin el VIN. Úsalo para buscar el carro en la aseguradora; antes de emitir, pide el VIN completo.</p>'
+      + '<div id="vinHintsBody" class="sub">Buscando…</div></div>';
+  }
+  async function vinHintsFill(){
+    const body = document.getElementById('vinHintsBody'); if(!body || !vinHintsQueue.length) return;
+    await vinLoadMakes();
+    if(!VIN_MAKES || !Object.keys(VIN_MAKES).length){ body.innerHTML = '<span style="color:#C23B3B;">No se encontró la carpeta <strong>vin/</strong> junto al CRM. Hay que subirla al repositorio.</span>'; return; }
+    const parts = [];
+    for(const it of vinHintsQueue){
+      const v = vinParseVehicle(it.year, it.rest);
+      const title = '<div style="font-weight:700; color:var(--navy); margin-top:8px;">Vehículo ' + it.n + ': ' + escapeHtmlText(it.year + ' ' + it.rest) + '</div>';
+      if(!v || !v.model){ parts.push(title + '<div class="sub">No se encontró ' + (v ? 'ese modelo' : 'esa marca') + ' en la base oficial para sacar el VIN.</div>'); continue; }
+      const r = await vinStems(v);
+      if(!r || !r.all.length){ parts.push(title + '<div class="sub">La base oficial no tiene patrones de VIN para el ' + v.year + ' ' + escapeHtmlText(v.model) + '.</div>'); continue; }
+      const rows = (r.hit.length ? r.hit : r.all);
+      const grouped = {}; rows.forEach(x => { (grouped[x.stem] = grouped[x.stem] || { stem: x.stem, country: x.country, trims: new Set() }).trims.add(x.trim || '—'); });
+      const g = Object.values(grouped).sort((a, b) => a.stem.localeCompare(b.stem));
+      let note = '';
+      if(r.hasTrim && r.hit.length) note = 'Coincide con la versión «' + escapeHtmlText(v.trim) + '».';
+      else if(r.hasTrim) note = 'La versión «' + escapeHtmlText(v.trim) + '» no aparece así en la base oficial: se muestran todas las del modelo.';
+      else note = 'El cliente no dio la versión: se muestran todas las del modelo.';
+      parts.push(title + '<div class="sub" style="font-size:12.5px;">' + note + '</div>'
+        + '<div class="dash-table-wrap" style="margin-top:6px;"><table class="dash-table" style="font-size:13px;"><thead><tr><th>Inicio del VIN</th><th>Hecho en</th><th>Versión en la base oficial</th></tr></thead><tbody>'
+        + g.slice(0, 40).map(x => '<tr><td><span class="dp-num" style="font-size:14px; letter-spacing:1px;" title="Copiar" onclick="navigator.clipboard && navigator.clipboard.writeText(this.textContent); this.classList.add(\'copied\')">' + escapeHtmlText(x.stem) + '</span></td><td>' + escapeHtmlText(x.country) + '</td><td>' + escapeHtmlText(Array.from(x.trims).join(' · ')) + '</td></tr>').join('')
+        + '</tbody></table></div>' + (g.length > 40 ? '<div class="sub">… y ' + (g.length - 40) + ' más.</div>' : ''));
+    }
+    body.innerHTML = parts.join('');
+  }
+  // =================== FIN INICIO PROBABLE DEL VIN ===================
 
   function closeQuoteDetail(){
     document.getElementById('quoteDetailOverlay').style.display = 'none';
