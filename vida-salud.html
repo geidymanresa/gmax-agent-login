@@ -684,6 +684,48 @@ function vsAuthYear(todayIso){
   if(m === 1 && d <= 15) return y;
   return null;
 }
+// ---- Vida: IUL y Término ----
+const VS_PAY_MODES = [['mensual', 'Mensual', 1], ['trimestral', 'Trimestral (cada 3 meses)', 3], ['semestral', 'Semestral (cada 6 meses)', 6], ['anual', 'Anual', 12]];
+const VS_TERM_OPTIONS = [10, 15, 20, 25, 30];
+const VS_TERM_WARN_DAYS = 20;   // aviso de fin del término: 20 días antes
+function vsIsIul(c){ return !!c && c.product_line === 'vida' && /\bIUL\b|universal/i.test(String(c.product_type || '')); }
+function vsIsTerm(c){ return !!c && c.product_line === 'vida' && /t[ée]rmino|\bterm\b/i.test(String(c.product_type || '')); }
+function vsModeMonths(m){ const x = VS_PAY_MODES.find(r => r[0] === m); return x ? x[2] : 1; }
+function vsModeLabel(m){ const x = VS_PAY_MODES.find(r => r[0] === m); return x ? x[1].replace(/ \(.*\)$/, '') : 'Mensual'; }
+// Fecha + N años (29 de febrero → 28 de febrero si el año no es bisiesto)
+function vsAddYears(iso, n){ const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); const dt = new Date(Date.UTC(y + n, m - 1, d)); if(dt.getUTCMonth() !== m - 1) dt.setUTCDate(0); return dt.toISOString().slice(0, 10); }
+// Último aniversario de la póliza que ya pasó (sin contar la fecha efectiva misma)
+function vsLastAnniversary(effIso, todayIso){
+  if(!effIso) return null; const ey = +String(effIso).slice(0, 4), ty = +todayIso.slice(0, 4);
+  for(let y = ty; y > ey; y--){ const a = vsAddYears(effIso, y - ey); if(a <= todayIso) return a; }
+  return null;
+}
+// IUL: aviso desde el DÍA DESPUÉS del aniversario, hasta que alguien marque que ya revisó esa renovación
+function vsIulRenewalDue(c, todayIso){
+  if(!vsIsIul(c) || c.stage !== 'activa' || !c.effective_date) return null;
+  const a = vsLastAnniversary(c.effective_date, vsAddDays(todayIso, -1)); if(!a) return null;
+  const y = +a.slice(0, 4); if(Number(c.iul_reviewed_year) >= y) return null;
+  return { anniversary: a, year: y };
+}
+// Término: fin = fecha de fin, o fecha efectiva + años del término
+function vsTermEnd(c){ if(c.end_date) return String(c.end_date).slice(0, 10); if(c.effective_date && Number(c.term_years) > 0) return vsAddYears(c.effective_date, Number(c.term_years)); return null; }
+function vsTermEndDue(c, todayIso){
+  if(!vsIsTerm(c) || c.stage !== 'activa') return null; const end = vsTermEnd(c); if(!end) return null;
+  const from = vsAddDays(end, -VS_TERM_WARN_DAYS); if(todayIso < from || todayIso > vsAddDays(end, 60)) return null;
+  if(c.term_end_reviewed_on && String(c.term_end_reviewed_on).slice(0, 10) >= from) return null;
+  return { end, days: Math.round((Date.parse(end + 'T12:00:00Z') - Date.parse(todayIso + 'T12:00:00Z')) / 86400000) };
+}
+// «Término 10 años LB» / «IUL / Universal»
+function vsVidaLabel(c){
+  if(!c || c.product_line !== 'vida') return c ? (c.product_type || '') : '';
+  if(vsIsTerm(c)) return 'Término' + (Number(c.term_years) > 0 ? ' ' + Number(c.term_years) + ' años' : '') + (c.living_benefits === true ? ' LB' : '');
+  return c.product_type || '';
+}
+function vsPremiumText(c){
+  if(c.premium_amount != null && c.premium_amount !== '') return vsMoney(c.premium_amount) + ' ' + vsModeLabel(c.payment_mode || 'mensual').toLowerCase();
+  if(c.premium_monthly != null && c.premium_monthly !== '') return vsMoney(c.premium_monthly) + ' mensual';
+  return '';
+}
 const VS_CLOSED = ['cancelada', 'perdida'];
 const VS_DOC_PENDING = ['pendiente', 'rechazado'];
 // Avisos estilo HealthSherpa («Vence en»). Devuelve [{key, label, help, list}]
@@ -697,6 +739,8 @@ function vsAlerts(cases, todayIso){
     ['consent', 'Falta consentimiento', 'El cliente no ha firmado el consentimiento para que trabajes su aplicación.', c => c.product_line === 'aca' && !['lead', 'perdida', 'cancelada'].includes(c.stage) && (c.consent_status || 'pendiente') === 'pendiente'],
     ['auth', ay ? 'Se requiere autorización para ' + ay : 'Autorización de renovación', 'Clientes de salud activos que no han autorizado su renovación para el próximo año.', c => !!ay && c.product_line === 'aca' && c.stage === 'activa' && (Number(c.renewal_auth_year) || 0) < ay],
     ['req', 'Requerimientos de la aseguradora', 'Cosas que la aseguradora pidió (examen, firma, ingresos…) y todavía no se resuelven o no se han enviado.', c => open(c) && (Number(c._req_open) || 0) > 0],
+    ['iul', 'Renovación de IUL: revisar la prima', 'Pólizas IUL que acaban de cumplir un año más. En la renovación la prima puede cambiar: entra, revísala en la aseguradora y actualízala.', c => !!vsIulRenewalDue(c, todayIso)],
+    ['term', 'Se acaba el término', 'Pólizas de término que terminan en ' + VS_TERM_WARN_DAYS + ' días o menos. Contacta al cliente para renovarla o cambiarla.', c => !!vsTermEndDue(c, todayIso)],
     ['follow', 'Seguimientos vencidos', 'Clientes con seguimiento para hoy o antes.', c => vsIsDue(c, todayIso)]
   ];
   return defs.filter(d => d[0] !== 'auth' || ay).map(([key, label, help, fn]) => {
@@ -993,7 +1037,7 @@ function vsMetalType(metal){
   return null;
 }
 
-const VS_FIELD_LABELS = { healthsherpa_id: 'HealthSherpa ID', ffm_app_id: 'FFM ID', carrier: 'compañía', plan_name: 'plan', plan_year: 'año', effective_date: 'fecha efectiva', end_date: 'fecha de fin', premium_monthly: 'prima', subsidy_monthly: 'subsidio', hs_status: 'estatus', hs_followup_status: 'documentos', docs_due_on: 'fecha límite de documentos', household_size: 'personas', policy_number: 'ID de miembro', healthsherpa_url: 'enlace', product_type: 'nivel', stage: 'etapa', consent_status: 'consentimiento', dmi_status: 'documentos DMI', sep_status: 'documentos SEP', binder_status: 'pago inicial' };
+const VS_FIELD_LABELS = { healthsherpa_id: 'HealthSherpa ID', ffm_app_id: 'FFM ID', carrier: 'compañía', plan_name: 'plan', plan_year: 'año', effective_date: 'fecha efectiva', end_date: 'fecha de fin', premium_monthly: 'prima (equivalente mensual)', premium_amount: 'prima', payment_mode: 'forma de pago', living_benefits: 'beneficios en vida', term_years: 'término', iul_reviewed_year: 'renovación de IUL revisada', term_end_reviewed_on: 'fin del término revisado', subsidy_monthly: 'subsidio', hs_status: 'estatus', hs_followup_status: 'documentos', docs_due_on: 'fecha límite de documentos', household_size: 'personas', policy_number: 'ID de miembro', healthsherpa_url: 'enlace', product_type: 'nivel', stage: 'etapa', consent_status: 'consentimiento', dmi_status: 'documentos DMI', sep_status: 'documentos SEP', binder_status: 'pago inicial' };
 function vsDescribePatch(p){
   return Object.keys(p).map(k => k === 'stage' ? 'etapa → ' + vsStageLabel(p.stage) : (VS_FIELD_LABELS[k] || k)).join(', ');
 }
@@ -2563,7 +2607,7 @@ function vsPaintRows(){
     const cat = VS_CATS.find(k => k[0] === vsCategory(c)) || ['', c.product_line, '#666']; const net = vsNet(c);
     return '<tr class="vs-row' + (VS.sel === c.id ? ' sel' : '') + '" onclick="vsSelect(\'' + vsEsc(c.id) + '\')">'
       + '<td><b>' + vsEsc((c.client && c.client.full_name) || 'Cliente') + '</b>' + (c.client && c.client.phone ? '<div class="sub" style="margin:0;">' + vsEsc(vsFmtPhone(c.client.phone)) + '</div>' : '') + '</td>'
-      + '<td><span class="vs-dotsm" style="background:' + cat[2] + '"></span>' + vsEsc(cat[1]) + (c.product_type && c.product_type !== cat[1] ? '<div class="sub" style="margin:0;">' + vsEsc(c.product_type) + '</div>' : '') + '</td>'
+      + '<td><span class="vs-dotsm" style="background:' + cat[2] + '"></span>' + vsEsc(cat[1]) + (c.product_type && c.product_type !== cat[1] ? '<div class="sub" style="margin:0;">' + vsEsc(c.product_line === 'vida' ? vsVidaLabel(c) : c.product_type) + '</div>' : '') + (c.product_line === 'vida' && vsPremiumText(c) ? '<div class="sub" style="margin:0;">' + vsEsc(vsPremiumText(c)) + '</div>' : '') + '</td>'
       + '<td>' + vsEsc(c.carrier || '—') + (c.plan_name ? '<div class="sub" style="margin:0;">' + vsEsc(c.plan_name) + (c.plan_year ? ' · ' + vsEsc(c.plan_year) : '') + '</div>' : '') + (c.policy_number ? '<div class="sub" style="margin:0;"># ' + vsEsc(c.policy_number) + '</div>' : '') + '</td>'
       + '<td>' + vsChip(vsStageLabel(c.stage), vsStageColor(c.stage)) + '</td>'
       + '<td>' + vsPendingChips(c, today) + '</td>'
@@ -2967,13 +3011,18 @@ function vsPaintDetail(){
   const dateInp = (id, label, iso) => inp(id, label + ' (MM/DD/AAAA)', iso ? vsFmtDate(iso) : '', 'maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)"');
   const money = (id, label, v) => inp(id, label, v === null || v === undefined ? '' : Number(v).toFixed(2), 'inputmode="decimal" placeholder="0.00"');
   const sel = (id, label, opts, cur) => '<div><label for="' + id + '">' + label + '</label><select id="' + id + '">' + opts.map(o => '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + vsEsc(o[1]) + '</option>').join('') + '</select></div>';
-  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><div><h4 style="margin:0;">' + vsEsc((c.client && c.client.full_name) || 'Cliente') + ' — ' + vsEsc(L.icon + ' ' + L.label) + (c.product_type ? ' · ' + vsEsc(c.product_type) : '') + '</h4>'
+  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><div><h4 style="margin:0;">' + vsEsc((c.client && c.client.full_name) || 'Cliente') + ' — ' + vsEsc(L.icon + ' ' + L.label) + (c.product_type ? ' · ' + vsEsc(c.product_line === 'vida' ? vsVidaLabel(c) : c.product_type) : '') + '</h4>'
     + '<div class="sub" style="margin:2px 0 0;">' + vsEsc([c.client && vsFmtPhone(c.client.phone), c.client && c.client.email, c.client && c.client.date_of_birth ? 'nac. ' + vsFmtDate(c.client.date_of_birth) : ''].filter(Boolean).join(' · ')) + (vsIsAdmin() ? ' · Agente: ' + vsEsc(vsAgentName(c.agent_id)) : '') + '</div></div>'
     + '<div class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsOpenClient()">Abrir ficha del cliente</button>'
     + (hsLine ? '<button type="button" class="btn-ghost vs-mini" onclick="vsOpenHealthSherpa()">↗ Abrir en HealthSherpa</button>' : '') + (isAca ? '<button type="button" class="btn-ghost vs-mini" onclick="vsShareMyLink()">Mandar mi enlace de HealthSherpa</button>' : '')
     + '<button type="button" class="btn-ghost vs-mini" onclick="vsCloseDetail()">Cerrar</button></div></div>';
   // Avisos
   vsAlerts([c], today).forEach(a => { if(a.list.length) h += '<div class="vs-alert">⚠️ ' + vsEsc(a.label) + (a.key === 'dmi' && c.docs_due_on ? ' — fecha límite ' + vsEsc(vsFmtDate(c.docs_due_on)) : a.key === 'sep' && c.sep_due_on ? ' — fecha límite ' + vsEsc(vsFmtDate(c.sep_due_on)) : a.key === 'binder' && c.binder_due_on ? ' — vence ' + vsEsc(vsFmtDate(c.binder_due_on)) : a.key === 'follow' ? ' (desde el ' + vsEsc(vsFmtDate(c.next_followup_on)) + ')' : '') + '.</div>'; });
+  { const iu = vsIulRenewalDue(c, today);
+    if(iu) h += '<div class="vs-alert">🔁 Esta IUL se renovó el ' + vsEsc(vsFmtDate(iu.anniversary)) + ' (cumplió ' + (iu.year - +String(c.effective_date).slice(0, 4)) + ((iu.year - +String(c.effective_date).slice(0, 4)) === 1 ? ' año' : ' años') + '). La prima puede haber cambiado: revísala en la aseguradora, actualízala abajo y marca que ya la revisaste. <button type="button" class="btn-primary vs-mini" style="margin-left:6px;" onclick="vsMarkIulReviewed(' + iu.year + ')">Ya revisé esta renovación</button></div>';
+    const te = vsTermEndDue(c, today);
+    if(te) h += '<div class="vs-alert">⏳ El término de esta póliza ' + (te.days >= 0 ? 'se acaba el ' + vsEsc(vsFmtDate(te.end)) + (te.days === 0 ? ' (hoy)' : ' (en ' + te.days + ' día' + (te.days === 1 ? '' : 's') + ')') : 'se acabó el ' + vsEsc(vsFmtDate(te.end))) + '. Contacta al cliente para renovarla o cambiarla. <button type="button" class="btn-primary vs-mini" style="margin-left:6px;" onclick="vsMarkTermReviewed()">Ya contacté al cliente</button></div>';
+    if(c.product_line === 'vida' && c.stage === 'activa' && (c.premium_amount == null || c.premium_amount === '') && (c.premium_monthly == null || c.premium_monthly === '')) h += '<div class="vs-alert">💲 Póliza activa sin prima: anota abajo cuánto paga el cliente y cada cuánto.</div>'; }
   if(vsNeedsRenewal(c, today)) h += '<div class="vs-alert">🔁 Esta póliza de salud es del ' + vsEsc(c.plan_year || 'año pasado') + ': hay que renovarla para ' + vsRenewalYear(today) + ' antes del 15 de enero.</div>';
   h += vsAgCaseInfo(c);
   if(c.hs_status || c.hs_followup_status) h += '<div class="vs-info">HealthSherpa' + (c.hs_synced_at ? ' (importado ' + vsEsc(vsWhen(c.hs_synced_at)) + ')' : '') + ': ' + vsEsc([c.hs_status && 'estatus «' + c.hs_status + '»', c.hs_followup_status && 'documentos «' + c.hs_followup_status + '»'].filter(Boolean).join(' · ')) + '</div>';
@@ -2982,7 +3031,7 @@ function vsPaintDetail(){
   // Póliza (todas las líneas)
   h += '<h5 class="vs-h5">Póliza</h5><div class="vs-grid">'
     + '<div><label>Línea</label><select id="vs-d-line" onchange="document.getElementById(\'vs-d-type\').innerHTML=vsTypeOptions(this.value,\'\')">' + Object.keys(VS_LINES).map(x => '<option value="' + x + '"' + (c.product_line === x ? ' selected' : '') + '>' + vsEsc(VS_LINES[x].label) + '</option>').join('') + '</select></div>'
-    + '<div><label>Tipo</label><select id="vs-d-type">' + vsTypeOptions(c.product_line, c.product_type) + (c.product_type && !(VS_TYPES[c.product_line] || []).includes(c.product_type) ? '<option selected>' + vsEsc(c.product_type) + '</option>' : '') + '</select></div>'
+    + '<div><label>Tipo</label><select id="vs-d-type" onchange="vsTypeChanged(this.value)">' + vsTypeOptions(c.product_line, c.product_type) + (c.product_type && !(VS_TYPES[c.product_line] || []).includes(c.product_type) ? '<option selected>' + vsEsc(c.product_type) + '</option>' : '') + '</select></div>'
     + inp('vs-d-carrier', 'Compañía', c.carrier, 'maxlength="120" list="vs-carriers"')
     + inp('vs-d-plan', 'Plan', c.plan_name, 'maxlength="200"')
     + inp('vs-d-policy', isMed || isAca ? 'ID de miembro / póliza' : 'Número de póliza', c.policy_number, 'maxlength="80"')
@@ -2990,9 +3039,14 @@ function vsPaintDetail(){
     + dateInp('vs-d-appsent', 'Solicitud enviada el', c.application_sent_on) + dateInp('vs-d-approved', 'Aprobada el', c.approved_on) + dateInp('vs-d-delivery', 'Firma de delivery el', c.delivery_signed_on)
     + dateInp('vs-d-eff', 'Fecha efectiva (póliza activa)', c.effective_date)
     + dateInp('vs-d-end', isVida ? 'Fin del término' : 'Fecha de fin / renovación', c.end_date)
-    + money('vs-d-prem', 'Prima mensual ($)', c.premium_monthly)
+    + (isVida
+        ? money('vs-d-prem', 'Prima por pago ($)', c.premium_amount != null && c.premium_amount !== '' ? c.premium_amount : c.premium_monthly)
+          + sel('vs-d-mode', 'Forma de pago', VS_PAY_MODES.map(r => [r[0], r[1]]), c.payment_mode || 'mensual')
+        : money('vs-d-prem', 'Prima mensual ($)', c.premium_monthly))
     + (isAca ? money('vs-d-sub', 'Subsidio mensual / APTC ($)', c.subsidy_monthly) : '')
-    + (isVida ? money('vs-d-face', 'Suma asegurada ($)', c.face_amount) + inp('vs-d-term', 'Término (años)', c.term_years, 'inputmode="numeric" maxlength="2"') : '')
+    + (isVida ? money('vs-d-face', 'Suma asegurada ($)', c.face_amount) : '')
+    + (isVida && vsIsTerm(c) ? sel('vs-d-term', 'Término', [['', '—']].concat(VS_TERM_OPTIONS.map(n => [String(n), n + ' años'])).concat(c.term_years && !VS_TERM_OPTIONS.includes(Number(c.term_years)) ? [[String(c.term_years), c.term_years + ' años']] : []), c.term_years ? String(c.term_years) : '')
+        + sel('vs-d-lb', '¿Con beneficios en vida (LB)?', [['', '— sin elegir —'], ['si', 'Sí — con beneficios en vida (LB)'], ['no', 'No — término normal']], c.living_benefits === true ? 'si' : c.living_benefits === false ? 'no' : '') : '')
     + inp('vs-d-payday', 'Día del mes en que paga (1–31)', c.payment_day, 'inputmode="numeric" maxlength="2"')
     + '<div style="grid-column:1/-1;"><label for="vs-d-cov">Qué cubre (beneficios, límites, deducibles)</label><textarea id="vs-d-cov" rows="2" maxlength="4000">' + vsEsc(c.coverage_notes) + '</textarea></div>'
     + '<div style="grid-column:1/-1;"><label for="vs-d-psum">Resumen del plan</label><textarea id="vs-d-psum" rows="2" maxlength="4000">' + vsEsc(c.plan_summary) + '</textarea></div>'
@@ -3126,6 +3180,14 @@ async function vsSaveCase(){
   const yearEl = document.getElementById('vs-d-year'); if(yearEl){ const y = yearEl.value.trim(); if(!y) p.plan_year = null; else if(!/^\d{4}$/.test(y) || +y < 2014 || +y > 2100) errs.push('El año del plan debe ser de 4 números (ej. 2027).'); else p.plan_year = +y; }
   const pdEl = document.getElementById('vs-d-payday'); if(pdEl){ const n = pdEl.value.trim(); if(!n) p.payment_day = null; else if(!/^\d{1,2}$/.test(n) || +n < 1 || +n > 31) errs.push('El día de pago es un número del 1 al 31.'); else p.payment_day = +n; }
   const tmEl = document.getElementById('vs-d-term'); if(tmEl){ const n = tmEl.value.trim(); if(!n) p.term_years = null; else if(!/^\d{1,2}$/.test(n) || +n < 1 || +n > 99) errs.push('El término son años (1 a 99).'); else p.term_years = +n; }
+  const lbEl = document.getElementById('vs-d-lb'); if(lbEl) p.living_benefits = lbEl.value === 'si' ? true : lbEl.value === 'no' ? false : null;
+  // Vida: la prima es «por pago» con su forma de pago; premium_monthly queda como el equivalente al mes (para tableros y comisiones).
+  const modeEl = document.getElementById('vs-d-mode');
+  if(modeEl){
+    p.payment_mode = modeEl.value || 'mensual';
+    if(p.premium_monthly === null){ p.premium_amount = null; }
+    else if(p.premium_monthly !== undefined){ p.premium_amount = p.premium_monthly; p.premium_monthly = Math.round(p.premium_amount / vsModeMonths(p.payment_mode) * 100) / 100; }
+  }
   const hhEl = document.getElementById('vs-d-hh'); if(hhEl){ const n = hhEl.value.trim(); if(!n) p.household_size = null; else if(!/^\d{1,2}$/.test(n) || +n < 1 || +n > 20) errs.push('Personas en el hogar: un número del 1 al 20.'); else p.household_size = +n; }
   const urlEl = document.getElementById('vs-d-hsurl'); if(urlEl){ const u = urlEl.value.trim(); if(!u) p.healthsherpa_url = null; else if(!/^https:\/\/\S+$/i.test(u)) errs.push('El enlace de HealthSherpa debe empezar con https://'); else p.healthsherpa_url = u; }
   const txt = (id, k) => { const el = document.getElementById(id); if(el) p[k] = el.value.trim() || null; };
@@ -3137,10 +3199,33 @@ async function vsSaveCase(){
   txt('vs-d-carrier', 'carrier'); txt('vs-d-plan', 'plan_name'); txt('vs-d-policy', 'policy_number'); txt('vs-d-hsid', 'healthsherpa_id'); txt('vs-d-ffm', 'ffm_app_id'); txt('vs-d-lost', 'lost_reason'); txt('vs-d-notes', 'notes'); txt('vs-d-cov', 'coverage_notes'); txt('vs-d-psum', 'plan_summary');
   p.product_line = vsVal('vs-d-line') || c.product_line; p.product_type = vsVal('vs-d-type') || null;
   if(vsIsStaff() && document.getElementById('vs-d-agent')) p.agent_id = vsVal('vs-d-agent') || c.agent_id;
+  // Término: si no pusiste la fecha de fin, se calcula con la fecha efectiva + los años.
+  if(tmEl && p.term_years && p.effective_date && !p.end_date) p.end_date = vsAddYears(p.effective_date, p.term_years);
+  if(vsVal('vs-d-type') && /t[ée]rmino|\bterm\b/i.test(vsVal('vs-d-type')) && (p.stage || c.stage) === 'activa'){
+    if(tmEl && !p.term_years) errs.push('Elige de cuántos años es el término.');
+    if(lbEl && p.living_benefits === null) errs.push('Elige si la póliza de término tiene beneficios en vida (LB) o no.');
+  }
   if(p.effective_date && p.end_date && p.end_date < p.effective_date) errs.push('La fecha de fin no puede ser antes de la fecha efectiva.');
   if(p.subsidy_monthly && p.premium_monthly !== undefined && p.premium_monthly !== null && p.subsidy_monthly > p.premium_monthly) errs.push('El subsidio no puede ser mayor que la prima.');
   if(errs.length){ vsMsg('error', errs.join(' ')); return; }
   await vsUpdate(p, 'Cambios guardados.');
+}
+async function vsMarkIulReviewed(year){
+  const c = vsCur(); if(!c) return;
+  const ok = await vsUpdate({ iul_reviewed_year: year }, 'Listo: la renovación ' + year + ' quedó revisada. Si la prima cambió, actualízala y guarda.');
+  if(ok) await vsLog('nota', 'Revisó la renovación ' + year + ' de la IUL (prima actual: ' + (vsPremiumText(vsCur()) || 'sin anotar') + ').');
+}
+async function vsMarkTermReviewed(){
+  const c = vsCur(); if(!c) return;
+  const ok = await vsUpdate({ term_end_reviewed_on: vsToday() }, 'Listo: quedó anotado que contactaste al cliente por el fin del término.');
+  if(ok) await vsLog('nota', 'Contactó al cliente porque se acaba el término (' + vsFmtDate(vsTermEnd(c)) + ').');
+}
+function vsTypeChanged(type){
+  const c = vsCur(); if(!c) return;
+  // Repinta la ficha con el tipo nuevo (sin guardar todavía) para mostrar u ocultar los campos de término.
+  const keep = {}; document.querySelectorAll('#vs-detail input, #vs-detail select, #vs-detail textarea').forEach(e => { if(e.id) keep[e.id] = e.value; });
+  const old = c.product_type; c.product_type = type; vsPaintDetail(); c.product_type = old;
+  Object.keys(keep).forEach(id => { const e = document.getElementById(id); if(e && id !== 'vs-d-term' && id !== 'vs-d-lb') e.value = keep[id]; });
 }
 async function vsDeleteCase(){
   const c = vsCur(); if(!c || !vsIsAdmin()) return;
