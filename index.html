@@ -24064,7 +24064,7 @@ async function vsxApplyMode(id, client){
   if(!window.__vsModeForced && !cases.length) return null;
   const st = vsxLeadState(cases, pols), pure = vsxIsPure(pols, veh, drv);
   body.classList.add('vs-mode'); if(pure) body.classList.add('vs-pure');
-  if(back){ back.textContent = '← Volver a Vida y Salud'; back.onclick = () => { vsxTop('vida-salud.html'); }; }
+  // «Volver» regresa a la lista de Clientes del CRM (de donde se abrió); dentro de Vida y Salud lo maneja esa página.
   if(addT) addT.textContent = 'Contacto secundario / familiar';
   try{ document.querySelectorAll('.dash-nav-btn').forEach(b => b.classList.remove('active')); const nv = document.getElementById('navVidaSalud'); if(nv) nv.classList.add('active'); }catch(e){}
   const badge = document.getElementById('cd-statusBadge');
@@ -24072,7 +24072,7 @@ async function vsxApplyMode(id, client){
   if(ban){
     ban.style.display = 'flex';
     ban.innerHTML = '<div>💜 <b>Perfil de ' + (st.active ? 'cliente' : 'lead') + ' — Vida y Salud</b> · ' + escapeHtmlText(st.label) + (pure ? '' : ' · <span title="Tiene pólizas de seguros generales y de Vida y Salud: venta cruzada">también tiene pólizas de P&amp;C</span>') + '</div>'
-      + '<a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html" target="_top">← Volver a Vida y Salud</a>';
+      + '';
   }
   return { st, pure };
 }
@@ -24157,12 +24157,12 @@ async function vsRedirectTarget(clientId){
       const qs = q.error ? [] : (q.data || []);
       const newId = await vsAutoCaseFromQuotes(clientId, qs);
       const mixed = qs.some(x => !x.sold && x.product && !lhClassifyText(x.product));   // si además pidió P&C se queda en el CRM principal (dividido), con su lead de Vida y Salud ya creado
-      return newId && !mixed ? 'vida-salud.html?perfil=' + encodeURIComponent(clientId) : null;
+      return null;   // el perfil se abre aquí mismo (antes se mandaba a la página de Vida y Salud)
     }
     // Si además tiene una cotización de seguros generales (P&C) sin vender o movimientos de P&C, es un cliente mixto: se queda en el CRM principal.
     if(!t.error && (t.count || 0) > 0) return null;
     if(!q.error && (q.data || []).some(x => !x.sold && !vsIsLhProductText(x.product))) return null;
-    return 'vida-salud.html?perfil=' + encodeURIComponent(clientId);
+    return null;   // Geidy (12/23): al entrar a un cliente se abre SU PERFIL, sin pasar a la lista de Vida y Salud; «Volver» regresa a donde estaba
   }catch(e){ return null; }
 }
 // Llegas desde Vida y Salud con «Ver ficha»: abre su perfil.

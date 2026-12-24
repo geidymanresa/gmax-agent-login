@@ -3052,8 +3052,6 @@ function vsPaintDetail(){
     + (isVida && vsIsTerm(c) ? sel('vs-d-term', 'Término', [['', '—']].concat(VS_TERM_OPTIONS.map(n => [String(n), n + ' años'])).concat(c.term_years && !VS_TERM_OPTIONS.includes(Number(c.term_years)) ? [[String(c.term_years), c.term_years + ' años']] : []), c.term_years ? String(c.term_years) : '')
         + sel('vs-d-lb', '¿Con beneficios en vida (LB)?', [['', '— sin elegir —'], ['si', 'Sí — con beneficios en vida (LB)'], ['no', 'No — término normal']], c.living_benefits === true ? 'si' : c.living_benefits === false ? 'no' : '') : '')
     + inp('vs-d-payday', 'Día del mes en que paga (1–31)', c.payment_day, 'inputmode="numeric" maxlength="2"')
-    + '<div style="grid-column:1/-1;"><label for="vs-d-cov">Qué cubre (beneficios, límites, deducibles)</label><textarea id="vs-d-cov" rows="2" maxlength="4000">' + vsEsc(c.coverage_notes) + '</textarea></div>'
-    + '<div style="grid-column:1/-1;"><label for="vs-d-psum">Resumen del plan</label><textarea id="vs-d-psum" rows="2" maxlength="4000">' + vsEsc(c.plan_summary) + '</textarea></div>'
     + '</div>' + (net !== null && isAca ? '<p class="sub" style="margin-top:8px;">Prima neta que paga el cliente: <b>' + vsMoney(net) + '</b> al mes.</p>' : '');
   // Salud del Mercado: lo que muestra HealthSherpa
   if(isAca){
@@ -3072,12 +3070,12 @@ function vsPaintDetail(){
     h += '<h5 class="vs-h5">Medicare</h5><div class="vs-grid">' + inp('vs-d-hsid', 'HealthSherpa ID', c.healthsherpa_id, 'maxlength="64"') + dateInp('vs-d-docsdue', 'Fecha límite de documentos', c.docs_due_on)
       + '<div style="grid-column:1/-1;"><label for="vs-d-hsurl">Enlace del cliente en HealthSherpa Medicare (https://…)</label><input type="url" id="vs-d-hsurl" maxlength="500" value="' + vsEsc(c.healthsherpa_url) + '"></div></div>';
   }
-  // Seguimiento y comisión
-  h += '<h5 class="vs-h5">Seguimiento y comisión</h5><div class="vs-grid">' + dateInp('vs-d-follow', 'Próximo seguimiento', c.next_followup_on)
-    + money('vs-d-cexp', 'Comisión esperada ($)', c.commission_expected) + money('vs-d-crec', 'Comisión recibida ($)', c.commission_received)
+  // Agente de la póliza (la producción cuenta para este agente). Sin comisiones ni «próximo seguimiento» aquí:
+  // el próximo seguimiento se pone en la sección «Seguimiento» de abajo.
+  h += (vsIsStaff() || ['perdida', 'cancelada'].includes(c.stage) ? '<h5 class="vs-h5">Agente de la póliza</h5><div class="vs-grid">'
     + (['perdida', 'cancelada'].includes(c.stage) ? inp('vs-d-lost', 'Motivo', c.lost_reason, 'maxlength="300"') : '')
     + (vsIsStaff() ? '<div><label>Agente</label><select id="vs-d-agent">' + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (a.id === c.agent_id ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + (VS.agents.some(a => a.id === c.agent_id) ? '' : '<option value="' + vsEsc(c.agent_id) + '" selected>Agente actual</option>') + '</select></div>' : '')
-    + '</div>'
+    + '</div>' : '')
     + '<datalist id="vs-carriers">' + vsCarrierNames().map(x => '<option value="' + vsEsc(x) + '">').join('') + '</datalist>'
     + '<label for="vs-d-notes" style="margin-top:10px;">Notas</label><textarea id="vs-d-notes" rows="3" maxlength="8000">' + vsEsc(c.notes) + '</textarea>'
     + '<div class="vs-row-flex" style="margin-top:10px;"><button type="button" class="btn-primary vs-mini" onclick="vsSaveCase()">Guardar cambios</button>'
