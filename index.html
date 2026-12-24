@@ -1460,8 +1460,16 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           </div>
         </div>
         <div class="form-row" id="ct-late-row" style="display:none;">
-          <label style="display:flex; gap:8px; align-items:center; cursor:pointer; color:#B42C2C;"><input type="checkbox" id="ct-late" style="width:auto;"> El cliente tiene el pago atrasado</label>
+          <label style="display:flex; gap:8px; align-items:center; cursor:pointer; color:#B42C2C;"><input type="checkbox" id="ct-late" style="width:auto;" onchange="document.getElementById('ct-late-fields').style.display = (this.checked && !this.disabled) ? 'block' : 'none'"> El cliente tiene el pago atrasado</label>
           <p class="sub" style="margin:4px 0 0;">Si lo marcas, el cliente te sale todos los días hasta que esté al día o se cancele la póliza.</p>
+          <div id="ct-late-fields" style="display:none; margin-top:10px; padding:10px 12px; background:#FFF6F6; border:1px solid #F0C6C6; border-radius:10px;">
+            <label style="font-size:13.5px;">¿Cuánto debe pagar ahora? <span style="color:#C23B3B;">*</span></label>
+            <input type="number" id="ct-late-amt" min="0.01" step="0.01" inputmode="decimal" placeholder="Con el recargo incluido" style="margin-bottom:8px;">
+            <label style="font-size:13.5px;">Recargo por pagar tarde (si cobraron)</label>
+            <input type="number" id="ct-late-fee" min="0" step="0.01" inputmode="decimal" placeholder="Ej: 15.00" style="margin-bottom:8px;">
+            <label style="font-size:13.5px;">Tiene que pagar antes de</label>
+            <input type="date" id="ct-late-by">
+          </div>
         </div>
         <div class="form-row">
           <label>Nota: ¿qué se habló o qué se le escribió? <span style="color:#C23B3B;">*obligatorio</span></label>
@@ -1471,6 +1479,36 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button type="button" class="btn-primary" style="width:auto; padding:11px 20px;" onclick="saveContactLog()">Guardar contacto</button>
           <button type="button" class="btn-ghost" style="width:auto; padding:10px 18px;" onclick="closeContactDialog()">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="lateOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(13,20,36,0.6); z-index:999; align-items:center; justify-content:center; overflow-y:auto;">
+      <div style="background:#fff; border-radius:14px; padding:26px; max-width:460px; width:92%; margin:20px 0;">
+        <input type="hidden" id="lt-policy"><input type="hidden" id="lt-cycle"><input type="hidden" id="lt-mode">
+        <p style="font-weight:800; font-size:17px; margin:0 0 4px; color:#B42C2C;" id="lt-title">⚠ Pago atrasado</p>
+        <p class="sub" style="margin:0 0 14px;" id="lt-subtitle"></p>
+        <div class="msg" id="lt-msg"></div>
+        <div class="form-row">
+          <label>¿Cuánto debe pagar ahora? <span style="color:#C23B3B;">*obligatorio</span></label>
+          <input type="number" id="lt-amount" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej: 135.00 — lo que dice la aseguradora, con el recargo incluido">
+        </div>
+        <div class="form-row">
+          <label>De eso, ¿cuánto es recargo por pagar tarde? <span class="sub" style="font-weight:400;">(si la aseguradora cobró)</span></label>
+          <input type="number" id="lt-fee" min="0" step="0.01" inputmode="decimal" placeholder="Ej: 15.00">
+        </div>
+        <div class="form-row">
+          <label>Tiene que pagar antes de <span class="sub" style="font-weight:400;">(la fecha que da la aseguradora antes de cancelar)</span></label>
+          <input type="date" id="lt-payby">
+        </div>
+        <div class="form-row">
+          <label>Nota para quien le dé seguimiento</label>
+          <textarea id="lt-note" rows="3" maxlength="500" placeholder="Ej: La aseguradora ya mandó aviso de cancelación. Puede pagar por teléfono o en la página de la aseguradora." style="width:100%; padding:12px; border:1.5px solid var(--line); border-radius:10px; font:inherit;"></textarea>
+        </div>
+        <p class="sub" style="margin-top:0;">Queda a la vista en la tarea de pagos, para que quien llame al cliente no tenga que volver a entrar a la aseguradora, y como nota en el perfil del cliente.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" style="width:auto; padding:11px 20px;" onclick="saveLateDialog()">Guardar</button>
+          <button type="button" class="btn-ghost" style="width:auto; padding:10px 18px;" onclick="closeLateDialog()">Cancelar</button>
         </div>
       </div>
     </div>
@@ -1670,6 +1708,11 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             .pc-item.pc-late{border-color:#D64545; background:#FFF6F6;}
             .pc-late-tag{display:inline-block; align-self:flex-start; background:#C23B3B; color:#fff; font-size:12px; font-weight:800; padding:3px 10px; border-radius:20px; margin-bottom:6px;}
             .pc-today{font-size:12.5px; font-weight:700; color:#B42C2C; margin-bottom:6px;} .pc-today.ok{color:#177A54;}
+            .pc-due{background:#fff; border:1.5px solid #F0C6C6; border-radius:10px; padding:8px 10px; margin-bottom:8px; font-size:13px; color:var(--slate);}
+            .pc-due.none{color:#B42C2C; font-weight:700;}
+            .pc-due-amt{font-size:16px; font-weight:800; color:#B42C2C;} .pc-due-amt span{font-size:12.5px; font-weight:600; color:var(--slate);}
+            .pc-due-by{font-weight:700; color:#9a5518; margin-top:2px;} .pc-due-by.late{color:#fff; background:#C23B3B; display:inline-block; padding:1px 8px; border-radius:6px;}
+            .pc-due-note{margin-top:4px; white-space:pre-wrap;} .pc-due-who{margin-top:4px; font-size:11.5px; color:var(--slate-light);}
             /* Línea de póliza clicable (aseguradora → login, número → copiar) */
             .dp-co{color:#1E4E86; font-weight:700; text-decoration:underline dotted; cursor:pointer; border-radius:4px; padding:0 2px;}
             .dp-co:hover{background:#E6F0FB; text-decoration:underline;}
@@ -9889,7 +9932,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           ? q.people.vehicles.map((v, i) => 'Vehículo ' + (i + 1) + ': ' + ((v.coverages || []).map(covLabelOf).join(', ') || 'sin cobertura')).join(' · ')
           : quoteCoverageLabels(q).join(', ');
         const nums = [q.qty_drivers != null ? '👥 ' + Number(q.qty_drivers) + (Number(q.qty_drivers) === 1 ? ' conductor' : ' conductores') : '', q.qty_vehicles != null ? '🚗 ' + Number(q.qty_vehicles) + (Number(q.qty_vehicles) === 1 ? ' vehículo' : ' vehículos') : ''].filter(Boolean).join(' · ');
-        return `<div class="cq-pv"><strong>${escapeHtmlText(fecha || '')} · ${escapeHtmlText(q.company_name || '—')}</strong>${nums ? ' — ' + escapeHtmlText(nums) : ''}${veh ? ' — ' + escapeHtmlText(veh) : ''}</div>`;
+        return `<div class="cq-pv"><strong>${escapeHtmlText(fecha || '')} · ${quoteHasPrice(q) ? escapeHtmlText(q.company_name || '—') : 'Solicitud sin cotizar'}</strong>${nums ? ' — ' + escapeHtmlText(nums) : ''}${veh ? ' — ' + escapeHtmlText(veh) : ''}</div>`;
       }).join('') + ((data || []).length > 4 ? `<div class="cq-pv">+ ${(data || []).length - 4} más</div>` : '');
     }
     if(!data || data.length === 0){
@@ -9899,6 +9942,20 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const isSA = isSuperAdminUser();
     await ensureStaffInfo(data.map(q => q.created_by));
     tbody.innerHTML = data.map(q => {
+      // Solicitud que llegó por el botón de cotizar (o guardada sin precio): es solo información del cliente,
+      // no una cotización. No se puede vender y no recibe mensajes de «seguimiento de su cotización».
+      if(!quoteHasPrice(q)){
+        const hasDetailReq = !!q.notes || q.qty_drivers != null || q.qty_vehicles != null || (q.coverages && q.coverages.length) || !!q.people;
+        return `
+      <tr class="cq-request" style="background:#FAFBFE;">
+        <td>${q.quote_date ? formatDateUS(q.quote_date) : formatDateUS(q.created_at?.split('T')[0])}</td>
+        <td>${INSURANCE_TYPE_LABELS[q.product] || q.product || '—'}${byTag(q.created_by)}</td>
+        <td colspan="7"><span class="cq-req-badge" style="display:inline-block; background:#EEF2FA; color:#3A4A6B; border:1px solid #C9D4EA; font-weight:700; font-size:12.5px; padding:3px 10px; border-radius:999px;">📝 Solicitud — todavía sin cotizar</span>
+          <div class="sub" style="margin:4px 0 0; font-size:12.5px;">Son los datos que mandó el cliente. No es una cotización: no se puede vender y no le salen mensajes de seguimiento de cotización hasta que se guarde una cotización con precio (mensualidad o depósito).</div></td>
+        <td>${hasDetailReq ? `<button class="btn-ghost" style="width:auto; padding:6px 10px; font-size:12.5px;" onclick="openQuoteDetail('${q.id}')">📝 Ver datos</button>` : '—'}</td>
+        <td style="white-space:nowrap;">${isSA ? `<button class="btn-ghost" style="width:auto; padding:6px 10px;" onclick="openEditQuote('${q.id}')" title="Ponle la compañía y el precio cuando la cotices">Ponerle precio</button>` : '<span class="sub" style="font-size:12px;">Cotízala con «Nueva cotización»</span>'}</td>
+      </tr>`;
+      }
       const b = quoteBreakdown(q);
       const agencySub = b.agencyFees != null ? `<div class="sub" style="margin:2px 0 0; font-size:12px;">Service fee ${quoteMoney(b.service || 0)} + processing ${quoteMoney(b.proc || 0)}</div>` : '';
       const insurerSub = (b.insurer != null && b.collects != null) ? `<div class="sub" style="margin:2px 0 0; font-size:12px;">${b.collects ? 'la cobra la agencia' : 'se paga directo a la aseguradora'}</div>` : '';
@@ -9922,6 +9979,10 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       </tr>`;
     }).join('');
   }
+
+  // ¿Ya se cotizó con precio? Misma regla que la conversión y que el freno de los mensajes en la base de datos:
+  // mensualidad, depósito o total de referencia mayor a 0.
+  function quoteHasPrice(q){ return !!q && ((Number(q.monthly_payment) > 0) || (Number(q.deposit_amount) > 0) || (Number(q.total_reference) > 0)); }
 
   // Etiquetas conocidas que manda el formulario público de cotización
   // (cotizar.html) dentro del texto de notas, para poder separarlas en
@@ -10875,15 +10936,15 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     }
 
     // Aseguradoras con las que el pago se hace directo en su sistema (no por Agency Sweep):
-    // pagos asistidos, endosos y reinstalaciones NO llevan cobro de la agencia. Se registran igual,
-    // con el monto que el cliente pagó a la aseguradora y su recibo. Las pólizas nuevas siguen igual.
-    if(tipo !== 'nueva_poliza' && companyKnown && !collectsDeposit){
+    // pagos asistidos, reinstalaciones y cancelaciones NO llevan cobro de la agencia. Se registran igual,
+    // con el monto que el cliente pagó a la aseguradora y su recibo. Las pólizas nuevas y los ENDORSEMENTS se cobran siempre.
+    if(tipo !== 'nueva_poliza' && tipo !== 'endorsement' && companyKnown && !collectsDeposit){
       const pagado = parseFloat(document.getElementById('tx-cargo').value) || 0;
       document.getElementById('tx-resumen-lineas').innerHTML =
         '<div style="padding:10px 12px; background:#E9F7EF; border:1px solid #A9DFC4; border-radius:10px; color:#14532D;"><strong>Sin cobro de la agencia.</strong> Con esta aseguradora el pago se hace directo en su sistema (no pasa por Agency Sweep), así que no se cobra service fee ni processing fee.</div>'
         + '<div style="display:flex; justify-content:space-between; padding:10px 0 0;"><span>Lo que el cliente pagó directo a la aseguradora</span><strong>$' + pagado.toFixed(2) + '</strong></div>'
         + '<div style="display:flex; justify-content:space-between; padding:6px 0; border-top:1.5px solid var(--line); margin-top:6px;"><span><strong>Total que cobra la agencia</strong></span><strong>$0.00</strong></div>'
-        + '<p class="sub" style="margin:6px 0 0;">Igual queda en el historial del cliente. Después de guardar, sube el recibo o la captura de la aseguradora en el pendiente que se crea.</p>';
+        + '<p class="sub" style="margin:6px 0 0;">Igual queda en el historial del cliente. ' + (tipo === 'cancelacion' ? 'El cliente igual firma la solicitud de cancelación.' : 'Después de guardar, sube la <strong>foto del recibo de la aseguradora y/o la captura de pantalla</strong> en el pendiente que se crea (puedes subir varios archivos). <strong>El cliente no tiene que firmar nada</strong>, porque la agencia no le cobró.') + '</p>';
       resumen.style.display = 'block';
       resumen.dataset.serviceFee = 0; resumen.dataset.processingFee = 0; resumen.dataset.total = 0;
       resumen.dataset.paymentMethod = 'ninguno'; resumen.dataset.collectsDeposit = ''; resumen.dataset.cargoAmount = pagado; resumen.dataset.noCharge = '1';
@@ -12604,7 +12665,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
 
   // Transacción en la que la agencia no cobró nada porque el pago se hizo directo en la aseguradora.
-  function isNoChargeTx(t){ return !!t && !t.company_collects_deposit && Number(t.total_reference || 0) === 0 && Number(t.service_fee_amount || 0) === 0 && ['pago_asistido', 'endorsement', 'reinstalacion'].includes(t.transaction_type); }
+  function isNoChargeTx(t){ return !!t && !t.company_collects_deposit && Number(t.total_reference || 0) === 0 && Number(t.service_fee_amount || 0) === 0 && ['pago_asistido', 'reinstalacion'].includes(t.transaction_type); }
 
   async function showReceipt(transactionId, policyNumberArg){
     const { data: t } = await sb.from('client_transactions').select('*').eq('id', transactionId).single();
@@ -12682,18 +12743,16 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       <div style="margin-top:18px; font-size:11.5px; color:var(--slate-light); line-height:1.6;">
         ${isNoChargeTx(t) ? `
         <strong>REGISTRO DE SERVICIO SIN COBRO DE LA AGENCIA / NO-CHARGE SERVICE RECORD.</strong>
-        Con esta aseguradora el pago se hace directamente en el sistema de la aseguradora. GMAX All Insurance no cobró service fee,
-        processing fee ni ningún otro cargo por esta transacción, y no recibió ni manejó el dinero del pago. Al firmar confirmo que pedí
-        y autoricé a GMAX All Insurance a ayudarme con esta transacción ante la aseguradora, en mi nombre, usando la información de pago
-        que yo di y por el monto indicado como pagado a la aseguradora. La aplicación del pago, las fechas de vigencia y cualquier reembolso
-        los decide la aseguradora. Acepto firmar de forma electrónica, con la misma validez que una firma a mano (Tex. Bus. &amp; Com. Code
-        cap. 322 y la ley federal E-SIGN).
-        <br><em>With this carrier, payments are made directly in the carrier's system. GMAX All Insurance charged no service fee, processing
-        fee or any other charge for this transaction and did not receive or handle the payment funds. By signing, I confirm that I requested
-        and authorized GMAX All Insurance to assist me with this transaction with the carrier, on my behalf, using the payment information I
-        provided and for the amount shown as paid to the carrier. Payment application, effective dates and any refunds are determined by the
-        carrier. I agree to sign electronically, with the same effect as a handwritten signature (Tex. Bus. &amp; Com. Code ch. 322 and the
-        federal E-SIGN Act).</em>
+        Con esta aseguradora el pago se hace directamente en el sistema de la aseguradora. A pedido del cliente, GMAX All Insurance lo ayudó
+        con esta transacción ante la aseguradora. GMAX All Insurance no cobró service fee, processing fee ni ningún otro cargo, y no recibió
+        ni manejó el dinero del pago. El comprobante oficial del pago es el recibo que emite la aseguradora, guardado en el expediente del
+        cliente. La aplicación del pago, las fechas de vigencia y cualquier reembolso los decide la aseguradora. Este registro es informativo
+        y no requiere la firma del cliente, porque la agencia no le hizo ningún cargo.
+        <br><em>With this carrier, payments are made directly in the carrier's system. At the client's request, GMAX All Insurance assisted
+        with this transaction with the carrier. GMAX All Insurance charged no service fee, processing fee or any other charge, and did not
+        receive or handle the payment funds. The official proof of payment is the receipt issued by the carrier, kept in the client's file.
+        Payment application, effective dates and any refunds are determined by the carrier. This record is for information only and does not
+        require the client's signature, because the Agency made no charge.</em>
         ` : t.transaction_type === 'pago_automatico' ? `
         <strong>AUTOMATIC PAYMENT NOTICE.</strong> This charge was processed automatically under the Automatic
         Payment Authorization previously signed by the client for this policy, authorizing GMAX All Insurance
@@ -12731,7 +12790,10 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       </div>
       ${notaDeposito}
     `;
-    if(t.transaction_type === 'pago_automatico'){
+    if(t.transaction_type === 'pago_automatico' || isNoChargeTx(t)){
+      // Pago automático: el cliente ya firmó la autorización una vez.
+      // Sin cobro de la agencia (pago asistido o reinstalación con una aseguradora que cobra directo): no se le cobró nada,
+      // así que no hay cargos que autorizar; el comprobante es el recibo de la aseguradora que se sube al expediente.
       renderUngatedReceipt(contentHtml);
       return;
     }
@@ -13998,7 +14060,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.getElementById('ct-note').value = '';
     document.querySelector('input[name="ct-channel"][value="llamada"]').checked = true;
     { const lr = document.getElementById('ct-late-row'), lc = document.getElementById('ct-late'), isLate = !!paymentLateMap[policyId + '|' + cycleDate];
-      if(lr) lr.style.display = kind === 'payment' ? 'block' : 'none'; if(lc){ lc.checked = isLate; lc.disabled = isLate; } }
+      if(lr) lr.style.display = kind === 'payment' ? 'block' : 'none'; if(lc){ lc.checked = isLate; lc.disabled = isLate; }
+      const lf = document.getElementById('ct-late-fields'); if(lf) lf.style.display = 'none';
+      ['ct-late-amt', 'ct-late-fee', 'ct-late-by'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; }); }
     const msg = document.getElementById('ct-msg'); msg.className = 'msg'; msg.textContent = '';
     document.getElementById('ct-subtitle').textContent = t || '';
     document.getElementById('contactOverlay').style.display = 'flex';
@@ -14017,7 +14081,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const note = document.getElementById('ct-note').value.trim();
     if(!note){ showMsg('ct-msg', 'error', 'Escribe una nota de lo que se habló o se escribió.'); return; }
     if(kind === 'payment' && document.getElementById('ct-late') && document.getElementById('ct-late').checked && !paymentLateMap[policyId + '|' + cycleDate]){
-      const lr = await setPaymentLate(policyId, cycleDate);
+      const info = lateReadInfo(document.getElementById('ct-late-amt').value, document.getElementById('ct-late-fee').value, document.getElementById('ct-late-by').value, note, cycleDate);
+      if(info.error){ showMsg('ct-msg', 'error', info.error); return; }
+      const lr = await setPaymentLate(policyId, cycleDate, info);
       if(lr.error){ showMsg('ct-msg', 'error', 'No se pudo marcar como atrasado: ' + lr.error.message + (/policy_payment_late/.test(lr.error.message) ? ' — falta correr migracion_pago_atrasado.sql en Supabase.' : '')); return; }
     }
 
@@ -14390,7 +14456,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       return `
       <div class="pc-item${late ? ' pc-late' : ''}">
         ${late ? `<div class="pc-late-tag">⚠ Pago atrasado · ${diff} día${diff === 1 ? '' : 's'}</div>
-        <div class="pc-today ${hoyContactado ? 'ok' : ''}">${hoyContactado ? '✓ Hoy ya se le dio seguimiento' : 'Falta el seguimiento de hoy'}</div>` : ''}
+        <div class="pc-today ${hoyContactado ? 'ok' : ''}">${hoyContactado ? '✓ Hoy ya se le dio seguimiento' : 'Falta el seguimiento de hoy'}</div>
+        ${lateInfoHtml(late)}` : ''}
         <div style="cursor:pointer;" onclick="goToClientFromUnderwriting('${p.client_id}', '${p.id}')">
           <div class="pc-name">${escapeHtml(p.client.full_name || 'Cliente')}</div>
           <div class="pc-pol">${dashPolText(p)}</div>
@@ -14399,7 +14466,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         </div>
         ${contactStatusHtml(contactMap[p.id + '|' + cycleISO])}
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:10px;">
-          ${late ? '' : `<button class="btn-ghost" style="width:auto; padding:6px 12px; color:#B42C2C; border-color:#F0C6C6;" onclick="markPaymentLate('${p.id}', '${cycleISO}')">⚠ Pago atrasado</button>`}
+          ${late ? `<button class="btn-ghost" style="width:auto; padding:6px 12px; color:#B42C2C; border-color:#F0C6C6;" onclick="openLateDialog('${p.id}', '${cycleISO}', 'edit')">✏ Lo que debe / nota</button>` : `<button class="btn-ghost" style="width:auto; padding:6px 12px; color:#B42C2C; border-color:#F0C6C6;" onclick="markPaymentLate('${p.id}', '${cycleISO}')">⚠ Pago atrasado</button>`}
           <button class="btn-ghost" style="width:auto; padding:6px 12px;" onclick="openContactDialog('${p.id}', 'payment', '${cycleISO}')">📞 Contacté al cliente</button>
           <button class="btn-ghost" style="width:auto; padding:6px 12px; color:#177A54; border-color:#A9DFC4;" onclick="markPaymentChecked('${p.id}', '${cycleISO}', 'paid')">✅ Al día</button>
           ${admin ? `<button class="btn-ghost" style="width:auto; padding:6px 12px; color:#8a3030; border-color:#E3B8B8;" onclick="goToMarkPolicyCancelledFromDashboard('${p.client_id}', '${p.id}', event, 'Falta de pago')">🚫 Cancelar (falta de pago)</button>` : ''}
@@ -14410,19 +14477,72 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
 
   let paymentLateMap = {};
-  async function setPaymentLate(policyId, cycleISO){
-    if(paymentLateMap[policyId + '|' + cycleISO]) return { error: null };
+  const LATE_MIG2 = ' — falta correr migracion_pago_atrasado_2_monto.sql en Supabase.';
+  function lateMoney(n){ return '$' + Number(n).toFixed(2); }
+  // Lee y valida lo que debe el cliente. amount obligatorio; recargo y fecha opcionales.
+  function lateReadInfo(amountRaw, feeRaw, payBy, note, cycleISO){
+    const amount = Math.round(parseFloat(String(amountRaw || '').replace(/[$,\s]/g, '')) * 100) / 100;
+    const feeTxt = String(feeRaw || '').replace(/[$,\s]/g, '');
+    const fee = feeTxt === '' ? null : Math.round(parseFloat(feeTxt) * 100) / 100;
+    if(!(amount > 0)) return { error: 'Escribe cuánto debe pagar ahora el cliente (lo que dice la aseguradora, con el recargo).' };
+    if(amount > 100000) return { error: 'Ese monto no parece correcto. Revísalo.' };
+    if(fee !== null && (!(fee >= 0) || isNaN(fee))) return { error: 'El recargo tiene que ser un número (0 o más).' };
+    if(fee !== null && fee > amount) return { error: 'El recargo no puede ser mayor que lo que debe en total.' };
+    if(payBy && cycleISO && payBy < cycleISO) return { error: 'La fecha límite no puede ser antes de la fecha del pago (' + formatDateUS(cycleISO) + ').' };
+    return { amount_due: amount, late_fee: fee, pay_by: payBy || null, note: String(note || '').trim().slice(0, 500) || null };
+  }
+  function lateInfoText(i){
+    if(!i || !i.amount_due) return '';
+    return 'Debe pagar ahora ' + lateMoney(i.amount_due) + (i.late_fee ? ' (incluye ' + lateMoney(i.late_fee) + ' de recargo por pagar tarde)' : '') + (i.pay_by ? ', antes del ' + formatDateUS(i.pay_by) : '') + '.' + (i.note ? ' Nota: ' + i.note : '');
+  }
+  function lateInfoHtml(r){
+    if(!r || !r.amount_due) return r ? '<div class="pc-due none">Falta anotar cuánto debe ahora. <a href="#" onclick="openLateDialog(\'' + r.policy_id + '\', \'' + r.cycle_date + '\', \'edit\'); return false;">Anotarlo</a></div>' : '';
+    const vencida = r.pay_by && r.pay_by < toISODateLocal(new Date());
+    return '<div class="pc-due">'
+      + '<div class="pc-due-amt">Debe ahora: ' + lateMoney(r.amount_due) + (r.late_fee ? ' <span>(incluye ' + lateMoney(r.late_fee) + ' de recargo)</span>' : '') + '</div>'
+      + (r.pay_by ? '<div class="pc-due-by' + (vencida ? ' late' : '') + '">' + (vencida ? 'Se pasó la fecha límite: ' : 'Pagar antes del ') + formatDateUS(r.pay_by) + '</div>' : '')
+      + (r.note ? '<div class="pc-due-note">' + escapeHtml(r.note) + '</div>' : '')
+      + (function(){ const d = new Date(r.updated_at || r.marked_at || ''); const who = r.updated_by_name || r.marked_by_name || ''; const when = isNaN(d) ? '' : d.toLocaleDateString('es-US', { timeZone: 'America/Chicago' }); return (who || when) ? '<div class="pc-due-who">Anotado por ' + escapeHtml([who, when].filter(Boolean).join(' · ')) + '</div>' : ''; })()
+      + '</div>';
+  }
+  function openLateDialog(policyId, cycleISO, mode){
+    const p = paymentTaskPolicies[policyId] || {}; const r = paymentLateMap[policyId + '|' + cycleISO];
+    document.getElementById('lt-policy').value = policyId; document.getElementById('lt-cycle').value = cycleISO; document.getElementById('lt-mode').value = mode;
+    document.getElementById('lt-title').textContent = mode === 'edit' ? '✏ Lo que debe el cliente' : '⚠ Marcar pago atrasado';
+    document.getElementById('lt-subtitle').textContent = ((p.client && p.client.full_name) || 'Cliente') + ' · pago del ' + formatDateUS(cycleISO) + (p.monthly_payment ? ' · pago normal ' + lateMoney(p.monthly_payment) : '');
+    document.getElementById('lt-amount').value = r && r.amount_due ? Number(r.amount_due).toFixed(2) : '';
+    document.getElementById('lt-fee').value = r && r.late_fee != null ? Number(r.late_fee).toFixed(2) : '';
+    document.getElementById('lt-payby').value = r && r.pay_by ? r.pay_by : '';
+    document.getElementById('lt-note').value = r && r.note ? r.note : '';
+    const m = document.getElementById('lt-msg'); m.className = 'msg'; m.textContent = '';
+    document.getElementById('lateOverlay').style.display = 'flex';
+    setTimeout(() => document.getElementById('lt-amount').focus(), 50);
+  }
+  function closeLateDialog(){ document.getElementById('lateOverlay').style.display = 'none'; }
+  async function saveLateDialog(){
+    const policyId = document.getElementById('lt-policy').value, cycleISO = document.getElementById('lt-cycle').value, mode = document.getElementById('lt-mode').value;
+    const info = lateReadInfo(document.getElementById('lt-amount').value, document.getElementById('lt-fee').value, document.getElementById('lt-payby').value, document.getElementById('lt-note').value, cycleISO);
+    if(info.error){ showMsg('lt-msg', 'error', info.error); return; }
+    const r = mode === 'edit' && paymentLateMap[policyId + '|' + cycleISO] ? await updatePaymentLate(policyId, cycleISO, info) : await setPaymentLate(policyId, cycleISO, info);
+    if(r.error){ showMsg('lt-msg', 'error', 'No se pudo guardar: ' + r.error.message + (/amount_due|late_fee|pay_by|column/.test(r.error.message) ? LATE_MIG2 : (/policy_payment_late/.test(r.error.message) ? ' — falta correr migracion_pago_atrasado.sql en Supabase.' : ''))); return; }
+    closeLateDialog(); await loadPaymentChecks();
+  }
+  async function updatePaymentLate(policyId, cycleISO, info){
     const { data: { session } } = await sb.auth.getSession(); const p = paymentTaskPolicies[policyId] || {};
-    const r = await sb.from('policy_payment_late').insert({ policy_id: policyId, cycle_date: cycleISO, client_id: p.client_id || null, marked_by: session ? session.user.id : null, marked_by_name: currentProfile ? currentProfile.full_name : '' });
-    if(r.error && /duplicate|unique/i.test(r.error.message)) return { error: null };
-    if(!r.error && p.client_id && session){ try{ await sb.from('client_notes').insert({ client_id: p.client_id, author_id: session.user.id, author_name: currentProfile ? currentProfile.full_name : session.user.email, note: 'Pago del ' + formatDateUS(cycleISO) + ' marcado como ATRASADO (' + (p.company || 'aseguradora') + '). Seguimiento diario hasta que esté al día o se cancele la póliza.' }); }catch(e){} }
+    const who = currentProfile ? currentProfile.full_name : (session ? session.user.email : '');
+    const r = await sb.from('policy_payment_late').update({ ...info, updated_by: session ? session.user.id : null, updated_by_name: who, updated_at: new Date().toISOString() }).eq('policy_id', policyId).eq('cycle_date', cycleISO);
+    if(!r.error && p.client_id && session){ try{ await sb.from('client_notes').insert({ client_id: p.client_id, author_id: session.user.id, author_name: who, note: 'Pago atrasado del ' + formatDateUS(cycleISO) + ' actualizado. ' + lateInfoText(info) }); }catch(e){} }
     return r;
   }
-  async function markPaymentLate(policyId, cycleISO){
-    const { error } = await setPaymentLate(policyId, cycleISO);
-    if(error){ alert('No se pudo marcar como atrasado: ' + error.message + (/policy_payment_late/.test(error.message) ? ' — falta correr migracion_pago_atrasado.sql en Supabase.' : '')); return; }
-    await loadPaymentChecks();
+  async function setPaymentLate(policyId, cycleISO, info){
+    if(paymentLateMap[policyId + '|' + cycleISO]) return info ? updatePaymentLate(policyId, cycleISO, info) : { error: null };
+    const { data: { session } } = await sb.auth.getSession(); const p = paymentTaskPolicies[policyId] || {};
+    const r = await sb.from('policy_payment_late').insert({ policy_id: policyId, cycle_date: cycleISO, client_id: p.client_id || null, marked_by: session ? session.user.id : null, marked_by_name: currentProfile ? currentProfile.full_name : '', ...(info || {}) });
+    if(r.error && /duplicate|unique/i.test(r.error.message)) return { error: null };
+    if(!r.error && p.client_id && session){ try{ await sb.from('client_notes').insert({ client_id: p.client_id, author_id: session.user.id, author_name: currentProfile ? currentProfile.full_name : session.user.email, note: 'Pago del ' + formatDateUS(cycleISO) + ' marcado como ATRASADO (' + (p.company || 'aseguradora') + '). ' + lateInfoText(info) + ' Seguimiento diario hasta que esté al día o se cancele la póliza.' }); }catch(e){} }
+    return r;
   }
+  function markPaymentLate(policyId, cycleISO){ openLateDialog(policyId, cycleISO, 'new'); }
 
   async function markPaymentChecked(policyId, cycleISO, result){
     const { error } = await saveReminderAck(policyId, 'payment', cycleISO, result, null);
@@ -22969,9 +23089,14 @@ const LC_CH = { llamada: ['📞', 'Llamé'], texto: ['💬', 'Mensaje de texto']
 const LC_RES = { no_contesto: ['📵', 'No contestó / sin respuesta'], buzon: ['📩', 'Dejé buzón de voz'], hablamos: ['🗣️', 'Hablé con la persona'], numero_malo: ['⚠️', 'Número equivocado o fuera de servicio'] };
 const LC_OUT = {
   quiere_cotizacion: ['🧾', 'Quiere cotización', ''], llamar_despues: ['⏰', 'Pidió que lo llame después', ''], cotizacion_enviada: ['📤', 'Ya le mandé la cotización', ''],
-  ya_tiene_seguro: ['✅', 'Ya consiguió seguro', 'close'], no_interesado: ['🚫', 'Ya no está interesado', 'close'], no_contactar: ['⛔', 'No contactar', 'close']
+  ya_tiene_seguro: ['✅', 'Ya tiene seguro (llamar en unos meses)', ''], no_interesado: ['🚫', 'Ya no está interesado', 'close'], no_contactar: ['⛔', 'No contactar', 'close']
 };
-const LC_STEPS = [1, 2, 3, 5, 7, 3];   // días hasta la próxima llamada, según el número de intento (ritmo de 6–7 intentos en ~3 semanas)
+const LC_STEPS = [1, 2, 3, 5, 7, 3];
+// Lead que ya tiene seguro: no se cierra, se vuelve a llamar cerca de su renovación (sin fecha, en 4 meses).
+const LC_HAS_INS_DAYS = 120, LC_RENEW_BEFORE = 21;
+// Los intentos se cuentan desde la última vez que se marcó «Ya tiene seguro»: cuando vuelve a salir, el ritmo de llamadas empieza de nuevo.
+function lcCycleLogs(logs){ const k = (logs || []).findIndex(r => r.outcome === 'ya_tiene_seguro'); return k < 0 ? (logs || []) : logs.slice(0, k); }
+function lcCycleAttempt(id){ return lcCycleLogs(LC.logs[id] || []).length + 1; }   // días hasta la próxima llamada, según el número de intento (ritmo de 6–7 intentos en ~3 semanas)
 function lcEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function lcToday(){ return toISODateLocal(new Date()); }
 function lcAddDays(iso, n){ const p = String(iso).split('-').map(Number); return toISODateLocal(new Date(p[0], p[1] - 1, p[2] + n)); }
@@ -23014,7 +23139,9 @@ function lcInfo(c){
   const logs = LC.logs[c.id] || [], last = logs[0] || null, today = lcToday();
   const next = last ? (last.next_followup_on || lcAddDays(toISODateLocal(new Date(last.created_at)), 3)) : lcRegISO(c);
   const doneToday = logs.some(r => toISODateLocal(new Date(r.created_at)) === today);
-  return { logs, last, attempts: logs.length, next, isNew: !last, due: next <= today, overdueDays: Math.max(0, lcDiff(next, today)), doneToday, talked: logs.some(r => r.result === 'hablamos') };
+  const cyc = lcCycleLogs(logs);
+  return { logs, last, attempts: cyc.length, next, isNew: !last, due: next <= today, overdueDays: Math.max(0, lcDiff(next, today)), doneToday, talked: cyc.length ? cyc.some(r => r.result === 'hablamos') : logs.some(r => r.result === 'hablamos'),
+    hasIns: !!(last && last.outcome === 'ya_tiene_seguro'), back: !!(last && last.outcome === 'ya_tiene_seguro' && next <= today) };
 }
 function lcMine(c){ return !isAdminUser() || LC.scope === 'all' || !c.assigned_agent_id || (currentProfile && c.assigned_agent_id === currentProfile.id); }   // la admin ve los suyos y los que nadie ha tomado
 function lcQueue(){
@@ -23067,12 +23194,12 @@ function lcRow(c, i){
   const tel = lcTel(c.phone), phone = c.phone ? '<a href="tel:' + tel + '" style="font-weight:700; color:#13633F; text-decoration:none;" title="Tocar para llamar">📞 ' + lcEsc(c.phone) + '</a>' : '<span style="color:#B23A3A;">sin teléfono</span>';
   const exc = c._exclient ? '<span class="badge" style="background:#F1E9FF; color:#5B3FA3;" title="Cliente que se quedó sin ninguna póliza activa: hay que tratar de volver a venderle">Ex-cliente · canceló ' + lcEsc(formatDateUS(c._leadSince)) + '</span> ' : '';
   const prod = exc + (LC.quotes[c.id] ? '<span class="badge" style="background:#E4EEFF; color:#1F4FA3;">Cotizó: ' + lcEsc(lcProductLabel(LC.quotes[c.id])) + '</span> ' : '');
-  const when = i.isNew ? '<span class="badge blue">' + (c._exclient ? 'Para llamar desde su cancelación · ' : 'Nuevo · ') + lcEsc(lcAgo(lcRegISO(c))) + '</span>' : i.overdueDays > 0 ? '<span class="badge" style="background:#FDEAEA; color:#B23A3A;">Vencida hace ' + i.overdueDays + (i.overdueDays === 1 ? ' día' : ' días') + '</span>' : i.due ? '<span class="badge" style="background:#FFF3DC; color:#8A5A00;">Para hoy</span>' : '<span class="badge gray">Para el ' + lcEsc(formatDateUS(i.next)) + '</span>';
+  const when = i.hasIns ? '<span class="badge" style="background:#E4F6EC; color:#177A54;" title="Dijo que ya tiene seguro. Se le vuelve a llamar cerca de su renovación por si quiere cambiar.">✅ Ya tiene seguro · ' + (i.back ? 'toca volver a llamarlo' + (i.overdueDays > 0 ? ' (hace ' + i.overdueDays + (i.overdueDays === 1 ? ' día' : ' días') + ')' : ' hoy') : 'volver a llamar el ' + lcEsc(formatDateUS(i.next))) + '</span>' : i.isNew ? '<span class="badge blue">' + (c._exclient ? 'Para llamar desde su cancelación · ' : 'Nuevo · ') + lcEsc(lcAgo(lcRegISO(c))) + '</span>' : i.overdueDays > 0 ? '<span class="badge" style="background:#FDEAEA; color:#B23A3A;">Vencida hace ' + i.overdueDays + (i.overdueDays === 1 ? ' día' : ' días') + '</span>' : i.due ? '<span class="badge" style="background:#FFF3DC; color:#8A5A00;">Para hoy</span>' : '<span class="badge gray">Para el ' + lcEsc(formatDateUS(i.next)) + '</span>';
   const last = i.last ? '<div class="sub" style="margin:2px 0 0; font-size:12.5px;">Último intento (' + lcEsc(lcAgo(toISODateLocal(new Date(i.last.created_at)))) + '): ' + lcEsc(lcSummary(i.last)) + '</div>' : '';
   const warn = (i.attempts >= 6 && !i.talked) ? ' <span class="badge" style="background:#FDEAEA; color:#B23A3A;" title="Las agencias suelen cerrar o pasar el lead a correos después de unos 6–7 intentos sin contacto">⚠ ' + i.attempts + ' intentos sin contacto</span>' : '';
   const sel = LC.sel[c.id] || { ch: [], result: null };
   const canMark = LC.tab !== 'done';
-  const marks = canMark ? '<div class="lc-marks" style="margin-top:8px;"><div class="sub" style="margin:0 0 4px; font-size:12px;">Marca lo que hiciste y toca «Listo»:</div><div class="lc-opts">' + ['llamada', 'texto'].map(k => lcChip(c.id, 'ch', k, sel.ch.includes(k))).join('') + '<span style="width:6px;"></span>' + ['no_contesto', 'buzon', 'hablamos'].map(k => lcChip(c.id, 'result', k, sel.result === k)).join('') + '</div>' +
+  const marks = canMark ? '<div class="lc-marks" style="margin-top:8px;"><div class="sub" style="margin:0 0 4px; font-size:12px;">Marca lo que hiciste y toca «Listo»:</div><div class="lc-opts">' + ['llamada', 'texto'].map(k => lcChip(c.id, 'ch', k, sel.ch.includes(k))).join('') + '<span style="width:6px;"></span>' + ['no_contesto', 'buzon', 'hablamos'].map(k => lcChip(c.id, 'result', k, sel.result === k)).join('') + '<span style="width:6px;"></span><button type="button" class="lc-opt lc-chip lc-hasins' + (sel.out === 'ya_tiene_seguro' ? ' on' : '') + '" data-c="' + c.id + '" data-g="out" data-k="ya_tiene_seguro" onclick="lcToggle(\'' + c.id + '\',\'out\',\'ya_tiene_seguro\')" title="No lo cierra: vuelve a salir para llamarlo en 4 meses (o antes de su renovación si la anotas en «Nota / más opciones»)">✅ Ya tiene seguro</button></div>' +
     '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;"><button type="button" class="btn-primary lc-done" style="width:auto; padding:8px 20px; margin:0;" onclick="lcQuickSave(\'' + c.id + '\')">✔ Listo</button><button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="lcOpen(\'' + c.id + '\')" title="Poner nota, cambiar la próxima fecha o dejar más detalle">📝 Nota / más opciones</button><button type="button" class="btn-ghost lc-nomore" style="width:auto; padding:8px 14px; color:#B23A3A;" onclick="lcNoMore(\'' + c.id + '\')" title="El cliente pidió que no lo molesten más">⛔ No molestar más</button><button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="goToClientFromUnderwriting(\'' + c.id + '\')">Ver perfil</button></div></div>'
     : '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;"><button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="lcOpen(\'' + c.id + '\')">📝 Agregar nota / otra llamada</button><button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="goToClientFromUnderwriting(\'' + c.id + '\')">Ver perfil</button></div>';
   return '<div class="lc-row" data-id="' + c.id + '" style="padding:12px 0; border-bottom:1px solid #CFE5D8;">' +
@@ -23082,6 +23209,7 @@ function lcRow(c, i){
 function lcToggle(id, g, k){
   const s = LC.sel[id] || (LC.sel[id] = { ch: [], result: null });
   if(g === 'ch'){ const n = s.ch.indexOf(k); if(n >= 0) s.ch.splice(n, 1); else s.ch.push(k); }
+  else if(g === 'out'){ s.out = s.out === k ? null : k; if(s.out && !s.result) s.result = 'hablamos'; if(s.out && !s.ch.length) s.ch.push('llamada'); }
   else s.result = s.result === k ? null : k;
   if(g === 'result' && s.result && !s.ch.length) s.ch.push('llamada');   // si marcó cómo salió y no dijo qué hizo, fue una llamada
   lcRender();
@@ -23101,11 +23229,12 @@ async function lcOpen(clientId, clientObj){
   if(!c){ lcMsg('No se encontró ese cliente.', 'error'); return; }
   if(!LC.logs[clientId]){ const l = await sb.from('lead_call_log').select('*').eq('client_id', clientId).order('created_at', { ascending: false }); if(!l.error) LC.logs[clientId] = l.data || []; }
   const logs = LC.logs[clientId] || [];
-  LC.modal = { c, isLead: c.client_status === 'lead_nuevo' || !!c._exclient, ch: ['llamada'], result: null, outcome: null, next: '', nextTouched: false, attempt: logs.length + 1, talkedBefore: logs.some(r => r.result === 'hablamos') };
+  LC.modal = { c, isLead: c.client_status === 'lead_nuevo' || !!c._exclient, ch: ['llamada'], result: null, outcome: null, next: '', nextTouched: false, attempt: lcCycleAttempt(clientId), talkedBefore: lcCycleLogs(logs).some(r => r.result === 'hablamos'), renew: '' };
   lcSuggest();
   lcDrawModal();
 }
 function lcDaysFor(attempt, result, outcome){
+  if(outcome === 'ya_tiene_seguro') return LC_HAS_INS_DAYS;
   if(outcome === 'quiere_cotizacion') return 1;
   if(outcome === 'cotizacion_enviada') return 2;
   if(outcome === 'llamar_despues') return 3;
@@ -23127,9 +23256,10 @@ function lcDrawModal(){
     '<div class="sub" style="margin:0 0 6px;">' + (c.phone ? '<a href="tel:' + tel + '" style="font-weight:700; color:#13633F;">' + lcEsc(c.phone) + '</a>' : 'Sin teléfono') + (LC.quotes[c.id] ? ' · Cotizó: ' + lcEsc(lcProductLabel(LC.quotes[c.id])) : '') + ' · ' + (c._exclient ? 'Canceló ' : 'Registrado ') + lcEsc(formatDateUS(lcRegISO(c))) + ' · Intento #' + m.attempt + '</div>' + hint +
     '<div class="lc-sec">¿Qué hiciste? <span class="sub">(puedes marcar varias)</span></div><div class="lc-opts">' + Object.keys(LC_CH).map(k => lcOpt('ch', k, LC_CH[k][0], LC_CH[k][1], m.ch.includes(k))).join('') + '</div>' +
     '<div class="lc-sec">¿Cómo salió? <span class="sub">(opcional)</span></div><div class="lc-opts">' + Object.keys(LC_RES).map(k => lcOpt('result', k, LC_RES[k][0], LC_RES[k][1], m.result === k)).join('') + '</div>' +
-    '<div class="lc-sec">¿En qué quedó? <span class="sub">(opcional)</span></div><div class="lc-opts">' + Object.keys(LC_OUT).filter(k => m.isLead || LC_OUT[k][2] !== 'close').map(k => lcOpt('outcome', k, LC_OUT[k][0], LC_OUT[k][1], m.outcome === k, LC_OUT[k][2])).join('') + '</div>' +
+    '<div class="lc-sec">¿En qué quedó? <span class="sub">(opcional)</span></div><div class="lc-opts">' + Object.keys(LC_OUT).filter(k => m.isLead || (LC_OUT[k][2] !== 'close' && k !== 'ya_tiene_seguro')).map(k => lcOpt('outcome', k, LC_OUT[k][0], LC_OUT[k][1], m.outcome === k, LC_OUT[k][2])).join('') + '</div>' +
     (closing ? '<div class="msg error" style="display:block; margin-top:8px;">Al guardar, este lead sale de «Leads en proceso» y deja de recibir los correos automáticos.</div>' : '') +
-    (closing ? '' : '<div class="lc-sec">Próxima llamada <span class="sub">(se sugiere según los intentos; puedes cambiarla)</span></div><div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;"><input type="text" id="lc-next" value="' + lcEsc(m.next) + '" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" style="width:140px;" oninput="maskDateInput(this); lcNextTyped(this.value)">' + [[1, 'Mañana'], [2, 'En 2 días'], [3, 'En 3 días'], [7, 'En 1 semana'], [14, 'En 2 semanas']].map(a => '<button type="button" class="tr-pill" onclick="lcQuickNext(' + a[0] + ')">' + a[1] + '</button>').join('') + '</div>') +
+    (m.outcome === 'ya_tiene_seguro' ? '<div class="lc-sec">¿Cuándo le renueva su póliza? <span class="sub">(opcional — pregúntaselo: así lo llamas ' + LC_RENEW_BEFORE + ' días antes, que es cuando puede cambiarse)</span></div><input type="text" id="lc-renew" value="' + lcEsc(m.renew || '') + '" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" style="width:140px;" oninput="maskDateInput(this); lcRenewTyped(this.value)">' : '') +
+    (closing ? '' : '<div class="lc-sec">Próxima llamada <span class="sub">(se sugiere según los intentos; puedes cambiarla)</span></div><div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;"><input type="text" id="lc-next" value="' + lcEsc(m.next) + '" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" style="width:140px;" oninput="maskDateInput(this); lcNextTyped(this.value)">' + (m.outcome === 'ya_tiene_seguro' ? [[90, 'En 3 meses'], [120, 'En 4 meses'], [180, 'En 6 meses']] : [[1, 'Mañana'], [2, 'En 2 días'], [3, 'En 3 días'], [7, 'En 1 semana'], [14, 'En 2 semanas']]).map(a => '<button type="button" class="tr-pill" onclick="lcQuickNext(' + a[0] + ')">' + a[1] + '</button>').join('') + '</div>') +
     '<div class="lc-sec">Nota <span class="sub">(opcional)</span></div><textarea id="lc-note" rows="3" style="width:100%; padding:10px; border:1.5px solid var(--line); border-radius:10px; font-family:inherit;" placeholder="Ej. Dijo que lo piensa; pidió que lo llame el viernes por la tarde…"></textarea>' +
     '<div id="lc-err" class="msg error" style="display:none; margin-top:8px;"></div>' + hist +
     '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;"><button type="button" class="btn-ghost" style="width:auto; padding:9px 18px;" onclick="lcCloseModal()">Cancelar</button><button type="button" class="btn-primary" id="lc-save" style="width:auto; padding:9px 22px; margin:0;" onclick="lcSave()">Guardar</button></div></div>';
@@ -23141,8 +23271,16 @@ function lcPick(group, key){
   const m = LC.modal; if(!m) return;
   if(group === 'ch'){ const i = m.ch.indexOf(key); if(i >= 0) m.ch.splice(i, 1); else m.ch.push(key); }
   else m[group] = m[group] === key ? null : key;
-  if(group === 'outcome' && m.outcome === 'quiere_cotizacion' && !m.result) m.result = 'hablamos';
+  if(group === 'outcome' && (m.outcome === 'quiere_cotizacion' || m.outcome === 'ya_tiene_seguro') && !m.result) m.result = 'hablamos';
+  if(group === 'outcome') m.nextTouched = false;   // al cambiar en qué quedó, la fecha sugerida se recalcula
   lcSuggest(); lcDrawModal();
+}
+// Con la fecha de renovación, la próxima llamada queda LC_RENEW_BEFORE días antes (nunca antes de mañana).
+function lcRenewTyped(v){
+  const m = LC.modal; if(!m) return; m.renew = v;
+  const iso = mmddyyyyToISO(v); if(!iso) return;
+  let next = lcAddDays(iso, -LC_RENEW_BEFORE); const tomorrow = lcAddDays(lcToday(), 1); if(next < tomorrow) next = tomorrow;
+  m.next = isoToMMDDYYYYDisplay(next); m.nextTouched = true; const i = document.getElementById('lc-next'); if(i) i.value = m.next;
 }
 function lcNextTyped(v){ if(LC.modal){ LC.modal.next = v; LC.modal.nextTouched = true; } }
 function lcQuickNext(n){ if(!LC.modal) return; LC.modal.next = isoToMMDDYYYYDisplay(lcAddDays(lcToday(), n)); LC.modal.nextTouched = true; const i = document.getElementById('lc-next'); if(i) i.value = LC.modal.next; }
@@ -23168,6 +23306,11 @@ async function lcSave(){
   const m = LC.modal; if(!m || LC.busy) return;
   const note = (document.getElementById('lc-note') || { value: '' }).value.trim(); m.note = note;
   const closing = !!(m.isLead && m.outcome && LC_OUT[m.outcome][2] === 'close');
+  if(m.outcome === 'ya_tiene_seguro'){
+    const rv = (document.getElementById('lc-renew') || { value: '' }).value.trim();
+    if(rv){ const riso = mmddyyyyToISO(rv); if(!riso){ lcModalErr('La fecha de renovación debe ser MM/DD/AAAA.'); return; } const tag = 'Renueva el ' + formatDateUS(riso) + '.'; if(note.indexOf(tag) < 0) m.note = (tag + ' ' + note).trim(); }
+  }
+  const noteFinal = m.note || note;
   if(!m.ch.length && !note && !m.outcome){ lcModalErr('Marca qué hiciste (llamé, mensaje de texto…), en qué quedó, o escribe una nota.'); return; }
   let nextISO = null;
   if(!closing){
@@ -23178,10 +23321,10 @@ async function lcSave(){
   }
   LC.busy = true; const btn = document.getElementById('lc-save'); if(btn){ btn.disabled = true; btn.textContent = 'Guardando…'; }
   try {
-    await lcInsertLog(m.c, { ch: m.ch, result: m.result, outcome: m.outcome, note, next: nextISO, attempt: m.attempt, closing });
+    await lcInsertLog(m.c, { ch: m.ch, result: m.result, outcome: m.outcome, note: noteFinal, next: nextISO, attempt: m.attempt, closing });
     const name = m.c.full_name; lcCloseModal(); delete LC.sel[m.c.id];
     lcRender(); lcProfileRender();
-    lcMsg('Guardado: ' + name + (closing ? ' — el lead se cerró y sale de la lista.' : '. Próxima llamada: ' + formatDateUS(nextISO) + '.'), 'success');
+    lcMsg('Guardado: ' + name + (closing ? ' — el lead se cerró y sale de la lista.' : (m.outcome === 'ya_tiene_seguro' ? ' ya tiene seguro. No te vuelve a salir hasta el ' : '. Próxima llamada: ') + formatDateUS(nextISO) + '.'), 'success');
   } catch(e){
     lcModalErr('No se pudo guardar: ' + ((e && e.message) || e));
     if(btn){ btn.disabled = false; btn.textContent = 'Guardar'; }
@@ -23192,13 +23335,15 @@ async function lcSave(){
 async function lcQuickSave(id){
   if(LC.busy) return; const c = lcLeadById(id); if(!c) return;
   const s = LC.sel[id] || { ch: [], result: null };
-  if(!s.ch.length && !s.result){ lcMsg('Primero marca lo que hiciste (llamé, mensaje de texto…) y luego toca «Listo».', 'error'); return; }
+  if(!s.ch.length && !s.result && !s.out){ lcMsg('Primero marca lo que hiciste (llamé, mensaje de texto…) y luego toca «Listo».', 'error'); return; }
   LC.busy = true;
   try {
-    const attempt = (LC.logs[id] || []).length + 1, nextISO = lcAddDays(lcToday(), lcDaysFor(attempt, s.result, null));
-    await lcInsertLog(c, { ch: s.ch, result: s.result, note: null, next: nextISO, attempt, closing: false });
+    const attempt = lcCycleAttempt(id), nextISO = lcAddDays(lcToday(), lcDaysFor(attempt, s.result, s.out || null));
+    await lcInsertLog(c, { ch: s.ch, result: s.result, outcome: s.out || null, note: null, next: nextISO, attempt, closing: false });
     delete LC.sel[id]; lcRender(); lcProfileRender();
-    lcMsg('Listo: ' + c.full_name + '. Próxima llamada: ' + formatDateUS(nextISO) + ' (si quieres otra fecha o una nota, toca «Nota / más opciones» en «Ya hechas hoy»).', 'success');
+    lcMsg(s.out === 'ya_tiene_seguro'
+      ? c.full_name + ' ya tiene seguro: no te vuelve a salir hasta el ' + formatDateUS(nextISO) + '. Si sabes cuándo le renueva, ponlo en «Nota / más opciones» (en «Ya hechas hoy») y se ajusta la fecha.'
+      : 'Listo: ' + c.full_name + '. Próxima llamada: ' + formatDateUS(nextISO) + ' (si quieres otra fecha o una nota, toca «Nota / más opciones» en «Ya hechas hoy»).', 'success');
   } catch(e){ lcMsg('No se pudo guardar: ' + ((e && e.message) || e), 'error'); }
   LC.busy = false;
 }
@@ -26085,7 +26230,7 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
 
   // Los recibos (pago asistido, reinstalación) y el documento del endorsement son OBLIGATORIOS: no se aprueban sin el archivo.
   function isMandatoryReceiptItem(item){ return /^Subir el (recibo|documento de endorsement|formulario de cancelación|comprobante de cancelación)/i.test((item && item.label) || ''); }
-  function isMultiFileItem(item){ return /^Subir el (formulario|comprobante) de cancelación/i.test((item && item.label) || ''); }
+  function isMultiFileItem(item){ return /^Subir el ((formulario|comprobante) de cancelación|recibo del pago asistido|recibo del pago de reinstalación)/i.test((item && item.label) || ''); }
   async function approveRequirement(id){
     const { data: reqChk } = await sb.from('client_requirements').select('*').eq('id', id).single();
     if(reqChk){
