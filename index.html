@@ -1483,6 +1483,30 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       </div>
     </div>
 
+    <div id="secOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(13,20,36,0.6); z-index:1000; align-items:center; justify-content:center; overflow-y:auto;">
+      <div style="background:#fff; border-radius:14px; padding:26px; max-width:440px; width:92%; margin:20px 0;">
+        <p style="font-weight:800; font-size:17px; margin:0 0 4px; color:var(--navy);" id="sec-title">🔒 Dato protegido</p>
+        <p class="sub" style="margin:0 0 14px;">Se guarda cifrado. Lo pueden ver solo las administradoras y el agente del cliente; Atención al cliente nunca lo ve. Cada vez que alguien lo abre queda registrado.</p>
+        <div class="msg" id="sec-msg"></div>
+        <div id="sec-ssn-fields">
+          <div class="form-row"><label>Número de Seguro Social (9 dígitos)</label>
+            <input type="text" id="sec-ssn" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="123-45-6789" oninput="secMaskSsn(this)" data-i18n-skip-placeholder></div>
+        </div>
+        <div id="sec-bank-fields">
+          <div class="form-row"><label>Número de ruta (routing, 9 dígitos)</label><input type="text" id="sec-routing" inputmode="numeric" autocomplete="off" maxlength="9"></div>
+          <div class="form-row"><label>Número de cuenta</label><input type="text" id="sec-account" inputmode="numeric" autocomplete="off" maxlength="17"></div>
+          <div class="form-row"><label>Repite el número de cuenta</label><input type="text" id="sec-account2" inputmode="numeric" autocomplete="off" maxlength="17" onpaste="return false;"></div>
+          <div class="form-row"><label>Tipo de cuenta</label><select id="sec-type"><option value="checking">Checking (corriente)</option><option value="savings">Savings (ahorros)</option></select></div>
+          <div class="form-row"><label>Banco <span class="sub" style="font-weight:400;">(opcional)</span></label><input type="text" id="sec-bankname" maxlength="80" placeholder="Ej: Chase, Wells Fargo"></div>
+          <div class="form-row"><label>Titular de la cuenta <span class="sub" style="font-weight:400;">(si no es el cliente)</span></label><input type="text" id="sec-holder" maxlength="120"></div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" style="width:auto; padding:11px 20px;" onclick="secSave()">Guardar</button>
+          <button type="button" class="btn-ghost" style="width:auto; padding:10px 18px;" onclick="secClose()">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
     <div id="lateOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(13,20,36,0.6); z-index:999; align-items:center; justify-content:center; overflow-y:auto;">
       <div style="background:#fff; border-radius:14px; padding:26px; max-width:460px; width:92%; margin:20px 0;">
         <input type="hidden" id="lt-policy"><input type="hidden" id="lt-cycle"><input type="hidden" id="lt-mode">
@@ -2793,6 +2817,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
               <div class="profile-field profile-field-compact"><div class="label">Teléfono secundario</div><div class="num" id="cd-view-telefono2">—</div></div>
               <div class="profile-field profile-field-compact vsx-pc-only"><div class="label">Licencia de conducir</div><div class="num" id="cd-view-licencia">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Fecha de nacimiento</div><div class="num" id="cd-view-nacimiento">—</div></div>
+              <div class="profile-field profile-field-compact" id="cd-sec-ssn-box"><div class="label">Seguro Social <span title="Dato protegido y cifrado" style="font-size:11px;">🔒</span></div><div class="num" id="cd-sec-ssn" style="font-family:ui-monospace,Menlo,monospace; letter-spacing:1px;">—</div><div id="cd-sec-ssn-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>
+              <div class="profile-field profile-field-compact" id="cd-sec-bank-box"><div class="label">Cuenta de banco <span title="Dato protegido y cifrado" style="font-size:11px;">🔒</span></div><div class="num" id="cd-sec-bank" style="font-family:ui-monospace,Menlo,monospace;">—</div><div id="cd-sec-bank-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>
               <div class="profile-field profile-field-compact"><div class="label">Sexo / Estado civil</div><div class="num" id="cd-view-sexocivil">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Idioma preferido (idioma de sus correos)</div><div class="num" id="cd-view-idioma">—</div><div id="cd-idioma-toggle" style="display:flex; gap:6px; margin-top:6px;"><button type="button" class="tr-pill" data-l="es" onclick="cdSetIdioma('es')">Español</button><button type="button" class="tr-pill" data-l="en" onclick="cdSetIdioma('en')">English</button></div><div class="sub" id="cd-idioma-hint" style="margin:4px 0 0; font-size:12px;">Los correos le llegan en este idioma.</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Dirección residencial</div><div class="num" id="cd-view-direccion">—</div></div>
@@ -7232,6 +7258,84 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     });
   }
 
+  // ===================== DATOS PROTEGIDOS (Seguro Social y cuenta de banco) =====================
+  // Todo pasa por funciones de la base de datos (migracion_datos_protegidos.sql): el CRM nunca lee la tabla.
+  // Atención al cliente recibe solo «tiene / no tiene»; el agente del cliente y las administradoras pueden verlo
+  // (cada vez queda registrado). Al ver el dato completo se tapa solo a los 30 segundos.
+  let SEC = { clientId: null, st: null, kind: null, timers: {} };
+  function secEsc(x){ return String(x == null ? '' : x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+  function secBtn(label, fn, color){ return '<button type="button" class="btn-ghost" style="width:auto; padding:3px 10px; font-size:12px;' + (color ? ' color:' + color + '; border-color:' + color + '55;' : '') + '" onclick="' + fn + '">' + label + '</button>'; }
+  async function secLoad(clientId){
+    SEC.clientId = clientId; SEC.st = null;
+    Object.values(SEC.timers).forEach(t => clearTimeout(t)); SEC.timers = {};
+    const ssnEl = document.getElementById('cd-sec-ssn'); if(!ssnEl) return;
+    ['ssn', 'bank'].forEach(k => { document.getElementById('cd-sec-' + k).textContent = '…'; document.getElementById('cd-sec-' + k + '-act').innerHTML = ''; });
+    const { data, error } = await sb.rpc('secure_status', { p_client: clientId });
+    if(SEC.clientId !== clientId) return;
+    if(error){
+      ['ssn', 'bank'].forEach(k => { document.getElementById('cd-sec-' + k).textContent = '—'; });
+      if(/secure_status|function/.test(error.message || '') && isAdminUser()) document.getElementById('cd-sec-ssn-act').innerHTML = '<span class="sub" style="font-size:11.5px; color:#C23B3B;">Falta correr migracion_datos_protegidos.sql</span>';
+      return;
+    }
+    SEC.st = data || { can_see: false, data: {} }; secRender('ssn'); secRender('bank');
+  }
+  function secRender(kind){
+    const st = SEC.st || { can_see: false, data: {} }, d = (st.data || {})[kind], el = document.getElementById('cd-sec-' + kind), act = document.getElementById('cd-sec-' + kind + '-act');
+    if(!el) return;
+    if(!d || !d.has){ el.textContent = '—'; act.innerHTML = st.can_see ? secBtn('+ Agregar', "secOpen('" + kind + "')") : ''; return; }
+    if(!st.can_see){ el.textContent = kind === 'ssn' ? '***-**-****' : '**********'; act.innerHTML = '<span class="sub" style="font-size:11.5px;">Protegido</span>'; return; }
+    el.textContent = kind === 'ssn' ? '***-**-' + d.last4 : 'Cuenta ****' + d.last4;
+    act.innerHTML = secBtn('👁 Ver', "secReveal('" + kind + "')") + secBtn('Cambiar', "secOpen('" + kind + "')") + secBtn('Borrar', "secDelete('" + kind + "')", '#B42C2C');
+  }
+  async function secReveal(kind){
+    const id = SEC.clientId; const { data, error } = await sb.rpc('secure_reveal', { p_client: id, p_kind: kind });
+    if(error || !data || data.error){ alert((data && data.error) || ('No se pudo abrir: ' + (error ? error.message : 'sin dato'))); return; }
+    if(SEC.clientId !== id) return;
+    const el = document.getElementById('cd-sec-' + kind);
+    el.textContent = kind === 'ssn'
+      ? String(data.ssn).replace(/^(\d{3})(\d{2})(\d{4})$/, '$1-$2-$3')
+      : 'Ruta ' + data.routing + ' · Cuenta ' + data.account + ' · ' + (data.type === 'savings' ? 'Savings' : 'Checking') + (data.bank ? ' · ' + data.bank : '') + (data.holder ? ' · Titular: ' + data.holder : '');
+    document.getElementById('cd-sec-' + kind + '-act').innerHTML = secBtn('Tapar', "secRender('" + kind + "')") + '<span class="sub" style="font-size:11.5px; align-self:center;">Se tapa solo en 30 s</span>';
+    clearTimeout(SEC.timers[kind]); SEC.timers[kind] = setTimeout(() => secRender(kind), 30000);
+  }
+  function secMaskSsn(inp){ const d = inp.value.replace(/\D/g, '').slice(0, 9); inp.value = d.length > 5 ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; }
+  function secOpen(kind){
+    SEC.kind = kind;
+    document.getElementById('sec-title').textContent = kind === 'ssn' ? '🔒 Número de Seguro Social' : '🔒 Cuenta de banco del cliente';
+    document.getElementById('sec-ssn-fields').style.display = kind === 'ssn' ? 'block' : 'none';
+    document.getElementById('sec-bank-fields').style.display = kind === 'bank' ? 'block' : 'none';
+    ['sec-ssn', 'sec-routing', 'sec-account', 'sec-account2', 'sec-bankname', 'sec-holder'].forEach(i => { document.getElementById(i).value = ''; });
+    document.getElementById('sec-type').value = 'checking';
+    const m = document.getElementById('sec-msg'); m.className = 'msg'; m.textContent = '';
+    document.getElementById('secOverlay').style.display = 'flex';
+  }
+  function secClose(){ ['sec-ssn', 'sec-routing', 'sec-account', 'sec-account2'].forEach(i => { document.getElementById(i).value = ''; }); document.getElementById('secOverlay').style.display = 'none'; }
+  function secAbaOk(r){ if(!/^\d{9}$/.test(r)) return false; const d = r.split('').map(Number); return (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 === 0; }
+  async function secSave(){
+    const kind = SEC.kind; let p;
+    if(kind === 'ssn'){
+      const ssn = document.getElementById('sec-ssn').value.replace(/\D/g, '');
+      if(ssn.length !== 9){ showMsg('sec-msg', 'error', 'El Seguro Social debe tener 9 dígitos.'); return; }
+      p = { ssn };
+    } else {
+      const routing = document.getElementById('sec-routing').value.replace(/\D/g, ''), account = document.getElementById('sec-account').value.replace(/\D/g, ''), account2 = document.getElementById('sec-account2').value.replace(/\D/g, '');
+      if(!secAbaOk(routing)){ showMsg('sec-msg', 'error', 'El número de ruta no es válido (son 9 dígitos y tiene un dígito de verificación). Revísalo con el cliente.'); return; }
+      if(!/^\d{4,17}$/.test(account)){ showMsg('sec-msg', 'error', 'El número de cuenta debe tener entre 4 y 17 dígitos.'); return; }
+      if(account !== account2){ showMsg('sec-msg', 'error', 'Los dos números de cuenta no coinciden. Escríbelo otra vez.'); return; }
+      p = { routing, account, type: document.getElementById('sec-type').value, bank: document.getElementById('sec-bankname').value.trim(), holder: document.getElementById('sec-holder').value.trim() };
+    }
+    const { data, error } = await sb.rpc('secure_save', { p_client: SEC.clientId, p_kind: kind, p });
+    if(error || (data && data.error)){ showMsg('sec-msg', 'error', (data && data.error) || ((error.message || '').replace(/^.*?: /, '')) + (/secure_save|function/.test(error ? error.message : '') ? ' — falta correr migracion_datos_protegidos.sql' : '')); return; }
+    secClose(); await secLoad(SEC.clientId);
+  }
+  async function secDelete(kind){
+    if(!confirm(kind === 'ssn' ? '¿Borrar el número de Seguro Social de este cliente?' : '¿Borrar la cuenta de banco de este cliente?')) return;
+    const { error } = await sb.rpc('secure_delete', { p_client: SEC.clientId, p_kind: kind });
+    if(error){ alert('No se pudo borrar: ' + error.message); return; }
+    await secLoad(SEC.clientId);
+  }
+  // =================== FIN DATOS PROTEGIDOS ===================
+
   function renderClientsList(){
     const rawTerm = (document.getElementById('clientSearch')?.value || '').trim();
     const term = rawTerm.toLowerCase();
@@ -8419,6 +8523,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.getElementById('cd-view-telefono2').textContent = c.secondary_phone || '—';
     document.getElementById('cd-view-licencia').textContent = c.drivers_license_number ? (c.drivers_license_number + (c.drivers_license_state ? ' (' + c.drivers_license_state + ')' : '')) : '—';
     document.getElementById('cd-view-nacimiento').textContent = formatDateUS(c.date_of_birth) || '—';
+    secLoad(c.id);
     document.getElementById('cd-view-sexocivil').textContent = [c.sex, c.marital_status].filter(Boolean).join(' / ') || '—';
     document.getElementById('cd-view-idioma').textContent = (c.preferred_language === 'en' ? 'Inglés' : 'Español') + (c.email_opt_out ? ' · baja de correos' : '');
     if(typeof cdIdiomaPaint === 'function') cdIdiomaPaint(c);
