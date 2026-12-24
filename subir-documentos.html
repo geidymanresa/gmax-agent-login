@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Subir documentos — GMAX All Insurance</title>
+<style>
+  :root{ --navy:#0B2D6E; --gold:#EFAF3E; --line:#D9DEE8; --slate:#475569; --ok:#177A54; --bad:#B42C2C; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:'Inter','Segoe UI',system-ui,sans-serif; background:#F4F6FB; color:#1E293B; }
+  header{ background:var(--navy); color:#fff; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  header b{ font-size:17px; } header .lang button{ background:transparent; border:1.5px solid rgba(255,255,255,.6); color:#fff; border-radius:999px; padding:5px 12px; font-weight:700; cursor:pointer; }
+  main{ max-width:520px; margin:0 auto; padding:20px 16px 40px; }
+  .card{ background:#fff; border-radius:16px; padding:20px; box-shadow:0 2px 12px rgba(11,45,110,.08); margin-bottom:16px; }
+  h1{ font-size:21px; margin:0 0 6px; color:var(--navy); }
+  p{ line-height:1.5; margin:6px 0; } .sub{ color:var(--slate); font-size:14px; }
+  label{ display:block; font-weight:700; margin:14px 0 6px; }
+  select{ width:100%; padding:12px; border:1.5px solid var(--line); border-radius:10px; font:inherit; font-size:16px; background:#fff; }
+  .btns{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .btn{ flex:1; min-width:140px; padding:14px; border-radius:12px; border:0; font:inherit; font-weight:800; font-size:16px; cursor:pointer; }
+  .btn.main{ background:var(--navy); color:#fff; } .btn.alt{ background:#EEF2FA; color:var(--navy); border:1.5px solid #C9D4EA; }
+  .btn:disabled{ opacity:.5; cursor:not-allowed; }
+  .msg{ display:none; margin-top:14px; padding:12px 14px; border-radius:10px; font-weight:600; }
+  .msg.ok{ display:block; background:#E4F6EC; color:var(--ok); } .msg.bad{ display:block; background:#FBE3E3; color:var(--bad); } .msg.info{ display:block; background:#EEF2FA; color:var(--navy); }
+  .lock{ display:flex; gap:10px; align-items:flex-start; background:#F8FAFF; border:1px solid #DCE4F5; border-radius:12px; padding:12px; font-size:13.5px; color:var(--slate); }
+  ul.done{ padding-left:20px; margin:8px 0 0; } ul.done li{ margin:4px 0; color:var(--ok); font-weight:600; }
+  .bar{ height:8px; background:#E5EAF3; border-radius:99px; overflow:hidden; margin-top:12px; display:none; } .bar i{ display:block; height:100%; width:0; background:var(--gold); transition:width .2s; }
+  input[type=file]{ display:none; }
+</style>
+</head>
+<body>
+<header><b>GMAX All Insurance</b><span class="lang"><button type="button" id="langBtn" onclick="toggleLang()">English</button></span></header>
+<main>
+  <div class="card" id="loading"><p class="sub" data-es="Cargando…" data-en="Loading…">Cargando…</p></div>
+  <div class="card" id="bad" style="display:none;"><h1 data-es="No se puede usar este enlace" data-en="This link can't be used">No se puede usar este enlace</h1><p id="badText"></p></div>
+  <div id="app" style="display:none;">
+    <div class="card">
+      <h1 id="hello"></h1>
+      <p data-es="Aquí puedes subir de forma segura los documentos que te pidió tu agente." data-en="Here you can securely upload the documents your agent asked for.">Aquí puedes subir de forma segura los documentos que te pidió tu agente.</p>
+      <p class="sub" id="noteLine" style="display:none;"></p>
+      <div class="lock"><span>🔒</span><span data-es="Tus documentos se guardan cifrados y solo los puede ver tu agente con licencia. Nadie más tiene acceso. Después de subirlos, ni siquiera tú los puedes ver desde este enlace." data-en="Your documents are stored encrypted and only your licensed agent can see them. No one else has access. Once uploaded, they can't be viewed from this link, not even by you.">Tus documentos se guardan cifrados y solo los puede ver tu agente con licencia. Nadie más tiene acceso. Después de subirlos, ni siquiera tú los puedes ver desde este enlace.</span></div>
+    </div>
+    <div class="card">
+      <label for="cat" data-es="¿Qué documento vas a subir?" data-en="Which document are you uploading?">¿Qué documento vas a subir?</label>
+      <select id="cat"></select>
+      <div class="btns">
+        <button type="button" class="btn main" id="btnCam" onclick="pick('cam')" data-es="📷 Tomar foto" data-en="📷 Take a photo">📷 Tomar foto</button>
+        <button type="button" class="btn alt" id="btnFile" onclick="pick('file')" data-es="📎 Elegir archivo" data-en="📎 Choose a file">📎 Elegir archivo</button>
+      </div>
+      <input type="file" id="fCam" accept="image/*" capture="environment" onchange="send(this)">
+      <input type="file" id="fFile" accept="image/*,application/pdf" onchange="send(this)">
+      <p class="sub" data-es="Fotos (JPG, PNG, HEIC) o PDF, hasta 15 MB. Que se vea completo y sin reflejos." data-en="Photos (JPG, PNG, HEIC) or PDF, up to 15 MB. Make sure the whole document is visible and clear.">Fotos (JPG, PNG, HEIC) o PDF, hasta 15 MB. Que se vea completo y sin reflejos.</p>
+      <div class="bar" id="bar"><i id="barFill"></i></div>
+      <div class="msg" id="msg"></div>
+      <ul class="done" id="done"></ul>
+      <p class="sub" id="remaining"></p>
+    </div>
+  </div>
+</main>
+<script>
+const FN = 'https://gghsnbnnqkgcqriipgdz.supabase.co/functions/v1/sensitive-upload';
+const APIKEY = 'sb_publishable_phuifGp9qibdkiEoG3V-FA_6TmtFJCC';
+const CAT_EN = { 'Foto del Seguro Social': 'Social Security card photo', 'Carta del ITIN': 'ITIN letter', 'Documento migratorio': 'Immigration document', 'Pasaporte': 'Passport', 'Identificación (ID / licencia)': 'ID / driver license', 'Talón de cheque / cheque anulado': 'Pay stub / voided check', 'Estado de cuenta del banco': 'Bank statement', 'Prueba de ingresos': 'Proof of income', 'Otro documento': 'Other document' };
+let LANG = (navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en';
+let INFO = null, BUSY = false;
+const token = new URLSearchParams(location.search).get('t') || '';
+try{ history.replaceState(null, '', location.pathname + '?t=' + encodeURIComponent(token)); }catch(e){}
+function t(es, en){ return LANG === 'en' ? en : es; }
+function paint(){
+  document.documentElement.lang = LANG;
+  document.getElementById('langBtn').textContent = LANG === 'en' ? 'Español' : 'English';
+  document.querySelectorAll('[data-es]').forEach(el => { el.textContent = el.getAttribute('data-' + LANG); });
+  if(INFO){
+    document.getElementById('hello').textContent = INFO.first_name ? t('Hola, ' + INFO.first_name, 'Hi, ' + INFO.first_name) : t('Hola', 'Hello');
+    const sel = document.getElementById('cat'), cur = sel.value;
+    sel.innerHTML = '<option value="">' + t('— Elige uno —', '— Choose one —') + '</option>' + INFO.categories.map(c => '<option value="' + c.replace(/"/g, '&quot;') + '">' + (LANG === 'en' ? (CAT_EN[c] || c) : c) + '</option>').join('');
+    sel.value = cur;
+    const nl = document.getElementById('noteLine'); if(INFO.note){ nl.style.display = 'block'; nl.textContent = t('Tu agente te pidió: ', 'Your agent asked for: ') + INFO.note; } else nl.style.display = 'none';
+    paintRemaining();
+  }
+}
+function toggleLang(){ LANG = LANG === 'es' ? 'en' : 'es'; paint(); }
+function paintRemaining(){
+  const n = INFO.remaining; document.getElementById('remaining').textContent = n > 0 ? t('Puedes subir ' + n + ' archivo(s) más con este enlace.', 'You can upload ' + n + ' more file(s) with this link.') : t('Ya usaste todos los archivos de este enlace.', 'You have used all the uploads for this link.');
+  document.getElementById('btnCam').disabled = document.getElementById('btnFile').disabled = n <= 0 || BUSY;
+}
+function msg(kind, text){ const m = document.getElementById('msg'); m.className = 'msg ' + kind; m.textContent = text; }
+function show(id){ ['loading', 'bad', 'app'].forEach(x => { document.getElementById(x).style.display = x === id ? 'block' : 'none'; }); }
+function pick(which){
+  if(!document.getElementById('cat').value){ msg('bad', t('Primero elige qué documento vas a subir.', 'First choose which document you are uploading.')); return; }
+  document.getElementById(which === 'cam' ? 'fCam' : 'fFile').click();
+}
+function send(input){
+  const f = input.files && input.files[0]; input.value = ''; if(!f || BUSY) return;
+  if(f.size > 15 * 1024 * 1024){ msg('bad', t('El archivo pesa más de 15 MB.', 'The file is larger than 15 MB.')); return; }
+  const cat = document.getElementById('cat').value;
+  const fd = new FormData(); fd.append('t', token); fd.append('category', cat); fd.append('file', f, f.name || 'documento');
+  BUSY = true; paintRemaining(); msg('info', t('Subiendo… no cierres esta página.', 'Uploading… do not close this page.'));
+  const bar = document.getElementById('bar'), fill = document.getElementById('barFill'); bar.style.display = 'block'; fill.style.width = '0';
+  const x = new XMLHttpRequest(); x.open('POST', FN); x.setRequestHeader('apikey', APIKEY);
+  x.upload.onprogress = e => { if(e.lengthComputable) fill.style.width = Math.round(e.loaded / e.total * 100) + '%'; };
+  x.onload = () => {
+    BUSY = false; bar.style.display = 'none'; let r = {}; try{ r = JSON.parse(x.responseText); }catch(e){}
+    if(x.status === 200 && r.ok){
+      INFO.remaining = r.remaining; msg('ok', t('¡Listo! Tu documento llegó a tu agente.', 'Done! Your document was sent to your agent.'));
+      const li = document.createElement('li'); li.textContent = '✓ ' + (LANG === 'en' ? (CAT_EN[cat] || cat) : cat); document.getElementById('done').appendChild(li);
+    } else msg('bad', r.error || t('No se pudo subir. Intenta otra vez.', 'Upload failed. Please try again.'));
+    paintRemaining();
+  };
+  x.onerror = () => { BUSY = false; bar.style.display = 'none'; msg('bad', t('Sin conexión. Revisa tu internet e intenta otra vez.', 'No connection. Check your internet and try again.')); paintRemaining(); };
+  x.send(fd);
+}
+async function start(){
+  paint();
+  if(!/^[0-9a-f]{64}$/.test(token)){ document.getElementById('badText').textContent = t('El enlace está incompleto. Ábrelo otra vez desde el mensaje de tu agente.', 'The link is incomplete. Open it again from your agent\'s message.'); show('bad'); return; }
+  try{
+    const r = await fetch(FN + '?t=' + encodeURIComponent(token), { headers: { apikey: APIKEY } }); const j = await r.json();
+    if(!r.ok || j.error){ document.getElementById('badText').textContent = j.error || t('Pídele uno nuevo a tu agente.', 'Ask your agent for a new one.'); show('bad'); return; }
+    INFO = j; show('app'); paint();
+  }catch(e){ document.getElementById('badText').textContent = t('Sin conexión. Revisa tu internet y vuelve a abrir el enlace.', 'No connection. Check your internet and open the link again.'); show('bad'); }
+}
+start();
+</script>
+</body>
+</html>

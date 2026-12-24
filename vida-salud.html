@@ -625,11 +625,14 @@ const VS_STAGES = [
   ['activa', 'Activa', '#13633F'], ['cancelada', 'Cancelada', '#9B2222'], ['perdida', 'No compró', '#6B7280']
 ];
 const VS_OPEN = ['lead', 'datos', 'cotizado', 'solicitud', 'aprobada', 'entrega', 'pendientes'];
+// Documentos DE LA PÓLIZA (lo que manda la aseguradora): van en su propia sección, separados de los documentos del cliente.
+const VS_POLICY_DOCS = ['Póliza emitida', 'Ilustración de la póliza', 'Recibo de entrega (delivery)', 'Tarjeta del seguro', 'Tarjeta del plan', 'Cambio o enmienda', 'Carta de la aseguradora', 'Otro de la póliza'];
+function vsIsPolicyDoc(d){ return VS_POLICY_DOCS.includes(d.category); }
 const VS_DOCS = {
-  aca: ['Identificación (ID / licencia)', 'Prueba de ingresos', 'Prueba de estatus migratorio / ciudadanía', 'Carta / aviso del Mercado', 'Tarjeta del seguro', 'Otro'],
-  vida: ['Identificación (ID / licencia)', 'Solicitud firmada', 'Examen médico / underwriting', 'Designación de beneficiarios', 'Póliza emitida', 'Otro'],
-  suplementario: ['Identificación (ID / licencia)', 'Solicitud firmada', 'Tarjeta del seguro', 'Otro'],
-  medicare: ['Identificación (ID / licencia)', 'Tarjeta de Medicare', 'Formulario de alcance de cita (SOA)', 'Solicitud firmada', 'Tarjeta del plan', 'Otro']
+  aca: ['Identificación (ID / licencia)', 'Prueba de ingresos', 'Prueba de estatus migratorio / ciudadanía', 'Carta / aviso del Mercado', 'Otro'],
+  vida: ['Identificación (ID / licencia)', 'Solicitud firmada', 'Examen médico / underwriting', 'Designación de beneficiarios', 'Otro'],
+  suplementario: ['Identificación (ID / licencia)', 'Solicitud firmada', 'Otro'],
+  medicare: ['Identificación (ID / licencia)', 'Tarjeta de Medicare', 'Formulario de alcance de cita (SOA)', 'Solicitud firmada', 'Otro']
 };
 // Documentos que normalmente hacen falta (se marcan ✓ cuando hay uno subido con esa categoría).
 const VS_REQUIRED = {
@@ -3014,6 +3017,7 @@ function vsPaintDetail(){
   let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><div><h4 style="margin:0;">' + vsEsc((c.client && c.client.full_name) || 'Cliente') + ' — ' + vsEsc(L.icon + ' ' + L.label) + (c.product_type ? ' · ' + vsEsc(c.product_line === 'vida' ? vsVidaLabel(c) : c.product_type) : '') + '</h4>'
     + '<div class="sub" style="margin:2px 0 0;">' + vsEsc([c.client && vsFmtPhone(c.client.phone), c.client && c.client.email, c.client && c.client.date_of_birth ? 'nac. ' + vsFmtDate(c.client.date_of_birth) : ''].filter(Boolean).join(' · ')) + (vsIsAdmin() ? ' · Agente: ' + vsEsc(vsAgentName(c.agent_id)) : '') + '</div></div>'
     + '<div class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsOpenClient()">Abrir ficha del cliente</button>'
+    + '<button type="button" class="btn-ghost vs-mini" title="Documentos de la póliza" onclick="var e=document.getElementById(\'vs-policy-docs\'); if(e) e.scrollIntoView({behavior:\'smooth\', block:\'start\'})">📑 Documentos de la póliza (' + VS.docs.filter(d => (d.kind || 'documento') === 'documento' && vsIsPolicyDoc(d)).length + ')</button>'
     + (hsLine ? '<button type="button" class="btn-ghost vs-mini" onclick="vsOpenHealthSherpa()">↗ Abrir en HealthSherpa</button>' : '') + (isAca ? '<button type="button" class="btn-ghost vs-mini" onclick="vsShareMyLink()">Mandar mi enlace de HealthSherpa</button>' : '')
     + '<button type="button" class="btn-ghost vs-mini" onclick="vsCloseDetail()">Cerrar</button></div></div>';
   // Avisos
@@ -3079,6 +3083,7 @@ function vsPaintDetail(){
     + '<div class="vs-row-flex" style="margin-top:10px;"><button type="button" class="btn-primary vs-mini" onclick="vsSaveCase()">Guardar cambios</button>'
     + (vsIsAdmin() ? '<button type="button" class="btn-ghost vs-mini" style="color:#9B2222;" onclick="vsDeleteCase()">Eliminar caso</button>' : '') + '</div>';
   if(isAca) h += '<div class="vs-sec"><h5>👨‍👩‍👧 Hogar / personas en la póliza</h5>' + vsMembersHtml(c) + '</div>';
+  h += '<div class="vs-sec" id="vs-policy-docs"><h5>📑 Documentos de la póliza</h5><p class="sub" style="margin:0 0 8px;">Lo que manda la aseguradora: la póliza emitida, la ilustración, el recibo de entrega, cambios y cartas.</p>' + vsPolicyDocsHtml(c) + '</div>';
   h += '<div class="vs-sec"><h5>📄 Documentos del cliente</h5><p class="sub" style="margin:0 0 8px;">Lo que el cliente te entrega: identificación, ingresos, solicitud firmada…</p>' + vsDocsHtml(c) + '</div>';
   h += '<div class="vs-sec"><h5>📌 Requerimientos de la aseguradora</h5>' + vsReqsHtml(c) + '</div>';
   h += '<div class="vs-sec"><h5>📞 Seguimiento</h5>'
@@ -3108,8 +3113,18 @@ function vsMembersHtml(c){
     + '<div class="vs-row-flex" style="margin-top:8px;"><label class="vs-chk"><input type="checkbox" id="vs-m-apply" checked> Aplica para el seguro</label><label class="vs-chk"><input type="checkbox" id="vs-m-tob"> Usa tabaco</label><button type="button" class="btn-ghost vs-mini" onclick="vsAddMember()">+ Agregar persona</button></div>'
     + '<p class="sub" style="margin-top:6px;">Por seguridad el CRM no guarda el Seguro Social completo, solo los últimos 4 dígitos.</p>';
 }
+// Sección «Documentos de la póliza»: misma tabla y mismos estados, solo con los tipos de VS_POLICY_DOCS.
+function vsPolicyDocsHtml(c){
+  const docs = VS.docs.filter(d => (d.kind || 'documento') === 'documento' && vsIsPolicyDoc(d));
+  const st = d => '<select class="vs-docst" style="width:auto; padding:4px 8px; font-size:12.5px; color:' + (VS_DOC_COLORS[d.status || 'subido'] || '#333') + ';" onchange="vsDocStatus(\'' + vsEsc(d.id) + '\', this.value)">' + [['subido', 'Subido'], ['enviado', 'Enviado'], ['aceptado', 'Aceptado'], ['rechazado', 'Rechazado']].map(o => '<option value="' + o[0] + '"' + ((d.status || 'subido') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+  let h = docs.length ? '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Tipo</th><th>Archivo</th><th>Subido</th><th></th></tr></thead><tbody>' + docs.map(d => '<tr><td>📄 ' + vsEsc(d.category) + '</td><td>' + vsEsc(d.file_name) + '</td><td>' + vsEsc(vsWhen ? vsWhen(d.created_at) : d.created_at) + '</td><td style="white-space:nowrap;"><button type="button" class="btn-ghost vs-mini" onclick="vsViewDoc(\'' + vsEsc(d.id) + '\')">Ver</button></td></tr>').join('') + '</tbody></table></div>'
+    : '<p class="sub" style="margin:0;">Todavía no hay documentos de la póliza. Sube aquí la póliza emitida, la ilustración, el recibo de entrega y las cartas de la aseguradora.</p>';
+  h += '<div class="vs-row-flex" style="margin-top:10px;"><select id="vs-pdoc-cat" style="width:auto;">' + VS_POLICY_DOCS.map(x => '<option>' + vsEsc(x) + '</option>').join('') + '</select>'
+    + '<input type="file" id="vs-pdoc-file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.doc,.docx" multiple style="flex:1; min-width:200px;"><button type="button" class="btn-primary vs-mini" onclick="vsUploadDocs(\'pdoc\')">Subir</button></div>';
+  return h;
+}
 function vsDocsHtml(c){
-  const docs = VS.docs.filter(d => (d.kind || 'documento') === 'documento');
+  const docs = VS.docs.filter(d => (d.kind || 'documento') === 'documento' && !vsIsPolicyDoc(d));
   const req = VS_REQUIRED[c.product_line] || [], have = new Set(docs.map(d => d.category));
   let h = req.length ? '<div class="vs-check">' + req.map(r => have.has(r) ? '<span style="color:#13633F; border-color:#9FD3B5; background:#F2FBF5;">✓ ' + vsEsc(r) + '</span>' : '<span style="color:#9B2222; border-color:#E39C9C; background:#FFF5F5;">Falta: ' + vsEsc(r) + '</span>').join('') + '</div>' : '';
   const st = d => '<select class="vs-docst" style="width:auto; padding:4px 8px; font-size:12.5px; color:' + (VS_DOC_COLORS[d.status || 'subido'] || '#333') + ';" onchange="vsDocStatus(\'' + vsEsc(d.id) + '\', this.value)">' + [['subido', 'Subido'], ['enviado', 'Enviado'], ['aceptado', 'Aceptado ✓'], ['rechazado', 'Rechazado']].map(o => '<option value="' + o[0] + '"' + ((d.status || 'subido') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
@@ -3259,12 +3274,13 @@ async function vsDelMember(id){
 }
 
 // ---------- Documentos ----------
-async function vsUploadDocs(){
+async function vsUploadDocs(which){
   const c = vsCur(); if(!c || VS.busy) return;
-  const input = document.getElementById('vs-doc-file'); const files = Array.from((input && input.files) || []);
+  const pre = which === 'pdoc' ? 'vs-pdoc' : 'vs-doc';
+  const input = document.getElementById(pre + '-file'); const files = Array.from((input && input.files) || []);
   if(!files.length){ vsMsg('error', 'Elige uno o más archivos primero.'); return; }
   const big = files.find(f => f.size > 15 * 1024 * 1024); if(big){ vsMsg('error', '«' + big.name + '» pesa más de 15 MB.'); return; }
-  const cat = vsVal('vs-doc-cat') || 'Otro'; VS.busy = true; vsMsg('', 'Subiendo…');
+  const cat = vsVal(pre + '-cat') || 'Otro'; VS.busy = true; vsMsg('', 'Subiendo…');
   let ok = 0; const fails = [];
   for(const f of files){
     const safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120);

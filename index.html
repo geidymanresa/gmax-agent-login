@@ -2817,8 +2817,6 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
               <div class="profile-field profile-field-compact"><div class="label">Teléfono secundario</div><div class="num" id="cd-view-telefono2">—</div></div>
               <div class="profile-field profile-field-compact vsx-pc-only"><div class="label">Licencia de conducir</div><div class="num" id="cd-view-licencia">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Fecha de nacimiento</div><div class="num" id="cd-view-nacimiento">—</div></div>
-              <div class="profile-field profile-field-compact" id="cd-sec-ssn-box"><div class="label">Seguro Social <span title="Dato protegido y cifrado" style="font-size:11px;">🔒</span></div><div class="num" id="cd-sec-ssn" style="font-family:ui-monospace,Menlo,monospace; letter-spacing:1px;">—</div><div id="cd-sec-ssn-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>
-              <div class="profile-field profile-field-compact" id="cd-sec-bank-box"><div class="label">Cuenta de banco <span title="Dato protegido y cifrado" style="font-size:11px;">🔒</span></div><div class="num" id="cd-sec-bank" style="font-family:ui-monospace,Menlo,monospace;">—</div><div id="cd-sec-bank-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>
               <div class="profile-field profile-field-compact"><div class="label">Sexo / Estado civil</div><div class="num" id="cd-view-sexocivil">—</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Idioma preferido (idioma de sus correos)</div><div class="num" id="cd-view-idioma">—</div><div id="cd-idioma-toggle" style="display:flex; gap:6px; margin-top:6px;"><button type="button" class="tr-pill" data-l="es" onclick="cdSetIdioma('es')">Español</button><button type="button" class="tr-pill" data-l="en" onclick="cdSetIdioma('en')">English</button></div><div class="sub" id="cd-idioma-hint" style="margin:4px 0 0; font-size:12px;">Los correos le llegan en este idioma.</div></div>
               <div class="profile-field profile-field-compact"><div class="label">Dirección residencial</div><div class="num" id="cd-view-direccion">—</div></div>
@@ -2887,6 +2885,14 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             <div id="cd-vidaSaludList"></div>
           </div>
           <!-- ===== VIDASALUD-CARD-END ===== -->
+          <div class="dash-card" id="cd-protectedCard" style="display:none; border:1.5px solid #C9B3E6;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <h4 style="margin:0;">🔒 Información protegida <span class="lhx-tag">Vida y Salud</span></h4>
+              <div id="prot-head-actions" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+            </div>
+            <div id="prot-body" style="margin-top:10px;"></div>
+            <div class="msg" id="prot-msg"></div>
+          </div>
 
           <!-- Pago automático con tarjeta (solo pólizas de Venture) -->
           <div class="dash-card vsx-pc-only" id="cd-autoPayCard" style="display:none;">
@@ -4603,6 +4609,18 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             </div>
             <button class="btn-primary" style="width:auto; padding:10px 20px; margin-top:14px;" onclick="saveAgentLicenseLines()">Guardar licencias</button>
             <div class="msg" id="udLicenseLinesMsg"></div>
+          </div>
+
+          <!-- Clave de la sección protegida (Vida y Salud) -->
+          <div class="dash-card" data-agent-only="1" id="ud-pin-card">
+            <h4>🔒 Clave de la información protegida (Vida y Salud)</h4>
+            <p class="sub" style="margin-bottom:10px;">Con esta clave el agente abre el Seguro Social, la cuenta de banco y los documentos sensibles de sus clientes de Vida y Salud. La clave es su <b>fecha de nacimiento</b>; él la escribe como MMDDAAAA (ej. 02021989). Se guarda cifrada: después de guardarla nadie la puede leer, ni tú.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="ud-pin-dob" maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)" style="width:150px;">
+              <button class="btn-primary" style="width:auto; padding:10px 20px; margin:0;" onclick="saveAgentPin()">Guardar clave</button>
+            </div>
+            <p class="sub" id="ud-pin-status" style="margin:8px 0 0;"></p>
+            <div class="msg" id="udPinMsg"></div>
           </div>
 
           <!-- Carriers apuntados -->
@@ -7289,7 +7307,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
   async function secReveal(kind){
     const id = SEC.clientId; const { data, error } = await sb.rpc('secure_reveal', { p_client: id, p_kind: kind });
-    if(error || !data || data.error){ alert((data && data.error) || ('No se pudo abrir: ' + (error ? error.message : 'sin dato'))); return; }
+    if(error || !data || data.error){ if(data && data.locked){ protLoad(id); } alert((data && data.error) || ('No se pudo abrir: ' + (error ? error.message : 'sin dato'))); return; }
     if(SEC.clientId !== id) return;
     const el = document.getElementById('cd-sec-' + kind);
     el.textContent = kind === 'ssn'
@@ -7325,14 +7343,140 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       p = { routing, account, type: document.getElementById('sec-type').value, bank: document.getElementById('sec-bankname').value.trim(), holder: document.getElementById('sec-holder').value.trim() };
     }
     const { data, error } = await sb.rpc('secure_save', { p_client: SEC.clientId, p_kind: kind, p });
+    if(data && data.locked){ secClose(); protLoad(SEC.clientId); protMsg('error', data.error); return; }
     if(error || (data && data.error)){ showMsg('sec-msg', 'error', (data && data.error) || ((error.message || '').replace(/^.*?: /, '')) + (/secure_save|function/.test(error ? error.message : '') ? ' — falta correr migracion_datos_protegidos.sql' : '')); return; }
-    secClose(); await secLoad(SEC.clientId);
+    secClose(); await protLoad(SEC.clientId);
   }
   async function secDelete(kind){
     if(!confirm(kind === 'ssn' ? '¿Borrar el número de Seguro Social de este cliente?' : '¿Borrar la cuenta de banco de este cliente?')) return;
     const { error } = await sb.rpc('secure_delete', { p_client: SEC.clientId, p_kind: kind });
     if(error){ alert('No se pudo borrar: ' + error.message); return; }
-    await secLoad(SEC.clientId);
+    await protLoad(SEC.clientId);
+  }
+  // ---- Sección «Información protegida» (solo clientes con Vida y Salud) ----
+  // Agentes y administradoras la abren con SU clave (su fecha de nacimiento, que pone la administradora en Usuarios).
+  // La base de datos revisa que esté abierta (15 minutos) antes de dar cualquier dato o documento.
+  // Atención al cliente: no ve nada; solo puede mandarle al cliente el link seguro para subir documentos.
+  const PROT_CATS = ['Foto del Seguro Social', 'Carta del ITIN', 'Documento migratorio', 'Pasaporte', 'Identificación (ID / licencia)', 'Talón de cheque / cheque anulado', 'Estado de cuenta del banco', 'Prueba de ingresos', 'Otro documento'];
+  let PROT = { clientId: null, until: null, timer: null, tick: null };
+  function protMsg(type, text){ const el = document.getElementById('prot-msg'); if(el){ el.className = 'msg' + (type ? ' ' + type : ''); el.textContent = text || ''; } }
+  async function protLoad(clientId){
+    PROT.clientId = clientId; clearTimeout(PROT.timer); clearInterval(PROT.tick); protMsg('', '');
+    const card = document.getElementById('cd-protectedCard'); if(!card) return;
+    const body = document.getElementById('prot-body'), head = document.getElementById('prot-head-actions');
+    card.style.display = 'none'; body.innerHTML = ''; head.innerHTML = '';
+    // Solo para clientes que tienen algún caso de Vida y Salud
+    const k = await sb.from('lh_cases').select('id').eq('client_id', clientId).limit(1);
+    if(PROT.clientId !== clientId || k.error || !(k.data || []).length) return;
+    card.style.display = 'block';
+    const linkBtn = '<button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" onclick="protLinkOpen()">📲 Mandar link para subir documentos</button>';
+    if(isSupportUser()){
+      const n = await sb.rpc('sensitive_doc_count', { p_client: clientId });
+      head.innerHTML = linkBtn;
+      body.innerHTML = '<p class="sub" style="margin:0;">Esta sección es solo para agentes con licencia: aquí están el Seguro Social, la cuenta de banco y los documentos sensibles del cliente. Tú no tienes acceso.</p>'
+        + '<p class="sub" style="margin:6px 0 0;">Si la aseguradora pide un documento sensible (foto del Social, ITIN, documento migratorio, talón de cheque…), <b>no lo recibas por WhatsApp ni por correo</b>: mándale al cliente el link seguro y él lo sube directo aquí.</p>'
+        + (n.error ? '' : '<p style="margin:8px 0 0; font-weight:700; color:var(--navy);">Documentos protegidos que tiene: ' + (n.data || 0) + '</p>');
+      return;
+    }
+    const st = await sb.rpc('secure_status', { p_client: clientId });
+    if(PROT.clientId !== clientId) return;
+    if(st.error){ body.innerHTML = '<p class="sub" style="color:#C23B3B;">' + (/secure_status|function/.test(st.error.message || '') ? 'Falta correr migracion_datos_protegidos.sql y migracion_seccion_protegida.sql en Supabase.' : 'No se pudo cargar: ' + secEsc(st.error.message)) + '</p>'; return; }
+    const d = st.data || {};
+    if(!d.can_see){ body.innerHTML = '<p class="sub">Este cliente no es tuyo: no puedes abrir su información protegida.</p>'; return; }
+    head.innerHTML = linkBtn;
+    if(!d.open){
+      body.innerHTML = '<p class="sub" style="margin:0 0 8px;">Seguro Social, cuenta de banco y documentos sensibles' + (d.docs ? ' (' + d.docs + ' documento' + (d.docs === 1 ? '' : 's') + ')' : '') + '. Para verlos, escribe <b>tu clave</b> (tu fecha de nacimiento, MMDDAAAA). Se abre por 15 minutos y queda registrado.</p>'
+        + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;"><input type="password" id="prot-pin" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="MMDDAAAA" style="width:150px;" onkeydown="if(event.key===\'Enter\') protUnlock()">'
+        + '<button type="button" class="btn-primary" style="width:auto; padding:9px 18px; margin:0;" onclick="protUnlock()">Abrir</button></div>';
+      return;
+    }
+    // Abierta
+    head.innerHTML = linkBtn + '<button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" onclick="protLock()">🔒 Cerrar</button>';
+    body.innerHTML = '<p class="sub" id="prot-countdown" style="margin:0 0 10px;"></p>'
+      + '<div class="dash-stats" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;">'
+      + '<div class="profile-field profile-field-compact" id="cd-sec-ssn-box"><div class="label">Seguro Social</div><div class="num" id="cd-sec-ssn" style="font-family:ui-monospace,Menlo,monospace; letter-spacing:1px;">—</div><div id="cd-sec-ssn-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>'
+      + '<div class="profile-field profile-field-compact" id="cd-sec-bank-box"><div class="label">Cuenta de banco (pagos de la póliza)</div><div class="num" id="cd-sec-bank" style="font-family:ui-monospace,Menlo,monospace;">—</div><div id="cd-sec-bank-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>'
+      + '</div>'
+      + '<h5 style="margin:14px 0 6px;">📄 Documentos sensibles</h5><div id="prot-docs" class="sub">Cargando…</div>'
+      + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;"><select id="prot-cat" style="width:auto;">' + PROT_CATS.map(c => '<option>' + secEsc(c) + '</option>').join('') + '</select>'
+      + '<input type="file" id="prot-file" accept="image/*,application/pdf" style="width:auto;"><button type="button" class="btn-primary" style="width:auto; padding:8px 16px; margin:0;" onclick="protUpload()">Subir</button></div>';
+    SEC.st = { can_see: true, data: d.data || {} }; SEC.clientId = clientId; secRender('ssn'); secRender('bank');
+    protLoadDocs();
+    // Se cierra sola a los 15 minutos (la base de datos también la cierra)
+    PROT.until = PROT.until && PROT.until > Date.now() ? PROT.until : Date.now() + 15 * 60000;
+    const paintCd = () => { const el = document.getElementById('prot-countdown'); const ms = PROT.until - Date.now(); if(ms <= 0){ protLoad(clientId); return; } if(el) el.textContent = 'Sección abierta · se cierra sola en ' + Math.ceil(ms / 60000) + ' min.'; };
+    paintCd(); PROT.tick = setInterval(paintCd, 20000); PROT.timer = setTimeout(() => protLoad(clientId), Math.max(1000, PROT.until - Date.now()));
+  }
+  async function protUnlock(){
+    const pin = (document.getElementById('prot-pin') || { value: '' }).value.replace(/\D/g, '');
+    if(pin.length !== 8){ protMsg('error', 'La clave son 8 números: mes, día y año (MMDDAAAA).'); return; }
+    const r = await sb.rpc('secure_unlock', { p_pin: pin });
+    const pe = document.getElementById('prot-pin'); if(pe) pe.value = '';
+    if(r.error || !r.data || r.data.error){ protMsg('error', (r.data && r.data.error) || ('No se pudo abrir: ' + (r.error ? r.error.message : ''))); return; }
+    PROT.until = Date.parse(r.data.until) || (Date.now() + 15 * 60000);
+    await protLoad(PROT.clientId);
+  }
+  async function protLock(){ try{ await sb.rpc('secure_lock'); }catch(e){} PROT.until = null; await protLoad(PROT.clientId); }
+  async function protLoadDocs(){
+    const box = document.getElementById('prot-docs'); if(!box) return; const id = PROT.clientId;
+    const r = await sb.from('client_sensitive_docs').select('*').eq('client_id', id).order('created_at', { ascending: false });
+    if(PROT.clientId !== id) return;
+    if(r.error){ box.textContent = 'No se pudieron cargar: ' + r.error.message; return; }
+    const rows = r.data || [];
+    box.innerHTML = rows.length ? rows.map(d => '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line);"><div><b style="color:var(--navy);">' + secEsc(d.category) + '</b> <span class="sub" style="font-size:12px;">· ' + secEsc(d.file_name) + ' · ' + (d.uploaded_via === 'cliente' ? 'lo subió el cliente por el link' : 'subido por ' + secEsc(d.uploaded_by_name || 'un agente')) + ' · ' + secEsc(formatDateTimeUS ? formatDateTimeUS(d.created_at) : d.created_at) + '</span></div>'
+      + '<div style="display:flex; gap:6px;">' + secBtn('Ver', "protViewDoc('" + d.id + "')") + (isAdminUser() ? secBtn('Borrar', "protDeleteDoc('" + d.id + "')", '#B42C2C') : '') + '</div></div>').join('') : '<span class="sub">Todavía no hay documentos sensibles.</span>';
+    PROT.docs = rows;
+  }
+  async function protViewDoc(id){
+    const d = (PROT.docs || []).find(x => x.id === id); if(!d) return;
+    const w = window.open('', '_blank');
+    try{
+      const lg = await sb.rpc('secure_doc_opened', { p_doc: id }); if(lg.error) throw lg.error;
+      const r = await sb.storage.from('client-sensitive').createSignedUrl(d.storage_path, 60); if(r.error) throw r.error;
+      if(w) w.location = r.data.signedUrl; else location.href = r.data.signedUrl;
+    }catch(e){ if(w) w.close(); protMsg('error', 'No se pudo abrir: ' + ((e && e.message) || e) + (/cerrad|autoriz/i.test((e && e.message) || '') ? ' (vuelve a abrir la sección con tu clave)' : '')); }
+  }
+  async function protDeleteDoc(id){
+    const d = (PROT.docs || []).find(x => x.id === id); if(!d || !confirm('¿Borrar «' + d.category + '»? No se puede recuperar.')) return;
+    const a = await sb.storage.from('client-sensitive').remove([d.storage_path]);
+    const b = await sb.from('client_sensitive_docs').delete().eq('id', id);
+    if(a.error || b.error){ protMsg('error', 'No se pudo borrar: ' + ((a.error || b.error).message)); return; }
+    try{ await sb.from('client_secure_log').insert({ client_id: PROT.clientId, kind: 'doc', action: 'documento_borrado' }); }catch(e){}
+    protLoadDocs();
+  }
+  async function protUpload(){
+    const f = (document.getElementById('prot-file').files || [])[0]; const cat = document.getElementById('prot-cat').value;
+    if(!f){ protMsg('error', 'Elige el archivo primero.'); return; }
+    if(f.size > 15 * 1024 * 1024){ protMsg('error', 'El archivo pesa más de 15 MB.'); return; }
+    const ext = ((f.name.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || (f.type === 'application/pdf' ? 'pdf' : 'jpg')).toLowerCase();
+    if(!['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'pdf'].includes(ext)){ protMsg('error', 'Solo fotos (JPG, PNG, HEIC) o PDF.'); return; }
+    const { data: { session } } = await sb.auth.getSession(); if(!session) return;
+    const path = PROT.clientId + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.' + ext;
+    protMsg('', 'Subiendo…');
+    const up = await sb.storage.from('client-sensitive').upload(path, f, { contentType: f.type || undefined });
+    if(up.error){ protMsg('error', 'No se pudo subir: ' + up.error.message + (/row-level|policy|security/i.test(up.error.message) ? ' (la sección se cerró: ábrela otra vez)' : '')); return; }
+    const ins = await sb.from('client_sensitive_docs').insert({ client_id: PROT.clientId, category: cat, file_name: f.name.slice(0, 200), storage_path: path, size_bytes: f.size, mime: f.type || null, uploaded_via: 'agente', uploaded_by: session.user.id, uploaded_by_name: currentProfile ? currentProfile.full_name : '' });
+    if(ins.error){ await sb.storage.from('client-sensitive').remove([path]); protMsg('error', 'No se pudo registrar: ' + ins.error.message); return; }
+    try{ await sb.from('client_secure_log').insert({ client_id: PROT.clientId, kind: 'doc', action: 'documento_subido' }); }catch(e){}
+    document.getElementById('prot-file').value = ''; protMsg('success', 'Documento guardado en la sección protegida.'); protLoadDocs();
+  }
+  // Link seguro para que el cliente suba sus documentos desde el teléfono
+  async function protLinkOpen(){
+    const note = prompt('¿Qué documento le pides al cliente? (opcional, lo va a ver en la página)\nEj: foto del Seguro Social y talón de cheque', '');
+    if(note === null) return;
+    const r = await sb.rpc('create_sensitive_upload_link', { p_client: PROT.clientId, p_note: note });
+    if(r.error || !r.data || !r.data.token){ protMsg('error', 'No se pudo crear el link: ' + (r.error ? r.error.message : '')); return; }
+    const url = new URL('subir-documentos.html', location.href); url.search = '?t=' + r.data.token;
+    const c = (typeof allClients !== 'undefined' ? allClients : []).find(x => x.id === PROT.clientId) || {};
+    const first = c.first_name || String(c.full_name || '').split(' ')[0] || '';
+    const text = 'Hola' + (first ? ' ' + first : '') + ', soy ' + ((currentProfile && currentProfile.full_name) || 'tu agente') + ' de GMAX All Insurance. ' + (note.trim() ? 'Para tu póliza necesitamos: ' + note.trim() + '. ' : '') + 'Súbelo aquí de forma segura (solo tu agente lo puede ver; el enlace vence en 72 horas): ' + url.href;
+    const d = String(c.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+    const body = document.getElementById('prot-body');
+    const box = document.createElement('div'); box.style.cssText = 'margin-top:10px; padding:12px; background:#F7F3FC; border:1px solid #DCCBF0; border-radius:10px;';
+    box.innerHTML = '<b>Link listo (vence en 72 horas, máximo 10 archivos)</b><textarea id="prot-link-text" rows="4" style="width:100%; margin-top:6px; font-size:13px;">' + secEsc(text) + '</textarea>'
+      + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">' + (d.length === 10 ? '<a class="btn-primary" style="width:auto; padding:8px 14px; text-decoration:none;" target="_blank" rel="noopener" href="https://wa.me/1' + d + '?text=' + encodeURIComponent(text) + '">Abrir WhatsApp</a>' : '<span class="sub">El cliente no tiene un teléfono de 10 dígitos guardado.</span>')
+      + '<button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById(\'prot-link-text\').value); this.textContent=\'Copiado ✓\'">Copiar mensaje</button></div>';
+    body.appendChild(box);
   }
   // =================== FIN DATOS PROTEGIDOS ===================
 
@@ -8523,7 +8667,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.getElementById('cd-view-telefono2').textContent = c.secondary_phone || '—';
     document.getElementById('cd-view-licencia').textContent = c.drivers_license_number ? (c.drivers_license_number + (c.drivers_license_state ? ' (' + c.drivers_license_state + ')' : '')) : '—';
     document.getElementById('cd-view-nacimiento').textContent = formatDateUS(c.date_of_birth) || '—';
-    secLoad(c.id);
+    protLoad(c.id);
     document.getElementById('cd-view-sexocivil').textContent = [c.sex, c.marital_status].filter(Boolean).join(' / ') || '—';
     document.getElementById('cd-view-idioma').textContent = (c.preferred_language === 'en' ? 'Inglés' : 'Español') + (c.email_opt_out ? ' · baja de correos' : '');
     if(typeof cdIdiomaPaint === 'function') cdIdiomaPaint(c);
@@ -26870,6 +27014,25 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
     }catch(e){ box.innerHTML = '<p class="sub">No se pudo cargar: ' + escapeHtmlText(e.message || String(e)) + (/client_transfers|does not exist|schema cache/i.test(e.message || '') ? ' — falta correr migracion_transferir_a_agente.sql' : '') + '</p>'; }
   }
 
+  async function loadAgentPinStatus(userId){
+    const el = document.getElementById('ud-pin-status'), card = document.getElementById('ud-pin-card'); if(!el || !card) return;
+    if(!isAdminUser()){ card.style.display = 'none'; return; }
+    document.getElementById('ud-pin-dob').value = ''; el.textContent = '…';
+    const r = await sb.rpc('secure_pin_status', { p_user: userId });
+    if(currentUserDetailId !== userId) return;
+    if(r.error){ el.textContent = /secure_pin_status|function/.test(r.error.message || '') ? 'Falta correr migracion_seccion_protegida.sql en Supabase.' : 'No se pudo revisar: ' + r.error.message; return; }
+    el.innerHTML = r.data && r.data.has ? '✓ Ya tiene clave (puesta el ' + escapeHtmlText(formatDateUS(String(r.data.set_at).slice(0, 10))) + '). Si la vuelves a guardar, se reemplaza.' : '<span style="color:#B42C2C; font-weight:700;">Todavía no tiene clave: no puede abrir la información protegida.</span>';
+  }
+  async function saveAgentPin(){
+    const iso = mmddyyyyToISO(document.getElementById('ud-pin-dob').value);
+    if(!iso){ showMsg('udPinMsg', 'error', 'Escribe la fecha de nacimiento como MM/DD/AAAA.'); return; }
+    const r = await sb.rpc('secure_set_agent_pin', { p_user: currentUserDetailId, p_dob: iso });
+    document.getElementById('ud-pin-dob').value = '';
+    if(r.error){ showMsg('udPinMsg', 'error', 'No se pudo guardar: ' + r.error.message); return; }
+    showMsg('udPinMsg', 'success', 'Clave guardada. El agente abre la sección con ' + iso.slice(5, 7) + iso.slice(8, 10) + 'AAAA (su fecha de nacimiento).');
+    loadAgentPinStatus(currentUserDetailId);
+  }
+
   async function openUserProfile(userId){
     const u = allUsers.find(x => x.id === userId);
     if(!u) return;
@@ -26886,6 +27049,7 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
     const udIsSupport = u.role === 'atencion_cliente';
     document.querySelectorAll('#userDetailView [data-agent-only]').forEach(el => { el.style.display = udIsSupport ? 'none' : ''; });
     const udAct = document.getElementById('ud-support-activity'); if(udAct) udAct.style.display = udIsSupport ? 'block' : 'none';
+    loadAgentPinStatus(userId);
     if(udIsSupport){ loadSupportActivity(userId); loadSupportTransfers(userId); }
     const active = u.status !== 'inactive' && u.status !== 'disabled';
     document.getElementById('ud-estado-badge').innerHTML = `<span class="badge ${active ? 'active' : 'gray'}">${active ? 'Activo' : 'Inactivo'}</span>`;
