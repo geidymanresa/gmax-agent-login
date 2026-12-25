@@ -14,19 +14,28 @@
   header b{ font-size:17px; } header .lang button{ background:transparent; border:1.5px solid rgba(255,255,255,.6); color:#fff; border-radius:999px; padding:5px 12px; font-weight:700; cursor:pointer; }
   main{ max-width:520px; margin:0 auto; padding:20px 16px 40px; }
   .card{ background:#fff; border-radius:16px; padding:20px; box-shadow:0 2px 12px rgba(11,45,110,.08); margin-bottom:16px; }
-  h1{ font-size:21px; margin:0 0 6px; color:var(--navy); }
+  h1{ font-size:21px; margin:0 0 6px; color:var(--navy); } h2{ font-size:20px; margin:4px 0 4px; color:var(--navy); }
   p{ line-height:1.5; margin:6px 0; } .sub{ color:var(--slate); font-size:14px; }
-  label{ display:block; font-weight:700; margin:14px 0 6px; }
-  select{ width:100%; padding:12px; border:1.5px solid var(--line); border-radius:10px; font:inherit; font-size:16px; background:#fff; }
   .btns{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
   .btn{ flex:1; min-width:140px; padding:14px; border-radius:12px; border:0; font:inherit; font-weight:800; font-size:16px; cursor:pointer; }
   .btn.main{ background:var(--navy); color:#fff; } .btn.alt{ background:#EEF2FA; color:var(--navy); border:1.5px solid #C9D4EA; }
-  .btn:disabled{ opacity:.5; cursor:not-allowed; }
+  .btn.go{ background:var(--gold); color:#1E293B; } .btn.small{ flex:0 0 auto; min-width:0; padding:9px 14px; font-size:14px; }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; }
   .msg{ display:none; margin-top:14px; padding:12px 14px; border-radius:10px; font-weight:600; }
   .msg.ok{ display:block; background:#E4F6EC; color:var(--ok); } .msg.bad{ display:block; background:#FBE3E3; color:var(--bad); } .msg.info{ display:block; background:#EEF2FA; color:var(--navy); }
-  .lock{ display:flex; gap:10px; align-items:flex-start; background:#F8FAFF; border:1px solid #DCE4F5; border-radius:12px; padding:12px; font-size:13.5px; color:var(--slate); }
-  ul.done{ padding-left:20px; margin:8px 0 0; } ul.done li{ margin:4px 0; color:var(--ok); font-weight:600; }
+  .lock{ display:flex; gap:10px; align-items:flex-start; background:#F8FAFF; border:1px solid #DCE4F5; border-radius:12px; padding:12px; font-size:13.5px; color:var(--slate); margin-top:10px; }
   .bar{ height:8px; background:#E5EAF3; border-radius:99px; overflow:hidden; margin-top:12px; display:none; } .bar i{ display:block; height:100%; width:0; background:var(--gold); transition:width .2s; }
+  .steps{ display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .steps button{ width:34px; height:34px; border-radius:50%; border:2px solid #C9D4EA; background:#fff; color:var(--navy); font-weight:800; cursor:pointer; }
+  .steps button.done{ background:var(--ok); border-color:var(--ok); color:#fff; } .steps button.cur{ border-color:var(--gold); box-shadow:0 0 0 3px rgba(239,175,62,.35); }
+  .prog{ font-weight:800; color:var(--slate); font-size:13px; letter-spacing:.4px; text-transform:uppercase; }
+  .preview{ margin-top:14px; border:2px dashed #C9D4EA; border-radius:14px; min-height:150px; display:flex; align-items:center; justify-content:center; text-align:center; padding:12px; color:var(--slate); background:#FAFBFE; }
+  .preview.has{ border-style:solid; border-color:var(--ok); background:#F2FBF6; color:var(--ok); font-weight:700; }
+  .preview img{ max-width:100%; max-height:260px; border-radius:10px; display:block; margin:0 auto 8px; }
+  .rev{ display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .rev .th{ width:56px; height:56px; border-radius:10px; background:#EEF2FA; flex:0 0 56px; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:22px; }
+  .rev .th img{ width:100%; height:100%; object-fit:cover; } .rev .tx{ flex:1; min-width:0; } .rev .tx b{ color:var(--navy); display:block; }
+  .rev .st{ font-size:13px; font-weight:700; } .rev .st.ok{ color:var(--ok); } .rev .st.no{ color:var(--bad); }
   input[type=file]{ display:none; }
 </style>
 </head>
@@ -35,82 +44,147 @@
 <main>
   <div class="card" id="loading"><p class="sub" data-es="Cargando…" data-en="Loading…">Cargando…</p></div>
   <div class="card" id="bad" style="display:none;"><h1 data-es="No se puede usar este enlace" data-en="This link can't be used">No se puede usar este enlace</h1><p id="badText"></p></div>
+  <div class="card" id="sent" style="display:none;">
+    <h1 data-es="¡Documentos enviados!" data-en="Documents sent!">¡Documentos enviados!</h1>
+    <p data-es="Tu agente ya los recibió. Gracias. Ya puedes cerrar esta página." data-en="Your agent has received them. Thank you. You can close this page now.">Tu agente ya los recibió. Gracias. Ya puedes cerrar esta página.</p>
+  </div>
   <div id="app" style="display:none;">
     <div class="card">
       <h1 id="hello"></h1>
-      <p data-es="Aquí puedes subir de forma segura los documentos que te pidió tu agente." data-en="Here you can securely upload the documents your agent asked for.">Aquí puedes subir de forma segura los documentos que te pidió tu agente.</p>
+      <p id="intro"></p>
       <p class="sub" id="noteLine" style="display:none;"></p>
-      <div class="lock"><span>🔒</span><span data-es="Tus documentos se guardan cifrados y solo los puede ver tu agente con licencia. Nadie más tiene acceso. Después de subirlos, ni siquiera tú los puedes ver desde este enlace." data-en="Your documents are stored encrypted and only your licensed agent can see them. No one else has access. Once uploaded, they can't be viewed from this link, not even by you.">Tus documentos se guardan cifrados y solo los puede ver tu agente con licencia. Nadie más tiene acceso. Después de subirlos, ni siquiera tú los puedes ver desde este enlace.</span></div>
+      <div class="lock"><span>🔒</span><span data-es="Tus documentos se guardan cifrados y solo los puede ver tu agente con licencia. Después de enviarlos, ni siquiera tú los puedes ver desde este enlace." data-en="Your documents are stored encrypted and only your licensed agent can see them. Once sent, they can't be viewed from this link, not even by you.">Tus documentos se guardan cifrados y solo los puede ver tu agente con licencia. Después de enviarlos, ni siquiera tú los puedes ver desde este enlace.</span></div>
     </div>
-    <div class="card">
-      <label for="cat" data-es="¿Qué documento vas a subir?" data-en="Which document are you uploading?">¿Qué documento vas a subir?</label>
-      <select id="cat"></select>
+
+    <!-- Un documento a la vez -->
+    <div class="card" id="stepCard">
+      <div class="prog" id="prog"></div>
+      <div class="steps" id="steps"></div>
+      <h2 id="stepTitle" style="margin-top:14px;"></h2>
+      <p class="sub" data-es="Que se vea completo, con buena luz y sin reflejos. Foto (JPG, PNG, HEIC) o PDF, hasta 15 MB." data-en="Make sure it is fully visible, well lit and without glare. Photo (JPG, PNG, HEIC) or PDF, up to 15 MB.">Que se vea completo, con buena luz y sin reflejos. Foto (JPG, PNG, HEIC) o PDF, hasta 15 MB.</p>
+      <div class="preview" id="preview"></div>
       <div class="btns">
-        <button type="button" class="btn main" id="btnCam" onclick="pick('cam')" data-es="📷 Tomar foto" data-en="📷 Take a photo">📷 Tomar foto</button>
-        <button type="button" class="btn alt" id="btnFile" onclick="pick('file')" data-es="📎 Elegir archivo" data-en="📎 Choose a file">📎 Elegir archivo</button>
+        <button type="button" class="btn main" id="btnCam" onclick="pick('cam')"></button>
+        <button type="button" class="btn alt" id="btnFile" onclick="pick('file')"></button>
       </div>
       <input type="file" id="fCam" accept="image/*" capture="environment" onchange="send(this)">
       <input type="file" id="fFile" accept="image/*,application/pdf" onchange="send(this)">
-      <p class="sub" data-es="Fotos (JPG, PNG, HEIC) o PDF, hasta 15 MB. Que se vea completo y sin reflejos." data-en="Photos (JPG, PNG, HEIC) or PDF, up to 15 MB. Make sure the whole document is visible and clear.">Fotos (JPG, PNG, HEIC) o PDF, hasta 15 MB. Que se vea completo y sin reflejos.</p>
       <div class="bar" id="bar"><i id="barFill"></i></div>
       <div class="msg" id="msg"></div>
-      <ul class="done" id="done"></ul>
-      <p class="sub" id="remaining"></p>
+      <div class="btns" style="margin-top:18px;">
+        <button type="button" class="btn alt small" id="btnPrev" onclick="go(CUR - 1)" data-es="← Anterior" data-en="← Back">← Anterior</button>
+        <span style="flex:1;"></span>
+        <button type="button" class="btn go small" id="btnNext" onclick="next()"></button>
+      </div>
+    </div>
+
+    <!-- Revisar y enviar -->
+    <div class="card" id="reviewCard" style="display:none;">
+      <h2 data-es="Revisa y envía" data-en="Review and send">Revisa y envía</h2>
+      <p class="sub" data-es="Si alguna foto no quedó bien, tócale «Reemplazar». Cuando todo esté listo, toca «Enviar documentos»." data-en="If a photo didn't come out right, tap “Replace”. When everything is ready, tap “Send documents”.">Si alguna foto no quedó bien, tócale «Reemplazar». Cuando todo esté listo, toca «Enviar documentos».</p>
+      <div id="revList"></div>
+      <div class="msg" id="msg2"></div>
+      <div class="btns"><button type="button" class="btn main" id="btnSend" onclick="finish()" data-es="Enviar documentos" data-en="Send documents">Enviar documentos</button></div>
     </div>
   </div>
 </main>
 <script>
 const FN = 'https://gghsnbnnqkgcqriipgdz.supabase.co/functions/v1/sensitive-upload';
 const APIKEY = 'sb_publishable_phuifGp9qibdkiEoG3V-FA_6TmtFJCC';
-const CAT_EN = { 'Foto del Seguro Social': 'Social Security card photo', 'Carta del ITIN': 'ITIN letter', 'Documento migratorio': 'Immigration document', 'Pasaporte': 'Passport', 'Identificación (ID / licencia)': 'ID / driver license', 'Talón de cheque / cheque anulado': 'Pay stub / voided check', 'Estado de cuenta del banco': 'Bank statement', 'Prueba de ingresos': 'Proof of income', 'Otro documento': 'Other document' };
 let LANG = (navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en';
-let INFO = null, BUSY = false;
+let INFO = null, BUSY = false, CUR = 0, REVIEW = false;
+const THUMBS = {};   // fotos que se tomaron en esta visita (solo en este teléfono)
 const token = new URLSearchParams(location.search).get('t') || '';
 try{ history.replaceState(null, '', location.pathname + '?t=' + encodeURIComponent(token)); }catch(e){}
 function t(es, en){ return LANG === 'en' ? en : es; }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function lbl(i){ return LANG === 'en' ? (i.label_en || i.label) : i.label; }
+function show(id){ ['loading', 'bad', 'app', 'sent'].forEach(x => { document.getElementById(x).style.display = x === id ? 'block' : 'none'; }); }
+function msg(kind, text, id){ const m = document.getElementById(id || 'msg'); m.className = 'msg ' + (kind || ''); m.textContent = text || ''; }
+function allDone(){ return INFO.items.every(i => i.done); }
 function paint(){
   document.documentElement.lang = LANG;
   document.getElementById('langBtn').textContent = LANG === 'en' ? 'Español' : 'English';
   document.querySelectorAll('[data-es]').forEach(el => { el.textContent = el.getAttribute('data-' + LANG); });
-  if(INFO){
-    document.getElementById('hello').textContent = INFO.first_name ? t('Hola, ' + INFO.first_name, 'Hi, ' + INFO.first_name) : t('Hola', 'Hello');
-    const sel = document.getElementById('cat'), cur = sel.value;
-    sel.innerHTML = '<option value="">' + t('— Elige uno —', '— Choose one —') + '</option>' + INFO.categories.map(c => '<option value="' + c.replace(/"/g, '&quot;') + '">' + (LANG === 'en' ? (CAT_EN[c] || c) : c) + '</option>').join('');
-    sel.value = cur;
-    const nl = document.getElementById('noteLine'); if(INFO.note){ nl.style.display = 'block'; nl.textContent = t('Tu agente te pidió: ', 'Your agent asked for: ') + INFO.note; } else nl.style.display = 'none';
-    paintRemaining();
-  }
+  if(!INFO) return;
+  const n = INFO.items.length;
+  document.getElementById('hello').textContent = INFO.first_name ? t('Hola, ' + INFO.first_name, 'Hi, ' + INFO.first_name) : t('Hola', 'Hello');
+  document.getElementById('intro').textContent = t((INFO.agent || 'Tu agente') + ' necesita ' + (n === 1 ? '1 documento' : n + ' documentos') + '. Te vamos guiando uno por uno.',
+                                                   (INFO.agent || 'Your agent') + ' needs ' + (n === 1 ? '1 document' : n + ' documents') + '. We will guide you one at a time.');
+  const nl = document.getElementById('noteLine'); if(INFO.note){ nl.style.display = 'block'; nl.textContent = t('Nota de tu agente: ', 'Note from your agent: ') + INFO.note; } else nl.style.display = 'none';
+  document.getElementById('stepCard').style.display = REVIEW ? 'none' : 'block';
+  document.getElementById('reviewCard').style.display = REVIEW ? 'block' : 'none';
+  REVIEW ? paintReview() : paintStep();
+}
+function thumbHtml(i, big){
+  const u = THUMBS[i.key];
+  if(u) return '<img src="' + u + '" alt="">';
+  return big ? '' : (i.done ? '✓' : '📄');
+}
+function paintStep(){
+  const n = INFO.items.length, i = INFO.items[CUR];
+  document.getElementById('prog').textContent = t('Documento ' + (CUR + 1) + ' de ' + n, 'Document ' + (CUR + 1) + ' of ' + n);
+  document.getElementById('steps').innerHTML = INFO.items.map((x, k) => '<button type="button" class="' + (x.done ? 'done' : '') + (k === CUR ? ' cur' : '') + '" onclick="go(' + k + ')" title="' + esc(lbl(x)) + '" aria-label="' + esc(lbl(x)) + '">' + (x.done ? '✓' : (k + 1)) + '</button>').join('');
+  document.getElementById('stepTitle').textContent = lbl(i);
+  const pv = document.getElementById('preview');
+  if(i.done){ pv.className = 'preview has'; pv.innerHTML = '<div>' + thumbHtml(i, true) + '✓ ' + esc(t('Listo', 'Done')) + (i.file_name ? ' · <span style="font-weight:500;">' + esc(i.file_name) + '</span>' : '') + '</div>'; }
+  else { pv.className = 'preview'; pv.innerHTML = '<div>📷<br>' + esc(t('Toma la foto o elige el archivo de:', 'Take the photo or choose the file for:')) + '<br><b>' + esc(lbl(i)) + '</b></div>'; }
+  document.getElementById('btnCam').textContent = i.done ? t('📷 Volver a tomar', '📷 Retake') : t('📷 Tomar foto', '📷 Take a photo');
+  document.getElementById('btnFile').textContent = i.done ? t('📎 Elegir otro', '📎 Choose another') : t('📎 Elegir archivo', '📎 Choose a file');
+  document.getElementById('btnCam').disabled = document.getElementById('btnFile').disabled = BUSY;
+  document.getElementById('btnPrev').style.visibility = CUR > 0 ? 'visible' : 'hidden';
+  const nx = document.getElementById('btnNext');
+  nx.textContent = CUR === n - 1 || allDone() && INFO.items.slice(CUR + 1).every(x => x.done) ? t('Revisar y enviar →', 'Review and send →') : t('Siguiente →', 'Next →');
+  nx.disabled = BUSY || !i.done;
+}
+function paintReview(){
+  document.getElementById('revList').innerHTML = INFO.items.map((i, k) => '<div class="rev"><div class="th">' + thumbHtml(i, false) + '</div><div class="tx"><b>' + esc(lbl(i)) + '</b>'
+    + '<span class="st ' + (i.done ? 'ok' : 'no') + '">' + (i.done ? '✓ ' + esc(t('Subido', 'Uploaded')) : esc(t('Falta', 'Missing'))) + '</span></div>'
+    + '<button type="button" class="btn alt small" onclick="go(' + k + ')">' + (i.done ? esc(t('Reemplazar', 'Replace')) : esc(t('Subir', 'Upload'))) + '</button></div>').join('');
+  document.getElementById('btnSend').disabled = BUSY || !allDone();
+}
+function go(k){ if(BUSY || !INFO) return; CUR = Math.max(0, Math.min(INFO.items.length - 1, k)); REVIEW = false; msg('', ''); paint(); window.scrollTo({ top: document.getElementById('stepCard').offsetTop - 10, behavior: 'smooth' }); }
+function next(){
+  // Al siguiente que falte; si ya no falta ninguno, a revisar
+  const n = INFO.items.length;
+  for(let k = CUR + 1; k < n; k++) if(!INFO.items[k].done){ go(k); return; }
+  if(allDone()){ REVIEW = true; msg('', ''); paint(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  for(let k = 0; k < n; k++) if(!INFO.items[k].done){ go(k); return; }
 }
 function toggleLang(){ LANG = LANG === 'es' ? 'en' : 'es'; paint(); }
-function paintRemaining(){
-  const n = INFO.remaining; document.getElementById('remaining').textContent = n > 0 ? t('Puedes subir ' + n + ' archivo(s) más con este enlace.', 'You can upload ' + n + ' more file(s) with this link.') : t('Ya usaste todos los archivos de este enlace.', 'You have used all the uploads for this link.');
-  document.getElementById('btnCam').disabled = document.getElementById('btnFile').disabled = n <= 0 || BUSY;
-}
-function msg(kind, text){ const m = document.getElementById('msg'); m.className = 'msg ' + kind; m.textContent = text; }
-function show(id){ ['loading', 'bad', 'app'].forEach(x => { document.getElementById(x).style.display = x === id ? 'block' : 'none'; }); }
-function pick(which){
-  if(!document.getElementById('cat').value){ msg('bad', t('Primero elige qué documento vas a subir.', 'First choose which document you are uploading.')); return; }
-  document.getElementById(which === 'cam' ? 'fCam' : 'fFile').click();
-}
+function pick(which){ if(BUSY) return; document.getElementById(which === 'cam' ? 'fCam' : 'fFile').click(); }
 function send(input){
   const f = input.files && input.files[0]; input.value = ''; if(!f || BUSY) return;
   if(f.size > 15 * 1024 * 1024){ msg('bad', t('El archivo pesa más de 15 MB.', 'The file is larger than 15 MB.')); return; }
-  const cat = document.getElementById('cat').value;
-  const fd = new FormData(); fd.append('t', token); fd.append('category', cat); fd.append('file', f, f.name || 'documento');
-  BUSY = true; paintRemaining(); msg('info', t('Subiendo… no cierres esta página.', 'Uploading… do not close this page.'));
+  const item = INFO.items[CUR], key = item.key;
+  const fd = new FormData(); fd.append('t', token); fd.append('item', key); fd.append('file', f, f.name || 'documento');
+  BUSY = true; paint(); msg('info', t('Subiendo… no cierres esta página.', 'Uploading… do not close this page.'));
   const bar = document.getElementById('bar'), fill = document.getElementById('barFill'); bar.style.display = 'block'; fill.style.width = '0';
   const x = new XMLHttpRequest(); x.open('POST', FN); x.setRequestHeader('apikey', APIKEY);
   x.upload.onprogress = e => { if(e.lengthComputable) fill.style.width = Math.round(e.loaded / e.total * 100) + '%'; };
   x.onload = () => {
     BUSY = false; bar.style.display = 'none'; let r = {}; try{ r = JSON.parse(x.responseText); }catch(e){}
     if(x.status === 200 && r.ok){
-      INFO.remaining = r.remaining; msg('ok', t('¡Listo! Tu documento llegó a tu agente.', 'Done! Your document was sent to your agent.'));
-      const li = document.createElement('li'); li.textContent = '✓ ' + (LANG === 'en' ? (CAT_EN[cat] || cat) : cat); document.getElementById('done').appendChild(li);
-    } else msg('bad', r.error || t('No se pudo subir. Intenta otra vez.', 'Upload failed. Please try again.'));
-    paintRemaining();
+      item.done = true; item.file_name = r.file_name || f.name || '';
+      if(THUMBS[key]) try{ URL.revokeObjectURL(THUMBS[key]); }catch(e){}
+      if(/^image\/(jpeg|png|webp|gif)$/.test(f.type)) THUMBS[key] = URL.createObjectURL(f); else delete THUMBS[key];
+      paint(); msg('ok', r.replaced ? t('Listo, se reemplazó.', 'Done, it was replaced.') : t('¡Listo! Toca «Siguiente».', 'Done! Tap “Next”.'));
+    } else { paint(); msg('bad', r.error || t('No se pudo subir. Intenta otra vez.', 'Upload failed. Please try again.')); }
   };
-  x.onerror = () => { BUSY = false; bar.style.display = 'none'; msg('bad', t('Sin conexión. Revisa tu internet e intenta otra vez.', 'No connection. Check your internet and try again.')); paintRemaining(); };
+  x.onerror = () => { BUSY = false; bar.style.display = 'none'; paint(); msg('bad', t('Sin conexión. Revisa tu internet e intenta otra vez.', 'No connection. Check your internet and try again.')); };
   x.send(fd);
+}
+async function finish(){
+  if(BUSY || !allDone()) return;
+  BUSY = true; paintReview(); msg('info', t('Enviando…', 'Sending…'), 'msg2');
+  try{
+    const r = await fetch(FN, { method: 'POST', headers: { apikey: APIKEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ t: token, action: 'finish' }) });
+    const j = await r.json().catch(() => ({}));
+    BUSY = false;
+    if(r.ok && j.ok){ show('sent'); paint(); window.scrollTo({ top: 0 }); return; }
+    if(Array.isArray(j.missing)) INFO.items.forEach(i => { if(j.missing.includes(i.key)) i.done = false; });
+    paintReview(); msg('bad', j.error || t('No se pudo enviar. Intenta otra vez.', 'Could not send. Please try again.'), 'msg2');
+  }catch(e){ BUSY = false; paintReview(); msg('bad', t('Sin conexión. Revisa tu internet e intenta otra vez.', 'No connection. Check your internet and try again.'), 'msg2'); }
 }
 async function start(){
   paint();
@@ -118,7 +192,12 @@ async function start(){
   try{
     const r = await fetch(FN + '?t=' + encodeURIComponent(token), { headers: { apikey: APIKEY } }); const j = await r.json();
     if(!r.ok || j.error){ document.getElementById('badText').textContent = j.error || t('Pídele uno nuevo a tu agente.', 'Ask your agent for a new one.'); show('bad'); return; }
-    INFO = j; show('app'); paint();
+    INFO = j;
+    if(/^en/i.test(j.lang || '') && !/^es/i.test(navigator.language || '')) LANG = 'en';
+    if(j.completed){ show('sent'); paint(); return; }
+    const first = INFO.items.findIndex(i => !i.done);
+    if(first < 0){ REVIEW = true; } else CUR = first;
+    show('app'); paint();
   }catch(e){ document.getElementById('badText').textContent = t('Sin conexión. Revisa tu internet y vuelve a abrir el enlace.', 'No connection. Check your internet and open the link again.'); show('bad'); }
 }
 start();

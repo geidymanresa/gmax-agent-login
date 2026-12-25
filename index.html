@@ -1754,6 +1754,11 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
             <div id="dashTransfersList"></div>
           </div>
 
+          <div class="dash-card" id="dashDocReqCard" style="display:none; margin:0; background:#F1FAF5; border:1.5px solid #9CD6B6;">
+            <h4 style="margin-top:0; color:#177A54;">📥 Documentos recibidos de clientes</h4>
+            <div id="dashDocReqList"></div>
+          </div>
+
           <div class="dash-card" id="dashAgentAlertsCard" style="display:none; margin:0; background:#FDEAEA; border:1.5px solid #E39C9C;">
             <div style="display:inline-block; background:#C23B3B; color:#fff; font-size:10.5px; font-weight:800; letter-spacing:0.05em; text-transform:uppercase; padding:3px 9px; border-radius:20px; margin-bottom:8px;">🔴 Urgente</div>
             <h4 style="margin-top:0; color:#8a3030;">Tareas pendientes de la administradora</h4>
@@ -2891,6 +2896,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
               <div id="prot-head-actions" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
             </div>
             <div id="prot-body" style="margin-top:10px;"></div>
+            <div id="prot-reqs" style="margin-top:12px;"></div>
             <div class="msg" id="prot-msg"></div>
           </div>
 
@@ -6237,6 +6243,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     safeLoad(() => ciLoad(false), 'Logins de aseguradoras');
     await safeLoad(loadDashboardPendingPolicies, 'Pólizas pendientes de número');
     await safeLoad(loadDashboardAgentAlerts, 'Tareas de la administradora');
+    await safeLoad(loadDashboardDocRequests, 'Documentos recibidos');
     await safeLoad(loadDashboardTransfers, 'Clientes transferidos');
     await safeLoad(loadDashboardAlerts, 'Alertas del dashboard');
     await safeLoad(loadSignatureNotifications, 'Firmas recientes');
@@ -6290,6 +6297,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       await safeAutoRefresh(loadSignatureNotifications, 'Firmas recientes');
       await safeAutoRefresh(loadDashboardAlerts, 'Alertas del dashboard');
       await safeAutoRefresh(loadDashboardAgentAlerts, 'Tareas de la administradora');
+      await safeAutoRefresh(loadDashboardDocRequests, 'Documentos recibidos');
       await safeAutoRefresh(loadDashboardTransfers, 'Clientes transferidos');
       await safeAutoRefresh(loadDashboardPendingPolicies, 'Pólizas pendientes de número');
       await safeAutoRefresh(loadDashboardFollowups, 'Recordatorios de seguimiento');
@@ -6440,6 +6448,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       if(has('signature_requests', 'client_documents', 'sign_requests')) await q(loadSignatureNotifications, 'Firmas recientes');
       if(has('client_requirements', 'clients', 'client_policies', 'client_documents')) await q(loadDashboardAlerts, 'Alertas del dashboard');
       if(has('agent_alerts')) await q(loadDashboardAgentAlerts, 'Tareas de la administradora');
+      await q(loadDashboardDocRequests, 'Documentos recibidos');
       if(has('client_transfers')) await q(loadDashboardTransfers, 'Clientes transferidos');
       if(has('client_policies', 'client_transactions')){
         await q(loadDashboardPendingPolicies, 'Pólizas pendientes de número');
@@ -7361,7 +7370,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   let PROT = { clientId: null, until: null, timer: null, tick: null };
   function protMsg(type, text){ const el = document.getElementById('prot-msg'); if(el){ el.className = 'msg' + (type ? ' ' + type : ''); el.textContent = text || ''; } }
   async function protLoad(clientId){
-    PROT.clientId = clientId; clearTimeout(PROT.timer); clearInterval(PROT.tick); protMsg('', '');
+    PROT.clientId = clientId; clearTimeout(PROT.timer); clearInterval(PROT.tick); clearInterval(PROT.reqTimer); protMsg('', '');
+    const rq = document.getElementById('prot-reqs'); if(rq) rq.innerHTML = '';
     const card = document.getElementById('cd-protectedCard'); if(!card) return;
     const body = document.getElementById('prot-body'), head = document.getElementById('prot-head-actions');
     card.style.display = 'none'; body.innerHTML = ''; head.innerHTML = '';
@@ -7369,10 +7379,10 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const k = await sb.from('lh_cases').select('id').eq('client_id', clientId).limit(1);
     if(PROT.clientId !== clientId || k.error || !(k.data || []).length) return;
     card.style.display = 'block';
-    const linkBtn = '<button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" onclick="protLinkOpen()">📲 Mandar link para subir documentos</button>';
+    const linkBtn = '<button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" onclick="protLinkOpen()">📲 Pedir documentos al cliente</button>';
     if(isSupportUser()){
       const n = await sb.rpc('sensitive_doc_count', { p_client: clientId });
-      head.innerHTML = linkBtn;
+      head.innerHTML = linkBtn; protReqsLoad(clientId);
       body.innerHTML = '<p class="sub" style="margin:0;">Esta sección es solo para agentes con licencia: aquí están el Seguro Social, la cuenta de banco y los documentos sensibles del cliente. Tú no tienes acceso.</p>'
         + '<p class="sub" style="margin:6px 0 0;">Si la aseguradora pide un documento sensible (foto del Social, ITIN, documento migratorio, talón de cheque…), <b>no lo recibas por WhatsApp ni por correo</b>: mándale al cliente el link seguro y él lo sube directo aquí.</p>'
         + (n.error ? '' : '<p style="margin:8px 0 0; font-weight:700; color:var(--navy);">Documentos protegidos que tiene: ' + (n.data || 0) + '</p>');
@@ -7383,7 +7393,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(st.error){ body.innerHTML = '<p class="sub" style="color:#C23B3B;">' + (/secure_status|function/.test(st.error.message || '') ? 'Falta correr migracion_datos_protegidos.sql y migracion_seccion_protegida.sql en Supabase.' : 'No se pudo cargar: ' + secEsc(st.error.message)) + '</p>'; return; }
     const d = st.data || {};
     if(!d.can_see){ body.innerHTML = '<p class="sub">Este cliente no es tuyo: no puedes abrir su información protegida.</p>'; return; }
-    head.innerHTML = linkBtn;
+    head.innerHTML = linkBtn; protReqsLoad(clientId);
     if(!d.open){
       body.innerHTML = '<p class="sub" style="margin:0 0 8px;">Seguro Social, cuenta de banco y documentos sensibles' + (d.docs ? ' (' + d.docs + ' documento' + (d.docs === 1 ? '' : 's') + ')' : '') + '. Para verlos, escribe <b>tu clave</b> (tu fecha de nacimiento, MMDDAAAA). Se abre por 15 minutos y queda registrado.</p>'
         + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;"><input type="password" id="prot-pin" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="MMDDAAAA" style="width:150px;" onkeydown="if(event.key===\'Enter\') protUnlock()">'
@@ -7460,23 +7470,166 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     try{ await sb.from('client_secure_log').insert({ client_id: PROT.clientId, kind: 'doc', action: 'documento_subido' }); }catch(e){}
     document.getElementById('prot-file').value = ''; protMsg('success', 'Documento guardado en la sección protegida.'); protLoadDocs();
   }
-  // Link seguro para que el cliente suba sus documentos desde el teléfono
+  // Link seguro «paso por paso»: se escoge qué documentos pedir (frente y reverso por separado) y el cliente los sube uno por uno.
+  // Después se copia el link, se manda por WhatsApp o por correo. Quien lo pidió recibe el aviso en Inicio cuando el cliente los envía.
+  const PROT_REQ_PRESETS = [
+    ['Licencia de conducir — frente', "Driver's license — front"], ['Licencia de conducir — reverso', "Driver's license — back"],
+    ['Identificación (ID) — frente', 'ID card — front'], ['Identificación (ID) — reverso', 'ID card — back'],
+    ['Pasaporte — frente (página de la foto)', 'Passport — photo page'], ['Pasaporte — reverso', 'Passport — back'],
+    ['Tarjeta de residencia — frente', 'Green card — front'], ['Tarjeta de residencia — reverso', 'Green card — back'],
+    ['Permiso de trabajo — frente', 'Work permit (EAD) — front'], ['Permiso de trabajo — reverso', 'Work permit (EAD) — back'],
+    ['Tarjeta del Seguro Social', 'Social Security card'], ['Carta del ITIN', 'ITIN letter'],
+    ['Documento migratorio (I-94, I-797, parole…)', 'Immigration document (I-94, I-797, parole…)'],
+    ['Cheque anulado', 'Voided check'], ['Talón de pago (pay stub)', 'Pay stub'], ['Estado de cuenta del banco', 'Bank statement'], ['Prueba de ingresos', 'Proof of income']
+  ];
+  let PREQ = { sel: [], custom: [], client: null, res: null };
+  function preqEsc(x){ return secEsc(x); }
   async function protLinkOpen(){
-    const note = prompt('¿Qué documento le pides al cliente? (opcional, lo va a ver en la página)\nEj: foto del Seguro Social y talón de cheque', '');
-    if(note === null) return;
-    const r = await sb.rpc('create_sensitive_upload_link', { p_client: PROT.clientId, p_note: note });
-    if(r.error || !r.data || !r.data.token){ protMsg('error', 'No se pudo crear el link: ' + (r.error ? r.error.message : '')); return; }
-    const url = new URL('subir-documentos.html', location.href); url.search = '?t=' + r.data.token;
-    const c = (typeof allClients !== 'undefined' ? allClients : []).find(x => x.id === PROT.clientId) || {};
-    const first = c.first_name || String(c.full_name || '').split(' ')[0] || '';
-    const text = 'Hola' + (first ? ' ' + first : '') + ', soy ' + ((currentProfile && currentProfile.full_name) || 'tu agente') + ' de GMAX All Insurance. ' + (note.trim() ? 'Para tu póliza necesitamos: ' + note.trim() + '. ' : '') + 'Súbelo aquí de forma segura (solo tu agente lo puede ver; el enlace vence en 72 horas): ' + url.href;
-    const d = String(c.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-    const body = document.getElementById('prot-body');
-    const box = document.createElement('div'); box.style.cssText = 'margin-top:10px; padding:12px; background:#F7F3FC; border:1px solid #DCCBF0; border-radius:10px;';
-    box.innerHTML = '<b>Link listo (vence en 72 horas, máximo 10 archivos)</b><textarea id="prot-link-text" rows="4" style="width:100%; margin-top:6px; font-size:13px;">' + secEsc(text) + '</textarea>'
-      + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">' + (d.length === 10 ? '<a class="btn-primary" style="width:auto; padding:8px 14px; text-decoration:none;" target="_blank" rel="noopener" href="https://wa.me/1' + d + '?text=' + encodeURIComponent(text) + '">Abrir WhatsApp</a>' : '<span class="sub">El cliente no tiene un teléfono de 10 dígitos guardado.</span>')
-      + '<button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById(\'prot-link-text\').value); this.textContent=\'Copiado ✓\'">Copiar mensaje</button></div>';
-    body.appendChild(box);
+    const id = PROT.clientId; if(!id) return;
+    PREQ = { sel: [], custom: [], client: null, res: null };
+    try{ const r = await sb.from('clients').select('first_name, full_name, phone, email, preferred_language').eq('id', id).maybeSingle(); PREQ.client = (Array.isArray(r.data) ? r.data[0] : r.data) || null; }catch(e){}
+    if(!PREQ.client){ const c = (typeof allClients !== 'undefined' ? allClients : []).find(x => x.id === id); PREQ.client = c || {}; }
+    let ov = document.getElementById('preq-ov');
+    if(!ov){ ov = document.createElement('div'); ov.id = 'preq-ov'; ov.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9999; display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:30px 12px;'; document.body.appendChild(ov); }
+    ov.style.display = 'flex'; preqPaint();
+  }
+  function preqClose(){ const ov = document.getElementById('preq-ov'); if(ov) ov.style.display = 'none'; if(PREQ.res) protReqsLoad(PROT.clientId); }
+  function preqAll(){ return PROT_REQ_PRESETS.map(p => ({ label: p[0], label_en: p[1] })).concat(PREQ.custom.map(c => ({ label: c, label_en: '' }))); }
+  function preqToggle(label){ const k = PREQ.sel.indexOf(label); if(k >= 0) PREQ.sel.splice(k, 1); else if(PREQ.sel.length < 15) PREQ.sel.push(label); else alert('Máximo 15 documentos por link.'); preqPaint(); }
+  function preqAddCustom(){
+    const el = document.getElementById('preq-custom'); const v = String(el.value || '').replace(/[\r\n\t<>]+/g, ' ').trim().slice(0, 80);
+    if(!v) return; if(!PREQ.custom.includes(v) && !PROT_REQ_PRESETS.some(p => p[0] === v)) PREQ.custom.push(v);
+    if(!PREQ.sel.includes(v)){ if(PREQ.sel.length >= 15){ alert('Máximo 15 documentos por link.'); return; } PREQ.sel.push(v); }
+    PREQ.note = (document.getElementById('preq-note') || {}).value || PREQ.note || '';
+    preqPaint(); const n = document.getElementById('preq-custom'); if(n) n.focus();
+  }
+  function preqPaint(){
+    const ov = document.getElementById('preq-ov'); if(!ov) return;
+    const box = '<div style="background:#fff; border-radius:16px; max-width:640px; width:100%; padding:20px; box-shadow:0 20px 60px rgba(0,0,0,.3);">';
+    const c = PREQ.client || {}; const name = c.full_name || 'el cliente';
+    if(PREQ.res){ ov.innerHTML = box + preqResultHtml() + '</div>'; return; }
+    const noteVal = PREQ.note != null ? PREQ.note : '';
+    ov.innerHTML = box
+      + '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><h3 style="margin:0; color:var(--navy);">Pedir documentos a ' + preqEsc(name) + '</h3><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px;" onclick="preqClose()">✕</button></div>'
+      + '<p class="sub" style="margin:6px 0 12px;">Marca lo que necesitas. El cliente los va a subir uno por uno, en este orden, y al final los envía. Frente y reverso van por separado.</p>'
+      + '<div style="display:flex; flex-wrap:wrap; gap:8px;">' + preqAll().map(it => { const on = PREQ.sel.includes(it.label); const n = PREQ.sel.indexOf(it.label) + 1;
+          return '<button type="button" data-preq="' + preqEsc(it.label) + '" onclick="preqToggle(this.getAttribute(\'data-preq\'))" style="cursor:pointer; padding:8px 12px; border-radius:999px; font-size:13px; font-weight:600; border:1.5px solid ' + (on ? 'var(--navy)' : '#CBD5E1') + '; background:' + (on ? 'var(--navy)' : '#fff') + '; color:' + (on ? '#fff' : '#1E293B') + ';">' + (on ? n + '. ' : '+ ') + preqEsc(it.label) + '</button>'; }).join('') + '</div>'
+      + '<div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;"><input type="text" id="preq-custom" maxlength="80" placeholder="Otro documento (ej: Título del carro — frente)" style="flex:1; min-width:220px;" onkeydown="if(event.key===\'Enter\'){ event.preventDefault(); preqAddCustom(); }">'
+      + '<button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="preqAddCustom()">+ Agregar</button></div>'
+      + '<label for="preq-note" style="display:block; margin-top:12px; font-weight:700;">Nota para el cliente (opcional)</label><textarea id="preq-note" rows="2" maxlength="300" style="width:100%;" placeholder="Ej: la aseguradora los pide para emitir tu póliza" oninput="PREQ.note=this.value">' + preqEsc(noteVal) + '</textarea>'
+      + '<p class="sub" style="margin:10px 0 0;">' + (PREQ.sel.length ? 'Se le van a pedir ' + PREQ.sel.length + ' documento' + (PREQ.sel.length === 1 ? '' : 's') + '. El link vence en 72 horas.' : 'Todavía no has marcado ningún documento.') + '</p>'
+      + '<div class="msg" id="preq-msg"></div>'
+      + '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;"><button type="button" class="btn-ghost" style="width:auto; padding:9px 16px;" onclick="preqClose()">Cancelar</button>'
+      + '<button type="button" class="btn-primary" id="preq-create" style="width:auto; padding:9px 18px; margin:0;" onclick="preqCreate()"' + (PREQ.sel.length ? '' : ' disabled') + '>Crear link</button></div>';
+  }
+  function preqMsg(type, text){ const el = document.getElementById('preq-msg'); if(el){ el.className = 'msg' + (type ? ' ' + type : ''); el.textContent = text || ''; } }
+  async function preqCreate(){
+    if(!PREQ.sel.length) return;
+    const all = preqAll(); const items = PREQ.sel.map(l => { const it = all.find(x => x.label === l) || { label: l }; return { label: it.label, label_en: it.label_en || '' }; });
+    const note = String(PREQ.note || '').trim();
+    const btn = document.getElementById('preq-create'); if(btn) btn.disabled = true; preqMsg('', 'Creando…');
+    const r = await sb.rpc('create_sensitive_upload_link', { p_client: PROT.clientId, p_note: note || null, p_items: items });
+    if(r.error || !r.data || !r.data.token){ if(btn) btn.disabled = false; preqMsg('error', 'No se pudo crear el link: ' + (r.error ? r.error.message : '') + (r.error && /function|p_items/.test(r.error.message || '') ? ' (falta correr migracion_link_documentos_por_pasos.sql)' : '')); return; }
+    const url = new URL('subir-documentos.html', location.href); url.search = '?t=' + r.data.token; url.hash = '';
+    PREQ.res = { token: r.data.token, url: url.toString(), items, note };
+    preqPaint();
+  }
+  function preqMessageText(){
+    const c = PREQ.client || {}; const first = c.first_name || String(c.full_name || '').trim().split(/\s+/)[0] || '';
+    const en = /^en/i.test(c.preferred_language || ''); const items = PREQ.res.items;
+    const me = (currentProfile && currentProfile.full_name) || (en ? 'your agent' : 'tu agente');
+    return en
+      ? 'Hi' + (first ? ' ' + first : '') + ', this is ' + me + ' from GMAX All Insurance. For your policy we need: ' + items.map(i => i.label_en || i.label).join('; ') + '. Please upload them here, step by step and securely (the link expires in 72 hours): ' + PREQ.res.url
+      : 'Hola' + (first ? ' ' + first : '') + ', soy ' + me + ' de GMAX All Insurance. Para tu póliza necesitamos: ' + items.map(i => i.label).join('; ') + '. Súbelos aquí paso por paso, de forma segura (el link vence en 72 horas): ' + PREQ.res.url;
+  }
+  function preqCopy(text, btn){
+    const done = () => { if(btn){ const o = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => { btn.textContent = o; }, 1800); } };
+    try{ navigator.clipboard.writeText(text).then(done, () => { prompt('Copia el texto:', text); }); }catch(e){ prompt('Copia el texto:', text); }
+  }
+  function preqResultHtml(){
+    const c = PREQ.client || {}; const d = String(c.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+    const txt = preqMessageText();
+    return '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><h3 style="margin:0; color:var(--navy);">Link listo</h3><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px;" onclick="preqClose()">✕</button></div>'
+      + '<p class="sub" style="margin:6px 0 10px;">' + PREQ.res.items.length + ' documento' + (PREQ.res.items.length === 1 ? '' : 's') + ': ' + PREQ.res.items.map((i, k) => (k + 1) + '. ' + preqEsc(i.label)).join(' · ') + '. Vence en 72 horas. Cuando el cliente los envíe te sale el aviso en Inicio.</p>'
+      + '<label style="font-weight:700;">Link</label><div style="display:flex; gap:8px; flex-wrap:wrap;"><input type="text" id="preq-url" readonly value="' + preqEsc(PREQ.res.url) + '" style="flex:1; min-width:220px; font-size:13px;" onclick="this.select()">'
+      + '<button type="button" class="btn-primary" style="width:auto; padding:8px 14px; margin:0;" onclick="preqCopy(PREQ.res.url, this)">Copiar link</button></div>'
+      + '<label style="font-weight:700; display:block; margin-top:12px;">Mensaje para el cliente</label><textarea id="preq-text" rows="4" style="width:100%; font-size:13px;">' + preqEsc(txt) + '</textarea>'
+      + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;"><button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="preqCopy(document.getElementById(\'preq-text\').value, this)">Copiar mensaje</button>'
+      + (d.length === 10 ? '<a class="btn-ghost" style="width:auto; padding:8px 14px; text-decoration:none;" target="_blank" rel="noopener" href="https://wa.me/1' + d + '?text=' + encodeURIComponent(txt) + '" onclick="this.href=\'https://wa.me/1' + d + '?text=\'+encodeURIComponent(document.getElementById(\'preq-text\').value)">WhatsApp</a>' : '') + '</div>'
+      + '<label for="preq-email" style="font-weight:700; display:block; margin-top:14px;">Enviar por correo</label><div style="display:flex; gap:8px; flex-wrap:wrap;"><input type="email" id="preq-email" value="' + preqEsc(c.email || '') + '" placeholder="correo@cliente.com" style="flex:1; min-width:220px;">'
+      + '<select id="preq-lang" style="width:auto;"><option value="es"' + (/^en/i.test(c.preferred_language || '') ? '' : ' selected') + '>Español</option><option value="en"' + (/^en/i.test(c.preferred_language || '') ? ' selected' : '') + '>English</option></select>'
+      + '<button type="button" class="btn-primary" id="preq-send" style="width:auto; padding:8px 14px; margin:0;" onclick="preqEmail()">Enviar correo</button></div>'
+      + '<div class="msg" id="preq-msg"></div>'
+      + '<div style="display:flex; justify-content:flex-end; margin-top:14px;"><button type="button" class="btn-ghost" style="width:auto; padding:9px 16px;" onclick="preqClose()">Listo</button></div>';
+  }
+  async function preqEmail(){
+    const to = String((document.getElementById('preq-email') || {}).value || '').trim();
+    if(!/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i.test(to)){ preqMsg('error', 'Escribe un correo válido.'); return; }
+    const btn = document.getElementById('preq-send'); if(btn) btn.disabled = true; preqMsg('', 'Enviando…');
+    try{
+      const { data: { session } } = await sb.auth.getSession();
+      const base = PREQ.res.url.split('?')[0];
+      const resp = await fetch(SUPABASE_URL + '/functions/v1/sensitive-upload', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (session ? session.access_token : ''), 'apikey': SUPABASE_ANON_KEY },
+        body: JSON.stringify({ action: 'email', t: PREQ.res.token, to, lang: (document.getElementById('preq-lang') || {}).value || 'es', base }) });
+      const j = await resp.json().catch(() => ({}));
+      if(!resp.ok || !j.ok) throw new Error(j.error || ('error ' + resp.status));
+      preqMsg('success', 'Correo enviado a ' + to + '.');
+    }catch(e){ preqMsg('error', 'No se pudo enviar: ' + ((e && e.message) || e) + '. Puedes copiar el link y mandarlo por otro lado.'); }
+    if(btn) btn.disabled = false;
+  }
+  // Solicitudes del cliente: qué se pidió y qué ya llegó (se actualiza sola cada 30 s mientras haya alguna pendiente)
+  async function protReqsLoad(clientId){
+    const box = document.getElementById('prot-reqs'); if(!box || clientId !== PROT.clientId) return;
+    const r = await sb.rpc('list_upload_links', { p_client: clientId });
+    if(clientId !== PROT.clientId) return;
+    if(r.error){ box.innerHTML = ''; return; }
+    const rows = Array.isArray(r.data) ? r.data : [];
+    clearInterval(PROT.reqTimer);
+    if(!rows.length){ box.innerHTML = ''; return; }
+    const now = Date.now(); let pending = false;
+    const prevDone = PROT.reqDone || {}; PROT.reqDone = {};
+    box.innerHTML = '<h5 style="margin:6px 0 6px;">📲 Documentos pedidos al cliente</h5>' + rows.slice(0, 6).map(l => {
+      const items = l.items || []; const done = items.filter(i => i.done).length;
+      const expired = !l.completed_at && Date.parse(l.expires_at) < now;
+      const st = l.completed_at ? ['#177A54', 'Enviados ✓'] : l.revoked ? ['#64748B', 'Cancelado'] : expired ? ['#B45309', 'Venció sin enviar'] : ['#1D4ED8', 'Esperando al cliente (' + done + ' de ' + items.length + ')'];
+      const open = !l.completed_at && !l.revoked && !expired; if(open) pending = true;
+      PROT.reqDone[l.id] = !!l.completed_at;
+      const canCancel = open && (isAdminUser() || l.mine);
+      return '<div style="padding:8px 10px; border:1px solid var(--line); border-radius:10px; margin-bottom:6px;">'
+        + '<div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;"><span style="font-size:13px;"><b style="color:' + st[0] + ';">' + st[1] + '</b> · pedido por ' + preqEsc(l.created_by_name || '—') + ' · ' + new Date(l.created_at).toLocaleString('es-US', { dateStyle: 'short', timeStyle: 'short' }) + (l.emailed_to ? ' · correo a ' + preqEsc(l.emailed_to) : '') + '</span>'
+        + (canCancel ? '<button type="button" class="btn-ghost" style="width:auto; padding:3px 10px; font-size:12px;" onclick="protReqCancel(\'' + l.id + '\')">Cancelar link</button>' : '') + '</div>'
+        + '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">' + items.map(i => '<span style="font-size:12px; padding:3px 9px; border-radius:999px; background:' + (i.done ? '#E4F6EC' : '#F1F5F9') + '; color:' + (i.done ? '#177A54' : '#475569') + ';">' + (i.done ? '✓ ' : '○ ') + preqEsc(i.label) + '</span>').join('') + '</div></div>';
+    }).join('');
+    // Si alguna se acaba de enviar y la sección está abierta, se recargan los documentos
+    if(Object.keys(PROT.reqDone).some(k => PROT.reqDone[k] && prevDone[k] === false) && document.getElementById('prot-docs')) protLoadDocs();
+    if(pending) PROT.reqTimer = setInterval(() => protReqsLoad(clientId), 30000);
+  }
+  async function protReqCancel(id){
+    if(!confirm('¿Cancelar este link? El cliente ya no lo va a poder usar.')) return;
+    const r = await sb.rpc('revoke_upload_link', { p_link: id });
+    if(r.error){ protMsg('error', 'No se pudo cancelar: ' + r.error.message); return; }
+    protReqsLoad(PROT.clientId);
+  }
+  // Aviso en Inicio para quien pidió los documentos
+  async function loadDashboardDocRequests(){
+    const card = document.getElementById('dashDocReqCard'), list = document.getElementById('dashDocReqList'); if(!card || !list) return;
+    const r = await sb.rpc('my_upload_link_updates');
+    const rows = (!r.error && Array.isArray(r.data)) ? r.data : [];
+    if(!rows.length){ card.style.display = 'none'; list.innerHTML = ''; return; }
+    card.style.display = 'block';
+    list.innerHTML = rows.map(x => '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #CDEBDA; flex-wrap:wrap;">'
+      + '<span><b>' + preqEsc(x.client_name || 'Cliente') + '</b> envió ' + (x.count === 1 ? 'el documento' : 'los ' + x.count + ' documentos') + ' que pediste · ' + new Date(x.completed_at).toLocaleString('es-US', { dateStyle: 'short', timeStyle: 'short' }) + '</span>'
+      + '<span style="display:flex; gap:6px;"><button type="button" class="btn-primary" style="width:auto; padding:6px 12px; margin:0; font-size:13px;" onclick="docReqOpen(\'' + x.id + '\', \'' + x.client_id + '\')">Abrir perfil</button>'
+      + '<button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" onclick="docReqAck(\'' + x.id + '\')">Visto</button></span></div>').join('');
+  }
+  async function docReqAck(id){ try{ await sb.rpc('ack_upload_link', { p_link: id }); }catch(e){} loadDashboardDocRequests(); }
+  async function docReqOpen(id, clientId){
+    try{ await sb.rpc('ack_upload_link', { p_link: id }); }catch(e){}
+    loadDashboardDocRequests();
+    await goToClientFromUnderwriting(clientId);
+    const go = (n) => { const el = document.getElementById('cd-protectedCard'); if(el && el.style.display !== 'none'){ try{ el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e){} } else if(n < 20) setTimeout(() => go(n + 1), 250); };
+    go(0);
   }
   // =================== FIN DATOS PROTEGIDOS ===================
 
