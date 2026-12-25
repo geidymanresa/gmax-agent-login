@@ -444,6 +444,8 @@
 #tab-vidasalud .vs-newclient .gi{width:18px; height:18px; margin-right:8px; vertical-align:-3px;}
 /* ===== GI-ICONS-END ===== */
 </style>
+<style>#vs-body.vs-solo > :not(#vs-detail){display:none !important;}
+.vs-ctable td{vertical-align:top;} .vs-ctable tr.vs-crow{cursor:pointer;} .vs-ctable tr.vs-crow:hover td{background:#FBF6FD;}</style>
 </head>
 <body>
 <header class="vsp-top">
@@ -1145,7 +1147,7 @@ function vsLeadAgent(c){
   return id ? VS.agents.find(a => a.id === id) || null : null;
 }
 // ¿Por dónde entró? — Web (con el agente de la página), registrado por Atención al cliente / un agente, o redes sociales.
-function vsLeadOrigin(c){
+function vsLeadOrigin(c, noAgent){
   const x = (VS.leadX && VS.leadX.clients[c.client_id]) || {}, ag = vsLeadAgent(c), it = VS.leadX && VS.leadX.intake[c.id];
   const parts = [];
   if(x.source_public_form){
@@ -1162,7 +1164,7 @@ function vsLeadOrigin(c){
     parts.push('<span class="badge blue" title="Llegó por el formulario de cotizar">🌐 Web</span>');
   }
   if(x.lead_source && typeof x.lead_source === 'string' && x.lead_source !== 'web') parts.push('<span class="badge" style="background:#EEF4FF; color:#2B4A9B;">📱 ' + vsEsc(String(x.lead_source).replace(/_+/g, ' ')) + '</span>');
-  if(vsIsStaff() && !x.source_public_form) parts.push(ag
+  if(vsIsStaff() && !x.source_public_form && !noAgent) parts.push(ag
     ? '<span class="badge" style="background:#EDEFF5; color:#3A3F55;" title="Agente asignado">👤 ' + vsEsc(ag.full_name || 'Agente') + (ag.producer_code ? ' — ' + vsEsc(ag.producer_code) : '') + '</span>'
     : '<span class="badge" style="background:#F5E9E9; color:#7A3030;" title="Sin agente asignado">👤 Sin agente asignado</span>');
   return parts.join(' ');
@@ -1258,7 +1260,7 @@ function vsRenderClients(){
   const btn = ([v, l]) => '<button type="button" class="btn-ghost vs-sfbtn' + (f.status === v ? ' on' : '') + '" data-status="' + v + '" onclick="vsCfSet(\'status\', \'' + v + '\')" style="width:auto; padding:7px 14px; font-size:13.5px;' + (f.status === v ? ' background:#6B1F4B; color:#fff; border-color:#6B1F4B;' : '') + '">' + l + ' <span class="vs-sfc" data-c="' + v + '"></span></button>';
   const agentSel = vsIsStaff() ? '<select id="vs-cf-agent" onchange="vsCfSet(\'agent\', this.value)" style="width:auto; padding:7px 12px; font-size:13.5px;"><option value="">Todos los agentes</option>' + VS.agents.map(a => '<option value="' + vsEsc(a.id) + '"' + (f.agent === a.id ? ' selected' : '') + '>' + vsEsc(a.full_name || 'Agente') + '</option>').join('') + '</select>' : '';
   body.innerHTML = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><h3 style="margin:0;">📄 Clientes y leads de Vida y Salud</h3></div>'
-    + '<p class="sub" style="margin:4px 0 10px;">Todas las personas con Vida y Salud: leads, clientes activos, inactivos, no interesados y no contactar. Toca «Ver» para abrir su perfil.</p>'
+    + '<p class="sub" style="margin:4px 0 10px;">Todas las personas con Vida y Salud: leads, clientes activos, inactivos, no interesados y no contactar. Toca un cliente para abrir su perfil.</p>'
     + '<div class="form-row" style="max-width:420px; margin:0 0 10px;"><input type="search" id="vs-cf-q" placeholder="Buscar por nombre, correo, teléfono, compañía o número de póliza…" value="' + vsEsc(f.q) + '" oninput="vsCfSet(\'q\', this.value, true)"></div>'
     + '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">' + VS_CLIENT_STATUS.map(btn).join('')
     + '<select id="vs-cf-cat" onchange="vsCfSet(\'cat\', this.value)" style="width:auto; padding:7px 12px; font-size:13.5px; margin-left:6px;"><option value="">Todos los productos</option>' + VS_CATS.map(k => '<option value="' + k[0] + '"' + (f.cat === k[0] ? ' selected' : '') + '>' + vsEsc(k[1]) + '</option>').join('') + '</select>' + agentSel + '</div>'
@@ -1267,7 +1269,7 @@ function vsRenderClients(){
     + '<span class="sub" style="margin:0;">hasta</span><input type="text" id="vs-cf-to" value="' + vsEsc(f.to) + '" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" style="width:130px;" oninput="maskDateInput(this); vsCfSet(\'to\', this.value, true)">'
     + '<button type="button" class="btn-ghost vs-mini" onclick="vsCfClear()">Quitar filtros</button></div></div>'
     + '<div id="vs-add"></div><div id="vs-detail"></div>'
-    + '<div class="dash-card"><div class="sub" id="vs-cf-count" style="margin:0 0 6px;"></div><div id="vs-cf-list"></div><div id="vs-cf-pager" style="margin-top:10px; text-align:center;"></div></div>'
+    + '<div class="dash-card"><div class="sub" id="vs-cf-count" style="margin:0 0 6px;"></div><div class="dash-table-wrap"><table class="dash-table vs-ctable"><thead><tr><th>Nombre</th><th>Teléfono</th><th>Producto</th><th>Compañía</th><th>Núm. de póliza</th><th>Última transacción</th></tr></thead><tbody id="vs-cf-list"></tbody></table></div><div id="vs-cf-pager" style="margin-top:10px; text-align:center;"></div></div>'
     + '<div id="vs-webleads-body" style="display:none;"></div>';
   vsPaintClients(); if(VS.adding) vsPaintAdd(); if(VS.sel) vsPaintDetail();
   vsClientsExtra().then(() => { if(VS.view === 'ventas') vsPaintClients(); }).catch(() => {});
@@ -1291,19 +1293,32 @@ function vsPaintClients(){
   document.getElementById('vs-cf-count').textContent = rows.length + ' persona' + (rows.length === 1 ? '' : 's');
   const color = { activo: ['#E9F7F0', '#177A54'], lead_nuevo: ['#E8F0FE', '#1E4FA0'], inactivo: ['#EDEFF5', '#3A3F55'], no_contactar: ['#F5E9E9', '#7A3030'], no_interesado: ['#EDEFF5', '#3A3F55'] };
   const start = (VS.cf.page - 1) * per;
+  const staff = vsIsStaff();
   box.innerHTML = rows.length ? rows.slice(start, start + per).map(r => {
     const cc = color[r.status] || color.lead_nuevo, top = r.cs.slice().sort((a, b) => VS_STAGES.findIndex(z => z[0] === b.stage) - VS_STAGES.findIndex(z => z[0] === a.stage))[0];
     const lang = String(r.x.preferred_language || '').toLowerCase().indexOf('en') === 0 ? 'EN' : 'ES';
     const label = r.status === 'lead_nuevo' && top && top.stage !== 'lead' ? vsStageLabel(top.stage) : VS_CLIENT_STATUS_LABEL[r.status];
-    const col = (VS_CATS.find(k => k[0] === vsCategory(r.cs[0])) || [0, 0, '#6B3FA0'])[2];
-    return '<div class="vs-leadrow" style="padding:8px 8px 8px 16px; border-bottom:1px solid #E1D5EE; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:linear-gradient(' + col + ',' + col + ') left top/6px 100% no-repeat;">'
-      + '<div><strong>' + vsEsc(r.client.full_name || 'Cliente') + '</strong> <span class="badge" style="background:' + cc[0] + '; color:' + cc[1] + ';">' + vsEsc(label) + '</span> '
-      + '<span class="badge" style="background:#EDEFF5; color:#3A3F55;" title="Idioma de sus correos">' + lang + '</span> ' + vsLeadOrigin(r.rep)
-      + (r.client.phone ? ' <span class="sub" style="margin:0;">' + vsEsc(vsFmtPhone(r.client.phone)) + '</span>' : '')
-      + '<div style="margin-top:4px;">' + vsLeadProductChip(r.rep) + '</div></div>'
-      + '<span class="sub" style="margin:0 0 0 auto;" title="Fecha en que se registró">📅 ' + vsEsc(vsFmtDate(r.since)) + '</span>'
-      + '<div><button type="button" class="btn-ghost" style="width:auto; padding:6px 14px;" onclick="goToClientFromUnderwriting(\'' + vsEsc(r.id) + '\')">Ver</button></div></div>';
-  }).join('') : '<p class="sub">' + (all.length ? 'Nadie con esos filtros.' : 'Todavía no hay clientes ni leads de Vida y Salud.') + '</p>';
+    // Agente de cada póliza (si hay varios, se ven todos); si ninguna tiene agente, el agente asignado al cliente
+    const agIds = Array.from(new Set(r.cs.map(c => c.agent_id).filter(Boolean)));
+    if(!agIds.length && r.x.assigned_agent_id) agIds.push(r.x.assigned_agent_id);
+    const agents = staff ? (agIds.length ? agIds.map(id => '<span class="badge" style="background:#EDEFF5; color:#3A3F55;" title="Agente de la póliza">👤 ' + vsEsc(vsAgentName(id)) + '</span>').join(' ') : '<span class="badge" style="background:#F5E9E9; color:#7A3030;">👤 Sin agente</span>') : '';
+    const last = r.cs.map(c => c.updated_at || c.created_at).filter(Boolean).sort().pop();
+    const nameCell = '<strong>' + vsEsc(r.client.full_name || 'Cliente') + '</strong> <span class="badge" style="background:' + cc[0] + '; color:' + cc[1] + ';">' + vsEsc(label) + '</span> '
+      + '<span class="badge" style="background:#EDEFF5; color:#3A3F55;" title="Idioma del cliente">' + lang + '</span> ' + vsLeadOrigin(r.rep, true) + (agents ? ' ' + agents : '');
+    const open = ' onclick="goToClientFromUnderwriting(\'' + vsEsc(r.id) + '\')"';
+    const n = r.cs.length;
+    return r.cs.map((c, i) => {
+      const cat = VS_CATS.find(z => z[0] === vsCategory(c)), col = (cat && cat[2]) || '#6B3FA0';
+      const prod = '<span class="vs-chip" style="color:' + col + '; border-color:' + col + '55; background:' + col + '14;">' + vsEsc((c.product_type && cat && c.product_type !== cat[1]) ? (cat[1] + ' · ' + c.product_type) : (cat ? cat[1] : (c.product_type || c.product_line))) + '</span>'
+        + ' <span class="sub" style="margin:0; font-size:12px;">' + vsEsc(vsStageLabel(c.stage)) + '</span>';
+      const company = vsEsc(c.carrier || '—') + (c.plan_name ? '<div class="sub" style="margin:0; font-size:12px;">' + vsEsc(c.plan_name) + '</div>' : '');
+      const pol = c.policy_number ? vsEsc(c.policy_number) : (c.ffm_app_id ? '<span class="sub" style="margin:0;" title="FFM / aplicación">App ' + vsEsc(c.ffm_app_id) + '</span>' : '—');
+      return '<tr class="vs-crow"' + open + ' style="box-shadow:inset 5px 0 0 ' + col + ';">'
+        + (i === 0 ? '<td rowspan="' + n + '">' + nameCell + '</td><td rowspan="' + n + '" style="white-space:nowrap;">' + (r.client.phone ? vsEsc(vsFmtPhone(r.client.phone)) : '—') + '</td>' : '')
+        + '<td>' + prod + '</td><td>' + company + '</td><td>' + pol + '</td>'
+        + (i === 0 ? '<td rowspan="' + n + '" style="white-space:nowrap;">' + (last ? vsEsc(vsFmtDate(vsLocalDay(last))) : '—') + '</td>' : '') + '</tr>';
+    }).join('');
+  }).join('') : '<tr><td colspan="6"><p class="sub" style="margin:0;">' + (all.length ? 'Nadie con esos filtros.' : 'Todavía no hay clientes ni leads de Vida y Salud.') + '</p></td></tr>';
   document.getElementById('vs-cf-pager').innerHTML = pages > 1
     ? '<button type="button" class="btn-ghost" style="width:auto; padding:6px 14px;" ' + (VS.cf.page <= 1 ? 'disabled' : '') + ' onclick="vsCfPage(-1)">← Anteriores</button><span class="sub" style="margin:0 10px;">Página ' + VS.cf.page + ' de ' + pages + '</span><button type="button" class="btn-ghost" style="width:auto; padding:6px 14px;" ' + (VS.cf.page >= pages ? 'disabled' : '') + ' onclick="vsCfPage(1)">Siguientes →</button>' : '';
 }
@@ -2993,9 +3008,9 @@ async function vsSelect(id){
   if(VS.sel !== id) return;
   VS.members = m.data || []; VS.docs = d.data || []; VS.acts = a.data || [];
   vsReqRecount(); vsPaintDetail();
-  const el = document.getElementById('vs-detail'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try{ window.scrollTo({ top: 0 }); }catch(e){}   // el caso se ve solo: arriba del todo, con «← Volver» a la vista
 }
-function vsCloseDetail(){ VS.sel = null; vsPaintDetail(); vsPaintRows(); }
+function vsCloseDetail(){ VS.sel = null; vsPaintDetail(); if(VS.view === 'ventas' && !VS.f.alert) vsPaintClients(); else if(VS.view === 'leads' && !VS.f.alert && typeof vsPaintLeads === 'function') vsPaintLeads(); else vsPaintRows(); }
 
 async function vsMyHsUrl(){
   if(VS.myHsUrl !== undefined) return VS.myHsUrl;
@@ -3006,6 +3021,8 @@ async function vsMyHsUrl(){
 
 function vsPaintDetail(){
   const c = vsCur(), box = document.getElementById('vs-detail'); if(!box) return;
+  // Con un caso abierto se esconde todo lo demás (filtros y lista de otros clientes); «← Volver» regresa a la lista.
+  { const vb = document.getElementById('vs-body'); if(vb){ const was = vb.classList.contains('vs-solo'); vb.classList.toggle('vs-solo', !!c); if(!!c !== was) try{ window.scrollTo({ top: 0 }); }catch(e){} } }
   if(!c){ box.innerHTML = ''; return; }
   const L = VS_LINES[c.product_line] || { icon: '', label: c.product_line };
   const isAca = c.product_line === 'aca', isVida = c.product_line === 'vida', isMed = c.product_line === 'medicare', hsLine = isAca || isMed;
@@ -3014,7 +3031,9 @@ function vsPaintDetail(){
   const dateInp = (id, label, iso) => inp(id, label + ' (MM/DD/AAAA)', iso ? vsFmtDate(iso) : '', 'maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)"');
   const money = (id, label, v) => inp(id, label, v === null || v === undefined ? '' : Number(v).toFixed(2), 'inputmode="decimal" placeholder="0.00"');
   const sel = (id, label, opts, cur) => '<div><label for="' + id + '">' + label + '</label><select id="' + id + '">' + opts.map(o => '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + vsEsc(o[1]) + '</option>').join('') + '</select></div>';
-  let h = '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><div><h4 style="margin:0;">' + vsEsc((c.client && c.client.full_name) || 'Cliente') + ' — ' + vsEsc(L.icon + ' ' + L.label) + (c.product_type ? ' · ' + vsEsc(c.product_line === 'vida' ? vsVidaLabel(c) : c.product_type) : '') + '</h4>'
+  const backLabel = VS.view === 'leads' ? 'Leads' : VS.view === 'dashboard' ? 'Inicio' : 'Clientes';
+  let h = '<div style="margin:0 0 10px;"><button type="button" class="btn-ghost" style="width:auto; padding:8px 16px;" onclick="vsCloseDetail()">← Volver a ' + backLabel + '</button></div>'
+    + '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><div><h4 style="margin:0;">' + vsEsc((c.client && c.client.full_name) || 'Cliente') + ' — ' + vsEsc(L.icon + ' ' + L.label) + (c.product_type ? ' · ' + vsEsc(c.product_line === 'vida' ? vsVidaLabel(c) : c.product_type) : '') + '</h4>'
     + '<div class="sub" style="margin:2px 0 0;">' + vsEsc([c.client && vsFmtPhone(c.client.phone), c.client && c.client.email, c.client && c.client.date_of_birth ? 'nac. ' + vsFmtDate(c.client.date_of_birth) : ''].filter(Boolean).join(' · ')) + (vsIsAdmin() ? ' · Agente: ' + vsEsc(vsAgentName(c.agent_id)) : '') + '</div></div>'
     + '<div class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsOpenClient()">Abrir ficha del cliente</button>'
     + '<button type="button" class="btn-ghost vs-mini" title="Documentos de la póliza" onclick="var e=document.getElementById(\'vs-policy-docs\'); if(e) e.scrollIntoView({behavior:\'smooth\', block:\'start\'})">📑 Documentos de la póliza (' + VS.docs.filter(d => (d.kind || 'documento') === 'documento' && vsIsPolicyDoc(d)).length + ')</button>'
