@@ -623,22 +623,22 @@ const VS_TYPES = {
 const VS_STAGES = [
   ['lead', 'Lead', '#1F4E9E'], ['datos', 'Recolectando datos', '#7A5A00'], ['cotizado', 'Cotizado', '#5B3FA3'],
   ['solicitud', 'Solicitud enviada', '#0E6E8C'], ['aprobada', 'Aprobada', '#7A3E9D'], ['entrega', 'Firma de delivery', '#B4540A'],
-  ['pendientes', 'Pendientes (documentos)', '#C2410C'],
+  ['pendientes', 'Pendientes (documentos)', '#C2410C'], ['autorizacion', 'Pendiente de autorización', '#A16207'],
   ['activa', 'Activa', '#13633F'], ['cancelada', 'Cancelada', '#9B2222'], ['perdida', 'No compró', '#6B7280']
 ];
-const VS_OPEN = ['lead', 'datos', 'cotizado', 'solicitud', 'aprobada', 'entrega', 'pendientes'];
+const VS_OPEN = ['lead', 'datos', 'cotizado', 'solicitud', 'aprobada', 'entrega', 'pendientes', 'autorizacion'];
 // Documentos DE LA PÓLIZA (lo que manda la aseguradora): van en su propia sección, separados de los documentos del cliente.
 const VS_POLICY_DOCS = ['Póliza emitida', 'Ilustración de la póliza', 'Recibo de entrega (delivery)', 'Tarjeta del seguro', 'Tarjeta del plan', 'Cambio o enmienda', 'Carta de la aseguradora', 'Otro de la póliza'];
 function vsIsPolicyDoc(d){ return VS_POLICY_DOCS.includes(d.category); }
 const VS_DOCS = {
-  aca: ['Identificación (ID / licencia)', 'Prueba de ingresos', 'Prueba de estatus migratorio / ciudadanía', 'Carta / aviso del Mercado', 'Otro'],
+  aca: ['Identificación (ID / licencia)', 'Prueba de ingresos', 'Carta / aviso del Mercado', 'Otro'],
   vida: ['Identificación (ID / licencia)', 'Solicitud firmada', 'Examen médico / underwriting', 'Designación de beneficiarios', 'Otro'],
   suplementario: ['Identificación (ID / licencia)', 'Solicitud firmada', 'Otro'],
   medicare: ['Identificación (ID / licencia)', 'Tarjeta de Medicare', 'Formulario de alcance de cita (SOA)', 'Solicitud firmada', 'Otro']
 };
 // Documentos que normalmente hacen falta (se marcan ✓ cuando hay uno subido con esa categoría).
 const VS_REQUIRED = {
-  aca: ['Identificación (ID / licencia)', 'Prueba de ingresos', 'Prueba de estatus migratorio / ciudadanía'],
+  aca: ['Identificación (ID / licencia)', 'Prueba de ingresos'],
   vida: ['Identificación (ID / licencia)', 'Solicitud firmada'],
   suplementario: ['Solicitud firmada'],
   medicare: ['Tarjeta de Medicare', 'Formulario de alcance de cita (SOA)', 'Solicitud firmada']
@@ -748,7 +748,7 @@ function vsAlerts(cases, todayIso){
     ['term', 'Se acaba el término', 'Pólizas de término que terminan en ' + VS_TERM_WARN_DAYS + ' días o menos. Contacta al cliente para renovarla o cambiarla.', c => !!vsTermEndDue(c, todayIso)],
     ['follow', 'Seguimientos vencidos', 'Clientes con seguimiento para hoy o antes.', c => vsIsDue(c, todayIso)]
   ];
-  return defs.filter(d => d[0] !== 'auth' || ay).map(([key, label, help, fn]) => {
+  return defs.filter(d => (d[0] !== 'auth' || ay) && !['sep', 'dmi', 'binder'].includes(d[0])).map(([key, label, help, fn]) => {
     const list = cases.filter(fn);
     return { key, label, help, list };
   });
@@ -803,7 +803,7 @@ function vsReconcile(rows, cases, carrier){
   return { matched, notInCrm, missing };
 }
 
-const VS_REL = { titular: 'Titular', conyuge: 'Cónyuge', hijo: 'Hijo/a', dependiente: 'Dependiente', otro: 'Otro' };
+const VS_REL = { titular: 'Titular', conyuge: 'Cónyuge', padre: 'Padre', madre: 'Madre', hijo: 'Hijo/a', hijastro: 'Hijastro/a', dependiente: 'Dependiente', otro: 'Otro' };
 
 function vsStageLabel(s){ const x = VS_STAGES.find(r => r[0] === s); return x ? x[1] : s; }
 function vsStageColor(s){ const x = VS_STAGES.find(r => r[0] === s); return x ? x[2] : '#444'; }
@@ -3035,9 +3035,9 @@ function vsPaintDetail(){
   let h = '<div style="margin:0 0 10px;"><button type="button" class="btn-ghost" style="width:auto; padding:8px 16px;" onclick="vsCloseDetail()">← Volver a ' + backLabel + '</button></div>'
     + '<div class="dash-card"><div class="vs-row-flex" style="justify-content:space-between;"><div><h4 style="margin:0;">' + vsEsc((c.client && c.client.full_name) || 'Cliente') + ' — ' + vsEsc(L.icon + ' ' + L.label) + (c.product_type ? ' · ' + vsEsc(c.product_line === 'vida' ? vsVidaLabel(c) : c.product_type) : '') + '</h4>'
     + '<div class="sub" style="margin:2px 0 0;">' + vsEsc([c.client && vsFmtPhone(c.client.phone), c.client && c.client.email, c.client && c.client.date_of_birth ? 'nac. ' + vsFmtDate(c.client.date_of_birth) : ''].filter(Boolean).join(' · ')) + (vsIsAdmin() ? ' · Agente: ' + vsEsc(vsAgentName(c.agent_id)) : '') + '</div></div>'
-    + '<div class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsOpenClient()">Abrir ficha del cliente</button>'
-    + '<button type="button" class="btn-ghost vs-mini" title="Documentos de la póliza" onclick="var e=document.getElementById(\'vs-policy-docs\'); if(e) e.scrollIntoView({behavior:\'smooth\', block:\'start\'})">📑 Documentos de la póliza (' + VS.docs.filter(d => (d.kind || 'documento') === 'documento' && vsIsPolicyDoc(d)).length + ')</button>'
-    + (hsLine ? '<button type="button" class="btn-ghost vs-mini" onclick="vsOpenHealthSherpa()">↗ Abrir en HealthSherpa</button>' : '') + (isAca ? '<button type="button" class="btn-ghost vs-mini" onclick="vsShareMyLink()">Mandar mi enlace de HealthSherpa</button>' : '')
+    + '<div class="vs-row-flex">'
+    + (isAca ? '' : '<button type="button" class="btn-ghost vs-mini" title="Documentos de la póliza" onclick="var e=document.getElementById(\'vs-policy-docs\'); if(e) e.scrollIntoView({behavior:\'smooth\', block:\'start\'})">📑 Documentos de la póliza (' + VS.docs.filter(d => (d.kind || 'documento') === 'documento' && vsIsPolicyDoc(d)).length + ')</button>')
+    + (hsLine ? '<button type="button" class="btn-ghost vs-mini" onclick="vsOpenHealthSherpa()">↗ Abrir en HealthSherpa</button>' : '')
     + '<button type="button" class="btn-ghost vs-mini" onclick="vsCloseDetail()">Cerrar</button></div></div>';
   // Avisos
   vsAlerts([c], today).forEach(a => { if(a.list.length) h += '<div class="vs-alert">⚠️ ' + vsEsc(a.label) + (a.key === 'dmi' && c.docs_due_on ? ' — fecha límite ' + vsEsc(vsFmtDate(c.docs_due_on)) : a.key === 'sep' && c.sep_due_on ? ' — fecha límite ' + vsEsc(vsFmtDate(c.sep_due_on)) : a.key === 'binder' && c.binder_due_on ? ' — vence ' + vsEsc(vsFmtDate(c.binder_due_on)) : a.key === 'follow' ? ' (desde el ' + vsEsc(vsFmtDate(c.next_followup_on)) + ')' : '') + '.</div>'; });
@@ -3051,6 +3051,18 @@ function vsPaintDetail(){
   if(c.hs_status || c.hs_followup_status) h += '<div class="vs-info">HealthSherpa' + (c.hs_synced_at ? ' (importado ' + vsEsc(vsWhen(c.hs_synced_at)) + ')' : '') + ': ' + vsEsc([c.hs_status && 'estatus «' + c.hs_status + '»', c.hs_followup_status && 'documentos «' + c.hs_followup_status + '»'].filter(Boolean).join(' · ')) + '</div>';
   // Flujo de la póliza
   h += vsFlowHtml(c);
+  // Póliza. Salud del Mercado: solo compañía, plan que se le ofreció, fecha efectiva, lo que paga el cliente y el día de pago.
+  const lineType = '<div><label>Línea</label><select id="vs-d-line" onchange="document.getElementById(\'vs-d-type\').innerHTML=vsTypeOptions(this.value,\'\')">' + Object.keys(VS_LINES).map(x => '<option value="' + x + '"' + (c.product_line === x ? ' selected' : '') + '>' + vsEsc(VS_LINES[x].label) + '</option>').join('') + '</select></div>'
+    + '<div><label>Tipo</label><select id="vs-d-type" onchange="vsTypeChanged(this.value)">' + vsTypeOptions(c.product_line, c.product_type) + (c.product_type && !(VS_TYPES[c.product_line] || []).includes(c.product_type) ? '<option selected>' + vsEsc(c.product_type) + '</option>' : '') + '</select></div>';
+  if(isAca){
+    h += '<h5 class="vs-h5">Póliza</h5><div class="vs-grid">' + lineType
+      + inp('vs-d-carrier', 'Compañía', c.carrier, 'maxlength="120" list="vs-carriers"')
+      + inp('vs-d-plan', 'Plan que se le ofreció (opcional)', c.plan_name, 'maxlength="200"')
+      + dateInp('vs-d-eff', 'Fecha efectiva de la póliza', c.effective_date)
+      + money('vs-d-prem', 'Lo que paga el cliente al mes ($) — 0 si no paga', c.premium_monthly)
+      + inp('vs-d-payday', 'Día del mes en que le sacan el pago (1–31)', c.payment_day, 'inputmode="numeric" maxlength="2"')
+      + '</div>';
+  } else {
   // Póliza (todas las líneas)
   h += '<h5 class="vs-h5">Póliza</h5><div class="vs-grid">'
     + '<div><label>Línea</label><select id="vs-d-line" onchange="document.getElementById(\'vs-d-type\').innerHTML=vsTypeOptions(this.value,\'\')">' + Object.keys(VS_LINES).map(x => '<option value="' + x + '"' + (c.product_line === x ? ' selected' : '') + '>' + vsEsc(VS_LINES[x].label) + '</option>').join('') + '</select></div>'
@@ -3072,19 +3084,20 @@ function vsPaintDetail(){
         + sel('vs-d-lb', '¿Con beneficios en vida (LB)?', [['', '— sin elegir —'], ['si', 'Sí — con beneficios en vida (LB)'], ['no', 'No — término normal']], c.living_benefits === true ? 'si' : c.living_benefits === false ? 'no' : '') : '')
     + inp('vs-d-payday', 'Día del mes en que paga (1–31)', c.payment_day, 'inputmode="numeric" maxlength="2"')
     + '</div>' + (net !== null && isAca ? '<p class="sub" style="margin-top:8px;">Prima neta que paga el cliente: <b>' + vsMoney(net) + '</b> al mes.</p>' : '');
+  }
   // Salud del Mercado: lo que muestra HealthSherpa
   if(isAca){
     const ay = vsAuthYear(today) || (+today.slice(0, 4) + 1);
-    h += '<h5 class="vs-h5">Mercado / HealthSherpa</h5><div class="vs-grid">'
+    const hhTotal = vsHouseholdAnnual(c, VS.members);
+    h += '<h5 class="vs-h5">Mercado</h5><div class="vs-grid">'
       + sel('vs-d-consent', 'Consentimiento del cliente', [['pendiente', 'Pendiente'], ['firmado', 'Firmado'], ['no_aplica', 'No aplica']], c.consent_status || 'pendiente')
       + dateInp('vs-d-consenton', 'Fecha del consentimiento', c.consent_signed_on)
       + sel('vs-d-auth', 'Autorizó la renovación para', [['', '—']].concat([ay - 1, ay, ay + 1].map(y => [String(y), String(y)])), c.renewal_auth_year ? String(c.renewal_auth_year) : '')
-      + sel('vs-d-dmi', 'Documentos de DMI', VS_DOC_STATES, c.dmi_status || 'no_aplica') + dateInp('vs-d-docsdue', 'Fecha límite DMI', c.docs_due_on)
-      + sel('vs-d-sep', 'Documentos del SEP', VS_DOC_STATES, c.sep_status || 'no_aplica') + dateInp('vs-d-sepdue', 'Fecha límite SEP', c.sep_due_on)
-      + sel('vs-d-binder', 'Pago inicial a la aseguradora', [['no_aplica', 'No aplica'], ['pendiente', 'Pendiente'], ['pagado', 'Pagado']], c.binder_status || 'no_aplica') + dateInp('vs-d-binderdue', 'Vence el pago inicial', c.binder_due_on)
-      + inp('vs-d-hh', 'Personas en el hogar (impuestos)', c.household_size, 'inputmode="numeric" maxlength="2"') + money('vs-d-inc', 'Ingreso anual del hogar ($)', c.annual_income)
-      + inp('vs-d-hsid', 'HealthSherpa ID', c.healthsherpa_id, 'maxlength="64"') + inp('vs-d-ffm', 'FFM / Federal Exchange ID', c.ffm_app_id, 'maxlength="64"')
-      + '<div style="grid-column:1/-1;"><label for="vs-d-hsurl">Enlace del cliente en HealthSherpa (https://…)</label><input type="url" id="vs-d-hsurl" maxlength="500" placeholder="Pega aquí el enlace de la página del cliente en HealthSherpa" value="' + vsEsc(c.healthsherpa_url) + '"></div></div>';
+      + inp('vs-d-hh', 'Personas en el hogar (impuestos)', c.household_size, 'inputmode="numeric" maxlength="2"')
+      + money('vs-d-ainc', 'Ingresos del aplicante ($)', c.applicant_income)
+      + sel('vs-d-aper', 'Esos ingresos son', [['anual', 'Al año'], ['mensual', 'Al mes']], c.applicant_income_period || 'anual')
+      + '<div style="grid-column:1/-1;"><div class="vs-info" style="margin:0;">Ingreso total del hogar (al año): <b id="vs-d-hhtotal">' + (hhTotal === null ? '—' : vsMoney(hhTotal)) + '</b> · el aplicante más las personas de la póliza que generan ingresos (lo mensual se multiplica por 12). Se calcula solo.</div></div>'
+      + '</div>';
   } else if(isMed){
     h += '<h5 class="vs-h5">Medicare</h5><div class="vs-grid">' + inp('vs-d-hsid', 'HealthSherpa ID', c.healthsherpa_id, 'maxlength="64"') + dateInp('vs-d-docsdue', 'Fecha límite de documentos', c.docs_due_on)
       + '<div style="grid-column:1/-1;"><label for="vs-d-hsurl">Enlace del cliente en HealthSherpa Medicare (https://…)</label><input type="url" id="vs-d-hsurl" maxlength="500" value="' + vsEsc(c.healthsherpa_url) + '"></div></div>';
@@ -3100,8 +3113,10 @@ function vsPaintDetail(){
     + '<div class="vs-row-flex" style="margin-top:10px;"><button type="button" class="btn-primary vs-mini" onclick="vsSaveCase()">Guardar cambios</button>'
     + (vsIsAdmin() ? '<button type="button" class="btn-ghost vs-mini" style="color:#9B2222;" onclick="vsDeleteCase()">Eliminar caso</button>' : '') + '</div>';
   if(isAca) h += '<div class="vs-sec"><h5>👨‍👩‍👧 Hogar / personas en la póliza</h5>' + vsMembersHtml(c) + '</div>';
-  h += '<div class="vs-sec" id="vs-policy-docs"><h5>📑 Documentos de la póliza</h5><p class="sub" style="margin:0 0 8px;">Lo que manda la aseguradora: la póliza emitida, la ilustración, el recibo de entrega, cambios y cartas.</p>' + vsPolicyDocsHtml(c) + '</div>';
-  h += '<div class="vs-sec"><h5>📄 Documentos del cliente</h5><p class="sub" style="margin:0 0 8px;">Lo que el cliente te entrega: identificación, ingresos, solicitud firmada…</p>' + vsDocsHtml(c) + '</div>';
+  if(!isAca) h += '<div class="vs-sec" id="vs-policy-docs"><h5>📑 Documentos de la póliza</h5><p class="sub" style="margin:0 0 8px;">Lo que manda la aseguradora: la póliza emitida, la ilustración, el recibo de entrega, cambios y cartas.</p>' + vsPolicyDocsHtml(c) + '</div>';
+  h += '<div class="vs-sec"><h5>📄 Documentos del cliente</h5><p class="sub" style="margin:0 0 8px;">Lo que el cliente te entrega: identificación, ingresos, solicitud firmada…</p>'
+    + '<div class="vs-info" style="margin:0 0 10px;">🔒 Seguro Social, cuentas de banco, documentos migratorios, pasaporte o residencia <b>no van aquí</b>: van en <b>Información protegida</b> del perfil del cliente. <button type="button" class="btn-ghost vs-mini" style="margin-left:6px;" onclick="vsOpenProfile(\'' + vsEsc(c.client_id) + '\')">Ir al perfil</button></div>'
+    + vsDocsHtml(c) + '</div>';
   h += '<div class="vs-sec"><h5>📌 Requerimientos de la aseguradora</h5>' + vsReqsHtml(c) + '</div>';
   h += '<div class="vs-sec"><h5>📞 Seguimiento</h5>'
     + '<div class="vs-row-flex"><select id="vs-l-kind" style="width:auto;"><option value="llamada">Llamada</option><option value="mensaje">Mensaje</option><option value="nota">Nota</option></select>'
@@ -3118,18 +3133,52 @@ function vsActsHtml(){
   const icon = { nota: '📝', llamada: '📞', mensaje: '💬', documento: '📄', etapa: '🔀', importacion: '⬇️', sistema: '⚙️' };
   return VS.acts.map(a => '<div class="vs-ev"><span class="when">' + vsEsc(vsWhen(a.created_at)) + '</span>' + (icon[a.kind] || '') + ' ' + vsEsc(a.body) + (a.created_by_name ? ' <span class="sub">— ' + vsEsc(a.created_by_name) + '</span>' : '') + '</div>').join('');
 }
-function vsMembersHtml(c){
-  const rows = VS.members.map(m => '<tr><td>' + vsEsc(VS_REL[m.relationship] || m.relationship) + '</td><td><b>' + vsEsc([m.first_name, m.last_name].filter(Boolean).join(' ')) + '</b></td><td>' + vsEsc(vsFmtDate(m.date_of_birth) || '—') + '</td><td>' + (m.applying ? 'Sí' : 'No') + '</td><td>' + (m.tobacco ? 'Sí' : 'No') + '</td><td>' + (m.ssn_last4 ? '••• ' + vsEsc(m.ssn_last4) : '—') + '</td><td>' + vsEsc(m.immigration_status || '—') + '</td><td><button type="button" class="btn-ghost vs-mini" onclick="vsDelMember(\'' + vsEsc(m.id) + '\')">Quitar</button></td></tr>').join('');
-  return '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Parentesco</th><th>Nombre</th><th>Nacimiento</th><th>Aplica</th><th>Tabaco</th><th>SSN</th><th>Estatus migratorio</th><th></th></tr></thead><tbody>'
-    + (rows || '<tr><td colspan="8">Nadie todavía.</td></tr>') + '</tbody></table></div>'
-    + '<div class="vs-grid" style="margin-top:10px;"><div><label>Parentesco</label><select id="vs-m-rel">' + Object.keys(VS_REL).map(k => '<option value="' + k + '"' + (k === (VS.members.length ? 'conyuge' : 'titular') ? ' selected' : '') + '>' + VS_REL[k] + '</option>').join('') + '</select></div>'
-    + '<div><label>Nombre</label><input type="text" id="vs-m-first" maxlength="80"></div><div><label>Apellido</label><input type="text" id="vs-m-last" maxlength="80"></div>'
-    + '<div><label>Nacimiento (MM/DD/AAAA)</label><input type="text" id="vs-m-dob" maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)"></div>'
-    + '<div><label>Últimos 4 del SSN (opcional)</label><input type="text" id="vs-m-ssn" maxlength="4" inputmode="numeric" placeholder="1234"></div>'
-    + '<div><label>Estatus migratorio (opcional)</label><input type="text" id="vs-m-imm" maxlength="120" placeholder="Ciudadano, residente, permiso…"></div></div>'
-    + '<div class="vs-row-flex" style="margin-top:8px;"><label class="vs-chk"><input type="checkbox" id="vs-m-apply" checked> Aplica para el seguro</label><label class="vs-chk"><input type="checkbox" id="vs-m-tob"> Usa tabaco</label><button type="button" class="btn-ghost vs-mini" onclick="vsAddMember()">+ Agregar persona</button></div>'
-    + '<p class="sub" style="margin-top:6px;">Por seguridad el CRM no guarda el Seguro Social completo, solo los últimos 4 dígitos.</p>';
+// Ingresos al año (lo mensual × 12). null si no hay nada anotado.
+function vsAnnual(amount, period){ if(amount === null || amount === undefined || amount === '' || Number.isNaN(Number(amount))) return null; return Math.round(Number(amount) * (period === 'mensual' ? 12 : 1) * 100) / 100; }
+// Ingreso del hogar = aplicante + personas de la póliza (menos el titular, que es el aplicante) que generan ingresos.
+function vsHouseholdAnnual(c, members){
+  let tot = null; const add = v => { if(v !== null) tot = (tot || 0) + v; };
+  add(vsAnnual(c.applicant_income, c.applicant_income_period));
+  (members || []).forEach(m => { if(m.relationship !== 'titular' && m.has_income) add(vsAnnual(m.income_amount, m.income_period)); });
+  return tot === null ? null : Math.round(tot * 100) / 100;
 }
+// Guarda el ingreso del hogar en el caso si cambió (para tableros y para no tener que sumarlo a mano)
+async function vsSyncHouseholdIncome(){
+  const c = vsCur(); if(!c || c.product_line !== 'aca') return;
+  const tot = vsHouseholdAnnual(c, VS.members);
+  if((c.annual_income === null || c.annual_income === undefined ? null : Number(c.annual_income)) === tot) return;
+  const r = await sb.from('lh_cases').update({ annual_income: tot }).eq('id', c.id).select('annual_income').single();
+  if(!r.error){ c.annual_income = r.data.annual_income; const el = document.getElementById('vs-d-hhtotal'); if(el) el.textContent = tot === null ? '—' : vsMoney(tot); }
+}
+function vsMemberIncomeText(m){
+  if(m.relationship === 'titular') return '<span class="sub" style="margin:0;">en «Ingresos del aplicante»</span>';
+  if(!m.has_income) return 'No';
+  return m.income_amount !== null && m.income_amount !== undefined ? vsMoney(m.income_amount) + (m.income_period === 'mensual' ? ' al mes' : ' al año') : 'Sí (sin cantidad)';
+}
+function vsMembersHtml(c){
+  const ed = VS.memberEdit ? VS.members.find(m => m.id === VS.memberEdit) : null;
+  const rows = VS.members.map(m => '<tr' + (ed && ed.id === m.id ? ' style="background:#FFF8E8;"' : '') + '><td>' + vsEsc(VS_REL[m.relationship] || m.relationship) + '</td><td><b>' + vsEsc([m.first_name, m.last_name].filter(Boolean).join(' ')) + '</b></td><td>' + vsEsc(vsFmtDate(m.date_of_birth) || '—') + '</td><td>' + (m.applying ? 'Sí' : 'No') + '</td><td>' + (m.tobacco ? 'Sí' : 'No') + '</td><td>' + vsMemberIncomeText(m) + '</td><td>' + vsEsc(m.immigration_status || '—') + '</td>'
+    + '<td class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsEditMember(\'' + vsEsc(m.id) + '\')">Editar</button><button type="button" class="btn-ghost vs-mini" style="color:#9B2222;" onclick="vsDelMember(\'' + vsEsc(m.id) + '\')">Quitar</button></td></tr>').join('');
+  const v = ed || { relationship: VS.members.length ? 'conyuge' : 'titular', applying: true };
+  const rel = v.relationship || 'otro';
+  return '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Parentesco</th><th>Nombre</th><th>Nacimiento</th><th>Aplica</th><th>Tabaco</th><th>Ingresos</th><th>Estatus migratorio</th><th></th></tr></thead><tbody>'
+    + (rows || '<tr><td colspan="8">Nadie todavía.</td></tr>') + '</tbody></table></div>'
+    + '<h5 style="margin:12px 0 4px;">' + (ed ? 'Editar a ' + vsEsc([ed.first_name, ed.last_name].filter(Boolean).join(' ')) : 'Agregar persona') + '</h5>'
+    + '<div class="vs-grid"><div><label for="vs-m-rel">Parentesco</label><select id="vs-m-rel" onchange="vsMemberRelChanged(this.value)">' + Object.keys(VS_REL).map(k => '<option value="' + k + '"' + (k === rel ? ' selected' : '') + '>' + VS_REL[k] + '</option>').join('') + (VS_REL[rel] ? '' : '<option value="' + vsEsc(rel) + '" selected>' + vsEsc(rel) + '</option>') + '</select></div>'
+    + '<div><label for="vs-m-first">Nombre</label><input type="text" id="vs-m-first" maxlength="80" value="' + vsEsc(v.first_name || '') + '"></div><div><label for="vs-m-last">Apellido</label><input type="text" id="vs-m-last" maxlength="80" value="' + vsEsc(v.last_name || '') + '"></div>'
+    + '<div><label for="vs-m-dob">Nacimiento (MM/DD/AAAA)</label><input type="text" id="vs-m-dob" maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)" value="' + vsEsc(v.date_of_birth ? vsFmtDate(v.date_of_birth) : '') + '"></div>'
+    + '<div><label for="vs-m-imm">Estatus migratorio (opcional)</label><input type="text" id="vs-m-imm" maxlength="120" placeholder="Ciudadano, residente, permiso…" value="' + vsEsc(v.immigration_status || '') + '"></div></div>'
+    + '<div id="vs-m-incbox" class="vs-grid" style="margin-top:8px;' + (rel === 'titular' ? ' display:none;' : '') + '"><div><label for="vs-m-hasinc">¿Esta persona genera ingresos?</label><select id="vs-m-hasinc" onchange="document.getElementById(\'vs-m-incrow\').style.display = this.value === \'si\' ? \'\' : \'none\'"><option value="no"' + (v.has_income ? '' : ' selected') + '>No</option><option value="si"' + (v.has_income ? ' selected' : '') + '>Sí</option></select></div>'
+    + '<div id="vs-m-incrow" style="grid-column:span 2; display:' + (v.has_income ? 'grid' : 'none') + '; grid-template-columns:1fr 1fr; gap:10px;"><div><label for="vs-m-inc">Cantidad ($)</label><input type="text" id="vs-m-inc" inputmode="decimal" placeholder="0.00" value="' + (v.income_amount !== null && v.income_amount !== undefined ? Number(v.income_amount).toFixed(2) : '') + '"></div>'
+    + '<div><label for="vs-m-incper">Cada</label><select id="vs-m-incper"><option value="anual"' + (v.income_period === 'mensual' ? '' : ' selected') + '>Año</option><option value="mensual"' + (v.income_period === 'mensual' ? ' selected' : '') + '>Mes</option></select></div></div></div>'
+    + '<p class="sub" id="vs-m-titnote" style="margin:6px 0 0;' + (rel === 'titular' ? '' : ' display:none;') + '">Los ingresos del titular van arriba, en «Ingresos del aplicante».</p>'
+    + '<div class="vs-row-flex" style="margin-top:8px;"><label class="vs-chk"><input type="checkbox" id="vs-m-apply"' + (v.applying !== false ? ' checked' : '') + '> Aplica para el seguro</label><label class="vs-chk"><input type="checkbox" id="vs-m-tob"' + (v.tobacco ? ' checked' : '') + '> Usa tabaco</label>'
+    + (ed ? '<button type="button" class="btn-primary vs-mini" onclick="vsAddMember()">Guardar cambios</button><button type="button" class="btn-ghost vs-mini" onclick="VS.memberEdit=null; vsPaintDetail()">Cancelar</button>'
+          : '<button type="button" class="btn-ghost vs-mini" onclick="vsAddMember()">+ Agregar persona</button>') + '</div>'
+    + '<p class="sub" style="margin-top:6px;">🔒 El Seguro Social de cada persona va en <b>Información protegida</b> del perfil del cliente, no aquí.</p>';
+}
+function vsMemberRelChanged(v){ const t = v === 'titular'; const a = document.getElementById('vs-m-incbox'), b = document.getElementById('vs-m-titnote'); if(a) a.style.display = t ? 'none' : ''; if(b) b.style.display = t ? '' : 'none'; }
+function vsEditMember(id){ VS.memberEdit = id; vsPaintDetail(); const el = document.getElementById('vs-m-first'); if(el){ try{ el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }catch(e){} el.focus(); } }
 // Sección «Documentos de la póliza»: misma tabla y mismos estados, solo con los tipos de VS_POLICY_DOCS.
 function vsPolicyDocsHtml(c){
   const docs = VS.docs.filter(d => (d.kind || 'documento') === 'documento' && vsIsPolicyDoc(d));
@@ -3239,6 +3288,16 @@ async function vsSaveCase(){
   }
   if(p.effective_date && p.end_date && p.end_date < p.effective_date) errs.push('La fecha de fin no puede ser antes de la fecha efectiva.');
   if(p.subsidy_monthly && p.premium_monthly !== undefined && p.premium_monthly !== null && p.subsidy_monthly > p.premium_monthly) errs.push('El subsidio no puede ser mayor que la prima.');
+  // Salud del Mercado: ingresos del aplicante; el del hogar se calcula; el año del plan sale de la fecha efectiva;
+  // «lo que paga el cliente» ya es el neto, así que el subsidio viejo se limpia.
+  if(document.getElementById('vs-d-ainc')){
+    const v = vsNum('vs-d-ainc');
+    if(v !== undefined && Number.isNaN(v)) errs.push('Los ingresos del aplicante deben ser un número (sin letras).');
+    else { p.applicant_income = v === undefined ? null : v; p.applicant_income_period = vsVal('vs-d-aper') === 'mensual' ? 'mensual' : 'anual'; }
+    p.annual_income = vsHouseholdAnnual(Object.assign({}, c, p), VS.members);
+    if(p.effective_date) p.plan_year = +p.effective_date.slice(0, 4);
+    p.subsidy_monthly = null;
+  }
   if(errs.length){ vsMsg('error', errs.join(' ')); return; }
   await vsUpdate(p, 'Cambios guardados.');
 }
@@ -3273,21 +3332,34 @@ async function vsDeleteCase(){
 // ---------- Hogar ----------
 async function vsAddMember(){
   const c = vsCur(); if(!c || VS.busy) return;
-  const first = vsVal('vs-m-first'), last = vsVal('vs-m-last'), dobT = vsVal('vs-m-dob'), ssn = vsVal('vs-m-ssn'), imm = vsVal('vs-m-imm');
+  const first = vsVal('vs-m-first'), last = vsVal('vs-m-last'), dobT = vsVal('vs-m-dob'), imm = vsVal('vs-m-imm'), rel = vsVal('vs-m-rel') || 'otro';
   if(!first){ vsMsg('error', 'Escribe el nombre de la persona.'); return; }
   const dob = dobT ? vsToISO(dobT) : null; if(dobT && !dob){ vsMsg('error', 'La fecha de nacimiento no es válida (MM/DD/AAAA).'); return; }
-  if(ssn && !/^\d{4}$/.test(ssn)){ vsMsg('error', 'Del Seguro Social solo van los últimos 4 números.'); return; }
+  const hasInc = rel !== 'titular' && vsVal('vs-m-hasinc') === 'si';
+  let inc = null, per = null;
+  if(hasInc){
+    const t = vsVal('vs-m-inc').replace(/[$,\s]/g, '');
+    if(t){ inc = Number(t); if(Number.isNaN(inc) || inc < 0){ vsMsg('error', 'Los ingresos deben ser un número (sin letras).'); return; } inc = Math.round(inc * 100) / 100; }
+    per = vsVal('vs-m-incper') === 'mensual' ? 'mensual' : 'anual';
+  }
+  const row = { relationship: rel, first_name: first, last_name: last || null, date_of_birth: dob, immigration_status: imm || null,
+    applying: document.getElementById('vs-m-apply').checked, tobacco: document.getElementById('vs-m-tob').checked,
+    has_income: hasInc, income_amount: hasInc ? inc : null, income_period: hasInc ? per : null };
   VS.busy = true;
-  const r = await sb.from('lh_members').insert({ case_id: c.id, relationship: vsVal('vs-m-rel') || 'otro', first_name: first, last_name: last || null, date_of_birth: dob, ssn_last4: ssn || null, immigration_status: imm || null, applying: document.getElementById('vs-m-apply').checked, tobacco: document.getElementById('vs-m-tob').checked }).select('*').single();
+  const editing = VS.memberEdit && VS.members.some(m => m.id === VS.memberEdit);
+  const r = editing ? await sb.from('lh_members').update(row).eq('id', VS.memberEdit).select('*').single()
+                    : await sb.from('lh_members').insert(Object.assign({ case_id: c.id }, row)).select('*').single();
   VS.busy = false;
-  if(r.error){ vsMsg('error', 'No se pudo agregar: ' + r.error.message); return; }
-  VS.members.push(r.data); vsPaintDetail(); vsMsg('success', 'Persona agregada.');
+  if(r.error){ vsMsg('error', (editing ? 'No se pudo guardar: ' : 'No se pudo agregar: ') + r.error.message + (/has_income|income_|relationship/.test(r.error.message || '') ? ' (falta correr migracion_salud_mercado_simple.sql)' : '')); return; }
+  if(editing){ const i = VS.members.findIndex(m => m.id === VS.memberEdit); if(i >= 0) VS.members[i] = r.data; VS.memberEdit = null; }
+  else VS.members.push(r.data);
+  vsPaintDetail(); await vsSyncHouseholdIncome(); vsMsg('success', editing ? 'Cambios guardados.' : 'Persona agregada.');
 }
 async function vsDelMember(id){
   if(!window.confirm('¿Quitar a esta persona del hogar?')) return;
   const r = await sb.from('lh_members').delete().eq('id', id);
   if(r.error){ vsMsg('error', 'No se pudo quitar: ' + r.error.message); return; }
-  VS.members = VS.members.filter(m => m.id !== id); vsPaintDetail();
+  VS.members = VS.members.filter(m => m.id !== id); if(VS.memberEdit === id) VS.memberEdit = null; vsPaintDetail(); await vsSyncHouseholdIncome();
 }
 
 // ---------- Documentos ----------
@@ -3465,7 +3537,14 @@ async function vsImpApply(){
   vsMsg(errors.length ? 'error' : 'success', 'Listo: ' + updated + ' actualizados, ' + created + ' nuevos.' + (errors.length ? ' Con problema: ' + errors.slice(0, 5).join(' · ') + (errors.length > 5 ? ' (y ' + (errors.length - 5) + ' más)' : '') : ''));
 }
 // ---------- Flujo de la póliza (pasos con fechas) ----------
+const VS_ACA_STAGES = ['lead', 'datos', 'cotizado', 'pendientes', 'autorizacion', 'activa', 'cancelada', 'perdida'];
 function vsFlowHtml(c){
+  if(c.product_line === 'aca'){
+    // Sin «solicitud enviada / aprobada / firma de delivery»: eso es de Vida
+    return '<div class="vs-stages" style="margin-top:12px;">' + VS_ACA_STAGES.map(k => { const s = VS_STAGES.find(x => x[0] === k); const lab = k === 'pendientes' ? 'Pendiente de documentos' : s[1];
+      return '<button type="button" class="vs-stage' + (c.stage === k ? ' on' : '') + '" style="' + (c.stage === k ? 'background:' + s[2] + '; border-color:' + s[2] + ';' : '') + '" onclick="vsSetStage(\'' + k + '\')">' + vsEsc(lab) + '</button>'; }).join('')
+      + (VS_ACA_STAGES.includes(c.stage) ? '' : '<span class="sub" style="margin-left:6px;">Etapa actual: ' + vsEsc(vsStageLabel(c.stage)) + '</span>') + '</div>';
+  }
   const today = vsToday(), pos = vsFlowPos(c), closed = VS_CLOSED.includes(c.stage);
   const steps = VS_FLOW.map((s, i) => {
     const done = !closed && (pos > i || (i === 3 && c.stage === 'activa')), cur = !closed && pos === i && !done;

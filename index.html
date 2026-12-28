@@ -7330,6 +7330,15 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   function secRender(kind){
     const st = SEC.st || { can_see: false, data: {} }, d = (st.data || {})[kind], el = document.getElementById('cd-sec-' + kind), act = document.getElementById('cd-sec-' + kind + '-act');
     if(!el) return;
+    if(kind === 'members'){
+      // Nota cifrada: «Fulano Pérez — 123-45-6789», una persona por línea
+      clearTimeout(SEC.timers.members);
+      if(!d || !d.has){ el.textContent = '—'; act.innerHTML = st.can_see ? secBtn('+ Agregar', 'secMembersEdit()') : ''; return; }
+      if(!st.can_see){ el.textContent = '**********'; act.innerHTML = '<span class="sub" style="font-size:11.5px;">Protegido</span>'; return; }
+      el.textContent = 'Guardado' + (d.by ? ' por ' + d.by : '') + (d.updated_at ? ' · ' + new Date(d.updated_at).toLocaleDateString('en-US') : '');
+      act.innerHTML = secBtn('👁 Ver', "secReveal('members')") + secBtn('Editar', 'secMembersEdit()') + secBtn('Borrar', "secDelete('members')", '#B42C2C');
+      return;
+    }
     if(!d || !d.has){ el.textContent = '—'; act.innerHTML = st.can_see ? secBtn('+ Agregar', "secOpen('" + kind + "')") : ''; return; }
     if(!st.can_see){ el.textContent = kind === 'ssn' ? '***-**-****' : '**********'; act.innerHTML = '<span class="sub" style="font-size:11.5px;">Protegido</span>'; return; }
     el.textContent = kind === 'ssn' ? '***-**-' + d.last4 : 'Cuenta ****' + d.last4;
@@ -7340,6 +7349,12 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(error || !data || data.error){ if(data && data.locked){ protLoad(id); } alert((data && data.error) || ('No se pudo abrir: ' + (error ? error.message : 'sin dato'))); return; }
     if(SEC.clientId !== id) return;
     const el = document.getElementById('cd-sec-' + kind);
+    if(kind === 'members'){
+      el.textContent = String(data.text || '');
+      document.getElementById('cd-sec-members-act').innerHTML = secBtn('Tapar', "secRender('members')") + secBtn('Editar', 'secMembersEdit()') + '<span class="sub" style="font-size:11.5px; align-self:center;">Se tapa solo en 60 s</span>';
+      clearTimeout(SEC.timers.members); SEC.timers.members = setTimeout(() => secRender('members'), 60000);
+      return;
+    }
     el.textContent = kind === 'ssn'
       ? String(data.ssn).replace(/^(\d{3})(\d{2})(\d{4})$/, '$1-$2-$3')
       : 'Ruta ' + data.routing + ' · Cuenta ' + data.account + ' · ' + (data.type === 'savings' ? 'Savings' : 'Checking') + (data.bank ? ' · ' + data.bank : '') + (data.holder ? ' · Titular: ' + data.holder : '');
@@ -7377,8 +7392,32 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(error || (data && data.error)){ showMsg('sec-msg', 'error', (data && data.error) || ((error.message || '').replace(/^.*?: /, '')) + (/secure_save|function/.test(error ? error.message : '') ? ' — falta correr migracion_datos_protegidos.sql' : '')); return; }
     secClose(); await protLoad(SEC.clientId);
   }
+  // Editar la nota de Seguro Social de las personas de la póliza (se escribe libre, una persona por línea)
+  async function secMembersEdit(){
+    const id = SEC.clientId, el = document.getElementById('cd-sec-members'), act = document.getElementById('cd-sec-members-act'); if(!el) return;
+    clearTimeout(SEC.timers.members);
+    let text = '';
+    const d = ((SEC.st || {}).data || {}).members;
+    if(d && d.has){
+      const r = await sb.rpc('secure_reveal', { p_client: id, p_kind: 'members' });
+      if(r.error || !r.data || r.data.error){ if(r.data && r.data.locked){ protLoad(id); } alert((r.data && r.data.error) || ('No se pudo abrir: ' + (r.error ? r.error.message : ''))); return; }
+      text = String(r.data.text || '');
+    }
+    if(SEC.clientId !== id) return;
+    el.innerHTML = '<textarea id="sec-members-text" rows="5" maxlength="4000" style="width:100%; font-family:ui-monospace,Menlo,monospace; font-size:13px;" placeholder="Fulano Pérez — 123-45-6789&#10;Fulanita Pérez — 987-65-4321">' + secEsc(text) + '</textarea>';
+    act.innerHTML = secBtn('Guardar', 'secMembersSave()') + secBtn('Cancelar', "secRender('members')") + '<span class="sub" style="font-size:11.5px; align-self:center;">Una persona por línea: nombre y número.</span>';
+    const ta = document.getElementById('sec-members-text'); if(ta) ta.focus();
+  }
+  async function secMembersSave(){
+    const ta = document.getElementById('sec-members-text'); if(!ta) return;
+    const text = ta.value.trim(); if(!text){ alert('Escribe por lo menos una persona, o usa «Borrar».'); return; }
+    const { data, error } = await sb.rpc('secure_save', { p_client: SEC.clientId, p_kind: 'members', p: { text } });
+    if(error || !data || data.error){ alert('No se pudo guardar: ' + ((data && data.error) || (error ? error.message : '')) + (error && /members|kind/i.test(error.message || '') ? ' (falta correr migracion_salud_mercado_simple.sql)' : '')); return; }
+    ta.value = '';
+    await protLoad(SEC.clientId);
+  }
   async function secDelete(kind){
-    if(!confirm(kind === 'ssn' ? '¿Borrar el número de Seguro Social de este cliente?' : '¿Borrar la cuenta de banco de este cliente?')) return;
+    if(!confirm(kind === 'ssn' ? '¿Borrar el número de Seguro Social de este cliente?' : kind === 'members' ? '¿Borrar los Seguro Social de las personas de la póliza?' : '¿Borrar la cuenta de banco de este cliente?')) return;
     const { error } = await sb.rpc('secure_delete', { p_client: SEC.clientId, p_kind: kind });
     if(error){ alert('No se pudo borrar: ' + error.message); return; }
     await protLoad(SEC.clientId);
@@ -7416,8 +7455,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(!d.can_see){ body.innerHTML = '<p class="sub">Este cliente no es tuyo: no puedes abrir su información protegida.</p>'; return; }
     head.innerHTML = linkBtn; protReqsLoad(clientId);
     if(!d.open){
-      body.innerHTML = '<p class="sub" style="margin:0 0 8px;">Seguro Social, cuenta de banco y documentos sensibles' + (d.docs ? ' (' + d.docs + ' documento' + (d.docs === 1 ? '' : 's') + ')' : '') + '. Para verlos, escribe <b>tu clave</b> (tu fecha de nacimiento, MMDDAAAA). Se abre por 15 minutos y queda registrado.</p>'
-        + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;"><input type="password" id="prot-pin" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="MMDDAAAA" style="width:150px;" onkeydown="if(event.key===\'Enter\') protUnlock()">'
+      body.innerHTML = '<p class="sub" style="margin:0 0 8px;">Seguro Social, cuenta de banco y documentos sensibles' + (d.docs ? ' (' + d.docs + ' documento' + (d.docs === 1 ? '' : 's') + ')' : '') + '. Para verlos, escribe tu <b>clave de acceso</b>. Se abre por 15 minutos y queda registrado.</p>'
+        + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;"><input type="password" id="prot-pin" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Clave de acceso" aria-label="Clave de acceso" style="width:170px;" onkeydown="if(event.key===\'Enter\') protUnlock()">'
         + '<button type="button" class="btn-primary" style="width:auto; padding:9px 18px; margin:0;" onclick="protUnlock()">Abrir</button></div>';
       return;
     }
@@ -7428,10 +7467,11 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       + '<div class="profile-field profile-field-compact" id="cd-sec-ssn-box"><div class="label">Seguro Social</div><div class="num" id="cd-sec-ssn" style="font-family:ui-monospace,Menlo,monospace; letter-spacing:1px;">—</div><div id="cd-sec-ssn-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>'
       + '<div class="profile-field profile-field-compact" id="cd-sec-bank-box"><div class="label">Cuenta de banco (pagos de la póliza)</div><div class="num" id="cd-sec-bank" style="font-family:ui-monospace,Menlo,monospace;">—</div><div id="cd-sec-bank-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>'
       + '</div>'
+      + '<div class="profile-field profile-field-compact" id="cd-sec-members-box" style="margin-top:10px;"><div class="label">Seguro Social de las personas de la póliza</div><div id="cd-sec-members" style="font-family:ui-monospace,Menlo,monospace; white-space:pre-wrap;">—</div><div id="cd-sec-members-act" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;"></div></div>'
       + '<h5 style="margin:14px 0 6px;">📄 Documentos sensibles</h5><div id="prot-docs" class="sub">Cargando…</div>'
       + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;"><select id="prot-cat" style="width:auto;">' + PROT_CATS.map(c => '<option>' + secEsc(c) + '</option>').join('') + '</select>'
       + '<input type="file" id="prot-file" accept="image/*,application/pdf" style="width:auto;"><button type="button" class="btn-primary" style="width:auto; padding:8px 16px; margin:0;" onclick="protUpload()">Subir</button></div>';
-    SEC.st = { can_see: true, data: d.data || {} }; SEC.clientId = clientId; secRender('ssn'); secRender('bank');
+    SEC.st = { can_see: true, data: d.data || {} }; SEC.clientId = clientId; secRender('ssn'); secRender('bank'); secRender('members');
     protLoadDocs();
     // Se cierra sola a los 15 minutos (la base de datos también la cierra)
     PROT.until = PROT.until && PROT.until > Date.now() ? PROT.until : Date.now() + 15 * 60000;
@@ -7440,7 +7480,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   }
   async function protUnlock(){
     const pin = (document.getElementById('prot-pin') || { value: '' }).value.replace(/\D/g, '');
-    if(pin.length !== 8){ protMsg('error', 'La clave son 8 números: mes, día y año (MMDDAAAA).'); return; }
+    if(pin.length !== 8){ protMsg('error', 'Clave de acceso incompleta.'); return; }
     const r = await sb.rpc('secure_unlock', { p_pin: pin });
     const pe = document.getElementById('prot-pin'); if(pe) pe.value = '';
     if(r.error || !r.data || r.data.error){ protMsg('error', (r.data && r.data.error) || ('No se pudo abrir: ' + (r.error ? r.error.message : ''))); return; }
@@ -7618,7 +7658,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       PROT.reqDone[l.id] = !!l.completed_at;
       const canCancel = open && (isAdminUser() || l.mine);
       return '<div style="padding:8px 10px; border:1px solid var(--line); border-radius:10px; margin-bottom:6px;">'
-        + '<div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;"><span style="font-size:13px;"><b style="color:' + st[0] + ';">' + st[1] + '</b> · pedido por ' + preqEsc(l.created_by_name || '—') + ' · ' + new Date(l.created_at).toLocaleString('es-US', { dateStyle: 'short', timeStyle: 'short' }) + (l.emailed_to ? ' · correo a ' + preqEsc(l.emailed_to) : '') + '</span>'
+        + '<div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;"><span style="font-size:13px;"><b style="color:' + st[0] + ';">' + st[1] + '</b> · pedido por ' + preqEsc(l.created_by_name || '—') + ' · ' + new Date(l.created_at).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + (l.emailed_to ? ' · correo a ' + preqEsc(l.emailed_to) : '') + (l.consent_at ? ' · <b style="color:#177A54;" title="Aceptó Términos, Privacidad y el uso de sus documentos (versión ' + preqEsc(l.consent_version || '') + ')">✓ autorizó ' + new Date(l.consent_at).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</b>' : '') + '</span>'
         + (canCancel ? '<button type="button" class="btn-ghost" style="width:auto; padding:3px 10px; font-size:12px;" onclick="protReqCancel(\'' + l.id + '\')">Cancelar link</button>' : '') + '</div>'
         + '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">' + items.map(i => '<span style="font-size:12px; padding:3px 9px; border-radius:999px; background:' + (i.done ? '#E4F6EC' : '#F1F5F9') + '; color:' + (i.done ? '#177A54' : '#475569') + ';">' + (i.done ? '✓ ' : '○ ') + preqEsc(i.label) + '</span>').join('') + '</div></div>';
     }).join('');
@@ -7640,7 +7680,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(!rows.length){ card.style.display = 'none'; list.innerHTML = ''; return; }
     card.style.display = 'block';
     list.innerHTML = rows.map(x => '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #CDEBDA; flex-wrap:wrap;">'
-      + '<span><b>' + preqEsc(x.client_name || 'Cliente') + '</b> envió ' + (x.count === 1 ? 'el documento' : 'los ' + x.count + ' documentos') + ' que pediste · ' + new Date(x.completed_at).toLocaleString('es-US', { dateStyle: 'short', timeStyle: 'short' }) + '</span>'
+      + '<span><b>' + preqEsc(x.client_name || 'Cliente') + '</b> envió ' + (x.count === 1 ? 'el documento' : 'los ' + x.count + ' documentos') + ' que pediste · ' + new Date(x.completed_at).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</span>'
       + '<span style="display:flex; gap:6px;"><button type="button" class="btn-primary" style="width:auto; padding:6px 12px; margin:0; font-size:13px;" onclick="docReqOpen(\'' + x.id + '\', \'' + x.client_id + '\')">Abrir perfil</button>'
       + '<button type="button" class="btn-ghost" style="width:auto; padding:6px 12px; font-size:13px;" onclick="docReqAck(\'' + x.id + '\')">Visto</button></span></div>').join('');
   }
@@ -24102,7 +24142,7 @@ async function socSaveChannel(key){
 // Aquí solo queda lo que el CRM necesita: el botón del menú (con su globito), la tarjeta del perfil del cliente
 // y abrir un cliente cuando llegas desde la página de Vida y Salud (index.html?cliente=ID).
 const VSL_LINES = { aca: 'Salud del Mercado (ACA)', vida: 'Vida', suplementario: 'Suplementario', medicare: 'Medicare' };
-const VSL_STAGES = { lead: 'Lead', datos: 'Recolectando datos', cotizado: 'Cotizado', solicitud: 'Solicitud enviada', aprobada: 'Aprobada', entrega: 'Firma de delivery', pendientes: 'Pendientes (documentos)', activa: 'Activa', cancelada: 'Cancelada', perdida: 'No compró' };
+const VSL_STAGES = { lead: 'Lead', datos: 'Recolectando datos', cotizado: 'Cotizado', solicitud: 'Solicitud enviada', aprobada: 'Aprobada', entrega: 'Firma de delivery', pendientes: 'Pendientes (documentos)', autorizacion: 'Pendiente de autorización', activa: 'Activa', cancelada: 'Cancelada', perdida: 'No compró' };
 function vslEsc(s){ return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function vsHasLicense(){
   try{
@@ -24163,8 +24203,69 @@ async function vsLoadClientCard(clientId){
       const plan = [c.plan_name, c.product_type].filter(Boolean).join(' · ') || '—';
       return '<tr><td><strong>' + vslEsc(VSL_LINES[c.product_line] || c.product_line) + '</strong></td><td>' + vsCarrierCell(c.carrier) + '</td><td>' + vslEsc(plan) + (c.plan_year && c.effective_date ? '<div class="sub" style="margin:2px 0 0; font-size:11.5px;">Año del plan: ' + vslEsc(c.plan_year) + '</div>' : '') + '</td><td>' + vslEsc(vig) + '</td><td>' + vslEsc(c.policy_number || '—') + '</td><td>' + money(c.premium_monthly) + '</td>'
         + '<td><span class="lhx-stage">' + vslEsc(VSL_STAGES[c.stage] || c.stage) + '</span></td><td>' + vslEsc(c.next_followup_on ? fd(c.next_followup_on) : '—') + '</td>'
-        + '<td><a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html?caso=' + encodeURIComponent(c.id) + '" target="_top">Abrir</a></td></tr>';
+        + '<td style="white-space:nowrap;">' + (c.product_line !== 'vida' ? '<button type="button" class="btn-ghost" style="width:auto; padding:6px 10px; font-size:13px; margin-right:6px;" title="Tarjetas del seguro" aria-label="Tarjetas del seguro" onclick="vsCardsOpen(\'' + vslEsc(c.id) + '\', \'' + vslEsc(c.client_id) + '\', \'' + vslEsc(VSL_LINES[c.product_line] || c.product_line) + '\')">📄</button>' : '')
+        + '<a class="btn-ghost" style="display:inline-block; width:auto; padding:6px 14px; text-decoration:none; font-size:13px;" href="vida-salud.html?caso=' + encodeURIComponent(c.id) + '" target="_top">Abrir</a></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="sub">Este cliente todavía no tiene casos de Vida y Salud.</p>';
+}
+// Tarjetas del seguro (digitales) del titular y de cada miembro: se guardan como documentos del caso (categoría «Tarjeta del seguro»).
+const VS_CARD_CATS = ['Tarjeta del seguro', 'Tarjeta del plan'];
+let VSC = { caseId: null, clientId: null, docs: [] };
+async function vsCardsOpen(caseId, clientId, label){
+  VSC = { caseId, clientId, docs: [], label };
+  let ov = document.getElementById('vsc-ov');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'vsc-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9999; display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:30px 12px;'; ov.addEventListener('click', e => { if(e.target === ov) ov.style.display = 'none'; }); document.body.appendChild(ov); }
+  ov.style.display = 'flex';
+  ov.innerHTML = '<div class="dash-card" style="max-width:600px; width:100%; margin:0;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><h3 style="margin:0;">📄 Tarjetas del seguro · ' + vslEsc(label || '') + '</h3><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px;" onclick="document.getElementById(\'vsc-ov\').style.display=\'none\'">✕</button></div>'
+    + '<p class="sub" style="margin:6px 0 10px;">Las tarjetas digitales del titular y de cada miembro del plan. Puedes subir varias a la vez.</p>'
+    + '<div id="vsc-list" class="sub">Cargando…</div>'
+    + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;"><input type="text" id="vsc-who" maxlength="80" placeholder="¿De quién? (opcional, ej. Juan — frente)" style="flex:1; min-width:200px;"><input type="file" id="vsc-file" multiple accept="image/*,application/pdf" style="width:auto;">'
+    + '<button type="button" class="btn-primary" id="vsc-up" style="width:auto; padding:8px 16px; margin:0;" onclick="vsCardsUpload()">Subir</button></div><div class="msg" id="vsc-msg"></div></div>';
+  await vsCardsLoad();
+}
+async function vsCardsLoad(){
+  const box = document.getElementById('vsc-list'); if(!box) return;
+  const r = await sb.from('lh_documents').select('*').eq('case_id', VSC.caseId).in('category', VS_CARD_CATS).order('created_at', { ascending: false });
+  if(r.error){ box.innerHTML = '<span style="color:#B42C2C;">No se pudo cargar: ' + vslEsc(r.error.message) + '</span>'; return; }
+  VSC.docs = r.data || [];
+  box.innerHTML = VSC.docs.length ? VSC.docs.map(d => '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); flex-wrap:wrap;"><span><b>' + vslEsc(d.note || d.file_name || 'Tarjeta') + '</b>' + (d.note && d.file_name ? ' <span class="sub" style="margin:0; font-size:12px;">' + vslEsc(d.file_name) + '</span>' : '') + '<div class="sub" style="margin:0; font-size:12px;">' + (d.created_at ? vslEsc(new Date(d.created_at).toLocaleDateString('en-US')) : '') + '</div></span>'
+    + '<span style="display:flex; gap:6px;"><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px;" onclick="vsCardsView(\'' + vslEsc(d.id) + '\')">Ver</button><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px; color:#B42C2C;" onclick="vsCardsDel(\'' + vslEsc(d.id) + '\')">Borrar</button></span></div>').join('')
+    : 'Todavía no hay tarjetas.';
+}
+async function vsCardsUpload(){
+  const input = document.getElementById('vsc-file'); const files = Array.from((input && input.files) || []);
+  const msg = (t, x) => { const m = document.getElementById('vsc-msg'); if(m){ m.className = 'msg' + (t ? ' ' + t : ''); m.textContent = x || ''; } };
+  if(!files.length){ msg('error', 'Elige uno o más archivos.'); return; }
+  const big = files.find(f => f.size > 15 * 1024 * 1024); if(big){ msg('error', '«' + big.name + '» pesa más de 15 MB.'); return; }
+  const who = String((document.getElementById('vsc-who') || {}).value || '').trim().slice(0, 80);
+  const btn = document.getElementById('vsc-up'); if(btn) btn.disabled = true; msg('', 'Subiendo…');
+  const { data: { session } } = await sb.auth.getSession();
+  let ok = 0; const fails = [];
+  for(const f of files){
+    const safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120);
+    const path = VSC.clientId + '/vida-salud/' + VSC.caseId + '/' + Date.now() + '_' + safe;
+    const up = await sb.storage.from('client-documents').upload(path, f);
+    if(up.error){ fails.push(f.name + ': ' + up.error.message); continue; }
+    const ins = await sb.from('lh_documents').insert({ case_id: VSC.caseId, client_id: VSC.clientId, category: 'Tarjeta del seguro', file_name: f.name.slice(0, 255), storage_path: path, size_bytes: f.size, kind: 'documento', note: who || null, uploaded_by: session ? session.user.id : null }).select('id').single();
+    if(ins.error){ try{ await sb.storage.from('client-documents').remove([path]); }catch(e){} fails.push(f.name + ': ' + ins.error.message); continue; }
+    ok++;
+  }
+  if(btn) btn.disabled = false; if(input) input.value = '';
+  await vsCardsLoad();
+  if(fails.length) msg('error', 'No se subieron: ' + fails.join(' · ')); else msg('success', ok === 1 ? 'Tarjeta subida.' : ok + ' tarjetas subidas.');
+}
+async function vsCardsView(id){
+  const d = VSC.docs.find(x => x.id === id); if(!d) return;
+  const w = window.open('', '_blank');
+  const r = await sb.storage.from('client-documents').createSignedUrl(d.storage_path, 300);
+  if(r.error || !r.data){ if(w) w.close(); alert('No se pudo abrir: ' + ((r.error && r.error.message) || 'sin acceso')); return; }
+  if(w) w.location = r.data.signedUrl; else window.open(r.data.signedUrl, '_blank', 'noopener');
+}
+async function vsCardsDel(id){
+  const d = VSC.docs.find(x => x.id === id); if(!d || !confirm('¿Borrar «' + (d.note || d.file_name || 'tarjeta') + '»?')) return;
+  const r = await sb.from('lh_documents').delete().eq('id', id).select('id');
+  if(r.error || !(r.data || []).length){ alert(r.error ? 'No se pudo borrar: ' + r.error.message : 'Solo quien la subió o una administradora puede borrarla.'); return; }
+  try{ await sb.storage.from('client-documents').remove([d.storage_path]); }catch(e){}
+  await vsCardsLoad();
 }
 // Clientes con al menos una póliza de Vida y Salud ACTIVA (etapa «activa»): para el CRM principal también son clientes activos.
 let lhActiveClientIds = new Set();
