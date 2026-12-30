@@ -18721,6 +18721,15 @@ function trViewRetiros(){
       ${b.classification === 'carrier_debit' ? `<button class="btn-ghost" style="width:auto; padding:5px 10px; font-size:12px;" onclick="trOpenAllocate('${trE(b.id)}')">${trAllocSum(b.id) === -b.amount_cents ? 'Ver' : 'Asignar'}</button>${(TR.pos.exceptions || []).some(e => e.key === 'debit_partial:' + b.id) ? ` <button class="btn-ghost" style="width:auto; padding:5px 10px; font-size:12px;" onclick="trOpenResolve('debit_partial:${trE(b.id)}')" title="Úsalo si este pago no tiene póliza en el sistema (por ejemplo, un pago de antes del sistema o cobrado por fuera de Stripe)">Sin póliza: resolver</button>` : ''}` : ''}</td></tr>`).join('') : '<tr><td colspan="5">No hay retiros importados. Importa el CSV de Bluevine.</td></tr>'}
     </tbody></table></div></div>`;
 }
+// Nombre de compañía «normalizado» para empatar: sin mayúsculas, acentos, puntuación ni palabras de relleno
+const TR_CARRIER_ALIASES = { sga: 'southern general', 'southern general agency': 'southern general', natgen: 'national general', ngic: 'national general', 'allstate national general': 'national general' };
+function trCarrierKey(name){
+  let k = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\b(insurance|insurances|ins|company|co|corp|corporation|inc|llc|group|grp|services|svc|underwriters?|underwri|mutual|agency|agencia|of texas|tx|auto|payment|pmt|ach|debit)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  if(TR_CARRIER_ALIASES[k]) return TR_CARRIER_ALIASES[k];
+  return k.split(' ').map(t => ({ sga: 'southern general', natgen: 'national general', ngic: 'national general' })[t] || t).join(' ');
+}
 function trOutstanding(o){ return Math.max(0, o.payable_cents - o.paid_cents - o.refunded_cents); }
 function trOpenAllocate(bankId){
   const b = (TR.d.bankTxns || []).find(x => x.id === bankId); if(!b) return;
@@ -18731,9 +18740,9 @@ function trOpenAllocate(bankId){
   const open = (TR.d.obligations || []).filter(o => o.status !== 'cancelled' && trOutstanding(o) > 0);
   // Todas las compañías guardadas en «Compañías» + cualquiera que ya tenga primas pendientes (aunque su nombre no esté en la lista)
   const pendByCarrier = {};   // clave en minúsculas → { name, cents }
-  open.forEach(o => { const k = String(o.carrier_name || '').trim().toLowerCase(); if(!k) return; (pendByCarrier[k] = pendByCarrier[k] || { name: o.carrier_name, cents: 0 }).cents += trOutstanding(o); });
+  open.forEach(o => { const k = trCarrierKey(o.carrier_name); if(!k) return; (pendByCarrier[k] = pendByCarrier[k] || { name: o.carrier_name, cents: 0 }).cents += trOutstanding(o); });
   const nameByKey = {};
-  (typeof allCompanies !== 'undefined' ? allCompanies : []).forEach(c => { const k = String(c.name || '').trim().toLowerCase(); if(k) nameByKey[k] = c.name; });
+  (typeof allCompanies !== 'undefined' ? allCompanies : []).forEach(c => { const k = trCarrierKey(c.name); if(k && !nameByKey[k]) nameByKey[k] = c.name; });
   Object.keys(pendByCarrier).forEach(k => { if(!nameByKey[k]) nameByKey[k] = pendByCarrier[k].name; });
   const carrierList = Object.keys(nameByKey).map(k => ({ name: nameByKey[k], cents: (pendByCarrier[k] || {}).cents || 0 }))
     .sort((a, b) => (b.cents > 0) - (a.cents > 0) || a.name.localeCompare(b.name));
@@ -18745,28 +18754,42 @@ function trOpenAllocate(bankId){
     return `<tr><td>${trE(o.carrier_name || '')} — ${trE(p.client_name || (o.source === 'opening' ? 'saldo inicial' : ''))}</td><td style="text-align:right;">${trFmt(a.allocated_cents)}${remaining !== a.allocated_cents ? ` <span class="sub">(vigente ${trFmt(remaining)})</span>` : ''}</td><td>${remaining > 0 ? `<button class="btn-ghost" style="width:auto; padding:3px 9px; font-size:12px;" onclick="trReverseAllocation('${trE(a.id)}')">Reversar</button>` : '<span class="sub">reversada</span>'}</td></tr>`;
   }).join('');
   TR.alloc = { bank: b, debit, done, lockedCarrier };
+  const bankKey = trCarrierKey(b.description);
+  const guess = !lockedCarrier ? carrierList.find(c => { const k = trCarrierKey(c.name); return k && (bankKey.includes(k) || (k.split(' ')[0].length >= 4 && bankKey.split(' ').includes(k.split(' ')[0]))); }) : null;
   trModal('Asignar retiro a pólizas', `
     <p class="sub" style="margin-top:0;">${formatDateUS(b.posted_at)} — ${trE(b.description)}<br>Retiro <strong>${trFmt(debit)}</strong> · ya asignado <strong>${trFmt(done)}</strong> · falta <strong>${trFmt(debit - done)}</strong></p>
     ${history ? `<table class="dash-table"><tbody>${history}</tbody></table>` : ''}
     ${debit - done > 0 ? `
-    <div class="form-row"><label>Aseguradora</label><select id="tra-carrier" ${lockedCarrier ? 'disabled' : ''} onchange="trAllocLines()">${lockedCarrier ? `<option>${trE(lockedCarrier)}</option>` : '<option value="">— elige —</option>' + carrierOptions}</select></div>
+    <div class="form-row"><label>Aseguradora</label><select id="tra-carrier" ${lockedCarrier ? 'disabled' : ''} onchange="trAllocLines()">${lockedCarrier ? `<option>${trE(lockedCarrier)}</option>` : '<option value="">— elige —</option>' + carrierOptions}</select>${guess ? `<div class="sub" style="margin-top:4px;">Por la descripción del banco parece <b>${trE(guess.name)}</b>.</div>` : ''}</div>
     <div id="tra-lines"></div>
     <div id="tra-sum" class="sub" style="margin-top:6px;"></div>` : '<p class="msg success" style="display:block;">Este retiro ya está asignado por completo.</p>'}`,
     debit - done > 0 ? [{ label: 'Cerrar' }, { label: 'Guardar asignación', primary: true, onClick: trSaveAllocation }] : [{ label: 'Cerrar' }]);
   if(lockedCarrier) trAllocLines();
+  else if(guess){ const sel = document.getElementById('tra-carrier'); if(sel){ sel.value = guess.name; trAllocLines(); } }
 }
+function trAllocPick(name){ const sel = document.getElementById('tra-carrier'); if(!sel) return; const k = trCarrierKey(name); const opt = Array.from(sel.options).find(o => o.value && trCarrierKey(o.value) === k); if(opt) sel.value = opt.value; else { const o = document.createElement('option'); o.value = name; o.textContent = name; sel.appendChild(o); sel.value = name; } trAllocLines(); }
 function trAllocLines(){
   const A = TR.alloc; const c = A.lockedCarrier || trVal('tra-carrier'); const el = document.getElementById('tra-lines'); if(!el) return;
   if(!c){ el.innerHTML = '<p class="sub">Elige la aseguradora para ver sus pólizas pendientes.</p>'; return; }
   const payById = {}; (TR.d.payments || []).forEach(p => { payById[p.id] = p; });
-  const obs = (TR.d.obligations || []).filter(o => o.status !== 'cancelled' && o.carrier_name.toLowerCase() === c.toLowerCase() && trOutstanding(o) > 0).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const ck = trCarrierKey(c);
+  const obs = (TR.d.obligations || []).filter(o => o.status !== 'cancelled' && trCarrierKey(o.carrier_name) === ck && trOutstanding(o) > 0).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   A.obs = obs;
-  if(!obs.length){ el.innerHTML = `<p class="msg" style="display:block; background:#FFF8E6; border:1px solid #F0D58A; color:#7A5A00;"><strong>${trE(c)}</strong> no tiene pólizas pendientes en el sistema, así que no hay nada a qué asignar este retiro. Esto pasa cuando el cobro no pasó por Stripe/CRM, cuando la compañía figura con otro nombre (por ejemplo «SGA» = Southern General) o cuando esas pólizas ya se asignaron por completo. Prueba con otra aseguradora o cierra y avísame.</p>`; A.obs = []; trAllocSumUpdate(); return; }
+  if(!obs.length){ el.innerHTML = `<p class="msg" style="display:block; background:#FFF8E6; border:1px solid #F0D58A; color:#7A5A00;"><strong>${trE(c)}</strong> no tiene pólizas pendientes en el sistema, así que no hay nada a qué asignar este retiro. Esto pasa cuando el cobro no pasó por Stripe/CRM, cuando la compañía figura con otro nombre (por ejemplo «SGA» = Southern General) o cuando esas pólizas ya se asignaron por completo.</p>${trAllocOthersHtml(ck)}`; A.obs = []; trAllocSumUpdate(); return; }
   el.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center;"><strong>Pólizas pendientes de ${trE(c)}</strong><button type="button" class="btn-ghost" style="width:auto; padding:4px 10px; font-size:12px;" onclick="trAllocAuto()">Repartir automático (más antiguas primero)</button></div>
     <table class="dash-table"><thead><tr><th>Cliente</th><th style="text-align:right;">Se debe</th><th style="text-align:right;">Asignar (USD)</th></tr></thead><tbody>
     ${obs.map((o, i) => { const p = payById[o.payment_id] || {}; return `<tr><td>${trE(p.client_name || (o.source === 'opening' ? 'Saldo inicial' : '—'))}<div class="sub">${p.created_at ? formatDateUS(p.created_at.slice(0, 10)) : ''}</div></td><td style="text-align:right;">${trFmt(trOutstanding(o))}</td><td style="text-align:right;"><input type="text" inputmode="decimal" class="tra-in" data-i="${i}" placeholder="0.00" style="width:110px; text-align:right;" oninput="trAllocSumUpdate()"></td></tr>`; }).join('')}
     </tbody></table>`;
   trAllocSumUpdate();
+}
+// Compañías que SÍ tienen primas pendientes (para elegir con un clic cuando la elegida no tiene nada)
+function trAllocOthersHtml(exceptKey){
+  const by = {};
+  (TR.d.obligations || []).filter(o => o.status !== 'cancelled' && trOutstanding(o) > 0).forEach(o => { const k = trCarrierKey(o.carrier_name); if(!k || k === exceptKey) return; (by[k] = by[k] || { name: o.carrier_name, cents: 0, n: 0 }); by[k].cents += trOutstanding(o); by[k].n++; });
+  const list = Object.values(by).sort((a, b) => b.cents - a.cents);
+  if(!list.length) return '<p class="sub">Ninguna compañía tiene primas pendientes en el sistema ahora mismo. Si este pago no corresponde a nada registrado (era de antes del corte o se cobró fuera del CRM), déjalo «Resuelto con justificación»: no cambia el dinero.</p>';
+  return '<p style="margin:10px 0 4px;"><strong>Compañías con primas pendientes:</strong></p><div style="display:flex; flex-wrap:wrap; gap:6px;">'
+    + list.map(x => `<button type="button" class="btn-ghost" style="width:auto; padding:5px 10px; font-size:12.5px;" onclick="trAllocPick('${trE(x.name).replace(/'/g, '&#39;')}')">${trE(x.name)} · ${trFmt(x.cents)} (${x.n})</button>`).join('') + '</div>';
 }
 function trAllocCollect(){
   const A = TR.alloc; const lines = []; const bad = [];
