@@ -17865,7 +17865,7 @@ function trBuildExceptions(s){
     if(!st.identified && !res.has('payment_no_policy:' + p.id))
       add('payment_no_policy', 'critical', 'Pago sin póliza/aseguradora identificada' + ref, `Cobro de ${trFmt(p.gross_cents)}. Sus fondos se tratan como "sin identificar" (no son service fee) hasta que se identifiquen.`, 'payment', p.id, p.gross_cents, true);
     if(p.disputed && !res.has('dispute:' + p.id))
-      add('dispute', 'critical', 'Disputa / contracargo abierto' + ref, 'Fondos congelados hasta resolver la disputa.', 'payment', p.id, p.gross_cents, true);
+      add('dispute', 'warning', 'Disputa / contracargo abierto' + ref, `Stripe ya retiró ${trFmt(p.gross_cents)} + ${trFmt(TR_DISPUTE_FEE_CENTS)} de comisión de tu saldo (ya está descontado; no se vuelve a restar). El fee propio de este cobro no cuenta como ganancia mientras siga abierta. No bloquea el cálculo ni el cierre. Si la ganas, Stripe te lo devuelve. Cuando Stripe la cierre, márcala aquí como resuelta con el resultado.`, 'payment', p.id, p.gross_cents, true);
     if(p.refunded_cents > 0 && !res.has('refund:' + p.id))
       add('refund', 'warning', 'Reembolso aplicado' + ref, `Reembolsado ${trFmt(p.refunded_cents)}. Se descuenta del ingreso propio de esta venta; revisa si también hay prima que recuperar de la aseguradora.`, 'payment', p.id, p.refunded_cents, true);
     if(st.ownEffective !== null && st.ownEffective < 0 && !res.has('fee_deficit:' + p.id))
@@ -17921,6 +17921,8 @@ function trBuildExceptions(s){
 }
 
 // ---------- Posición de Agency Sweep: B, O, R, U, C, X, F ----------
+// Lo que Stripe cobra por cada disputa (se aparta junto con el cobro mientras está abierta). Si Stripe cambia su tarifa, se cambia aquí.
+const TR_DISPUTE_FEE_CENTS = 1500;
 function trComputePosition(s){
   const now = s.nowMs;
   const settings = s.settings || {};
@@ -17945,8 +17947,10 @@ function trComputePosition(s){
     const syncOk = !!(sbal && sbal.syncMs && (now - sbal.syncMs) <= maxAgeMs);
     if(!syncOk) stripeStale = true;
     else {
-      const av = Math.max(0, sbal.available_cents || 0), pe = Math.max(0, sbal.pending_cents || 0);
+      const avRaw = sbal.available_cents || 0, av = Math.max(0, avRaw), pe = Math.max(0, sbal.pending_cents || 0);
       if(av){ S += av; bd.S.push({ label: 'En Stripe (disponible)', detail: 'cobrado a clientes, listo para pagarse al banco', cents: av }); }
+      // Saldo negativo en Stripe (disputas o reembolsos): Stripe lo va a cobrar del banco. Se resta, no se ignora.
+      if(avRaw < 0){ S += avRaw; bd.S.push({ label: 'Stripe en negativo (te lo va a cobrar del banco)', detail: 'por disputas o reembolsos', cents: avRaw }); }
       if(pe){ S += pe; bd.S.push({ label: 'En Stripe (pendiente de liberarse)', detail: 'cobrado a clientes, Stripe lo libera en unos días', cents: pe }); }
       (s.payouts || []).forEach(po => {
         if(po.status !== 'pending' && po.status !== 'in_transit') return;
@@ -17987,9 +17991,9 @@ function trComputePosition(s){
     if(!st.identified && !resolutions.has('payment_no_policy:' + p.id)){
       U += p.gross_cents; bd.U.push({ label: 'Pago sin póliza identificada', detail: p.client_name || p.id, cents: p.gross_cents });
     }
-    if(p.disputed && !resolutions.has('dispute:' + p.id)){
-      R += p.gross_cents; bd.R.push({ label: 'Disputa abierta', detail: p.client_name || p.id, cents: p.gross_cents });
-    }
+    // Disputa abierta: NO se aparta aquí. Stripe ya retiró el cobro + su comisión de tu saldo de Stripe al abrirse la disputa
+    // (eso ya baja el saldo de Stripe o sale del banco como débito). Apartarlo otra vez lo restaría dos veces.
+    // El ingreso propio de ese cobro tampoco cuenta mientras esté en disputa (ver F).
   });
 
   // X: transferencias aprobadas/ejecutadas que el banco aún no refleja.
@@ -18422,7 +18426,9 @@ function trPlan(){
   if(debits.length) add(`${debits.length} retiro(s) del banco (${trFmt(-debits.reduce((x, b) => x + b.amount_cents, 0))}) sin clasificar: ¿es un pago a una aseguradora, una transferencia a Checking u otro gasto?`, 'Clasificar', "trSetView('retiros')");
   const partial = P.exceptions.filter(e => e.type === 'debit_partial');
   if(partial.length) add(`${partial.length} pago(s) a aseguradoras (${trFmt(partial.reduce((x, e) => x + e.amount_cents, 0))}) ya salieron del banco pero no están asignados a una póliza, así que el sistema todavía los cuenta como deuda. Asígnalos a su aseguradora; si no tienen póliza en el sistema, resuélvelos con una justificación.`, 'Ir a Retiros', "trSetView('retiros')");
-  const handled = new Set(['payout_unmatched', 'unclassified_credit', 'unassigned_debit', 'debit_partial']);
+  const disputes = P.exceptions.filter(e => e.type === 'dispute');
+  if(disputes.length) add(`${disputes.length} disputa(s) abierta(s) con clientes por ${trFmt(disputes.reduce((x, e) => x + e.amount_cents, 0))}. Stripe ya retiró ese dinero y su comisión; el resto de Finanzas sigue funcionando normal. Responde cada una en Stripe antes de su fecha límite, con el recibo firmado del cliente; cuando Stripe la cierre, márcala aquí como resuelta.`, 'Ver disputas', "trSetView('excepciones')");
+  const handled = new Set(['payout_unmatched', 'unclassified_credit', 'unassigned_debit', 'debit_partial', 'dispute']);
   const others = P.exceptions.filter(e => e.severity === 'critical' && !handled.has(e.type));
   if(others.length) add(`${others.length} excepción(es) crítica(s) que necesitan tu revisión (cobros sin póliza, cobros de Stripe sin registro, disputas…).`, 'Ver excepciones', "trSetView('excepciones')");
   if(P.blockers.some(b => b.code === 'not_activated')) add('Falta activar el cálculo: se hacen cierres diarios de prueba comparados contra Bluevine y Stripe, y luego se activa en Configuración.', 'Cierre diario', 'trOpenClose()');
