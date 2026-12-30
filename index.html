@@ -5484,7 +5484,30 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     if(event === 'PASSWORD_RECOVERY'){
       showView('resetPassword');
     }
+    sessionGuardCheck(session);
   });
+  // ---- La sesión del navegador es UNA para todo el sitio: si otra pestaña entra con otra cuenta o la cierra, aquí se avisa ----
+  function sessionGuardCheck(session){
+    try{
+      if(!currentProfile || !currentProfile.id || window.__sessionGuardShown) return;
+      const uid = session && session.user ? session.user.id : null;
+      if(uid === currentProfile.id) return;
+      window.__sessionGuardShown = true;
+      const other = !!uid;
+      const ov = document.createElement('div'); ov.id = 'session-guard'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
+      ov.style.cssText = 'position:fixed; inset:0; z-index:100000; background:rgba(11,31,75,.72); display:flex; align-items:center; justify-content:center; padding:20px;';
+      ov.innerHTML = '<div style="background:#fff; border-radius:16px; max-width:460px; width:100%; padding:26px 22px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.35);">'
+        + '<div style="font-size:40px; line-height:1;" aria-hidden="true">🔐</div>'
+        + '<h3 style="color:#0B2D6E; margin:10px 0 8px;">' + (other ? 'Esta pestaña cambió de cuenta' : 'Tu sesión se cerró') + '</h3>'
+        + '<p class="sub" style="margin:0 0 6px;">' + (other ? 'En otra pestaña se entró al CRM con otra cuenta. El navegador usa una sola sesión para todo el sitio, así que esta pestaña ya no está leyendo con la cuenta de <b>' + escapeHtml(currentProfile.full_name || '') + '</b>.' : 'Se cerró la sesión (en esta u otra pestaña, o venció).') + '</p>'
+        + '<p class="sub" style="margin:0 0 18px;">Para no ver datos incompletos ni guardar algo con la cuenta equivocada, vuelve a cargar la página.' + (other ? ' Para entrar como agente y como administradora a la vez, usa otro navegador o una ventana de incógnito.' : '') + '</p>'
+        + '<button type="button" class="btn-primary" style="width:auto; padding:12px 26px;" onclick="location.reload()">Volver a cargar</button></div>';
+      document.body.appendChild(ov);
+    }catch(e){}
+  }
+  // Por si el aviso entre pestañas no llega: se revisa cada minuto y al volver a la pestaña
+  setInterval(async () => { if(!currentProfile) return; try{ const { data } = await sb.auth.getSession(); sessionGuardCheck(data && data.session); }catch(e){} }, 60000);
+  document.addEventListener('visibilitychange', async () => { if(document.visibilityState !== 'visible' || !currentProfile) return; try{ const { data } = await sb.auth.getSession(); sessionGuardCheck(data && data.session); }catch(e){} });
 
   document.getElementById('resetPasswordForm').addEventListener('submit', async function(e){
     e.preventDefault();
@@ -6240,6 +6263,16 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       catch(err){ console.error('Error cargando ' + label + ':', err); }
     }
 
+    // Dentro de Vida y Salud solo se ve el perfil de un cliente: se carga lo que el perfil usa y se abre de una vez.
+    if(window.__embedFicha){
+      await Promise.all([safeLoad(loadUsers, 'Usuarios'), safeLoad(loadCompanies, 'Compañías'), safeLoad(loadProducts, 'Productos'),
+                         safeLoad(loadSupportAgents, 'Lista de agentes (atención al cliente)'), safeLoad(loadMyCarriers, 'Aseguradoras'), safeLoad(loadServiceFees, 'Service Fees')]);
+      await safeLoad(vsOpenClientFromUrl, 'Abrir cliente desde enlace');
+      embedTell('gm-vs-opened');
+      safeLoad(loadAgencyHolidays, 'Días festivos');
+      safeLoad(loadClients, 'Clientes');   // en segundo plano: lo usan algunas ventanas del perfil
+      return;
+    }
     await safeLoad(loadUsers, 'Usuarios');
     await safeLoad(loadApplications, 'Solicitudes');
     await safeLoad(loadCompanies, 'Compañías');
@@ -6309,6 +6342,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   async function autoRefreshTick(){
     // No corre si no hay sesión iniciada (pantalla de login/firma pública).
     if(!currentProfile) return;
+    if(window.__embedPaused) return;   // perfil escondido dentro de Vida y Salud
 
     // Tab de Inicio: solo las tarjetas de avisos "en vivo" — firmas
     // recientes, documentos pendientes, tareas de la administradora, pólizas
@@ -18107,6 +18141,13 @@ async function trLoad(force){
       trSelectAll('treasury_balances', 'as_of', false), trSelectAll('treasury_bank_imports', 'imported_at', false),
       sb.from('treasury_audit_log').select('*').order('at', { ascending: false }).limit(300).then(r => { if(r.error) throw new Error(r.error.message); return r.data || []; })
     ]);
+    // La configuración de Tesorería SIEMPRE tiene una fila: si no llega nada, esta sesión no tiene permiso de leer (no es que esté vacía).
+    if(!settings.length){
+      TR.loaded = false;
+      TR.error = 'No se pudieron leer los datos de Tesorería con la sesión de esta pestaña. No se borró nada: casi siempre es porque en otra pestaña se entró con otra cuenta (o se cerró la sesión). Cierra las otras pestañas del CRM, cierra sesión aquí y vuelve a entrar con tu cuenta.';
+      try{ const { data } = await sb.auth.getSession(); sessionGuardCheck(data && data.session); }catch(e){}
+      return;
+    }
     TR.d = { settings: settings[0] || {}, payments, obligations, stripeTxns, payouts, bankTxns, allocations, holds, transfers, openings, closes, resolutions, balances, imports, audit };
     TR.error = null; TR.loaded = true;
     trRecompute();
@@ -24217,7 +24258,7 @@ async function vsCardsOpen(caseId, clientId, label){
   ov.style.display = 'flex';
   ov.innerHTML = '<div class="dash-card" style="max-width:600px; width:100%; margin:0;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><h3 style="margin:0;">📄 Tarjetas del seguro · ' + vslEsc(label || '') + '</h3><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px;" onclick="document.getElementById(\'vsc-ov\').style.display=\'none\'">✕</button></div>'
     + '<p class="sub" style="margin:6px 0 10px;">Las tarjetas digitales del titular y de cada miembro del plan. Puedes subir varias a la vez.</p>'
-    + '<div id="vsc-list" class="sub">Cargando…</div>'
+    + '<div id="vsc-list" class="sub">Cargando…</div><div id="vsc-mail"></div>'
     + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;"><input type="text" id="vsc-who" maxlength="80" placeholder="¿De quién? (opcional, ej. Juan — frente)" style="flex:1; min-width:200px;"><input type="file" id="vsc-file" multiple accept="image/*,application/pdf" style="width:auto;">'
     + '<button type="button" class="btn-primary" id="vsc-up" style="width:auto; padding:8px 16px; margin:0;" onclick="vsCardsUpload()">Subir</button></div><div class="msg" id="vsc-msg"></div></div>';
   await vsCardsLoad();
@@ -24228,9 +24269,13 @@ async function vsCardsLoad(){
   if(r.error){ box.innerHTML = '<span style="color:#B42C2C;">No se pudo cargar: ' + vslEsc(r.error.message) + '</span>'; return; }
   VSC.docs = r.data || [];
   box.innerHTML = VSC.docs.length ? VSC.docs.map(d => '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); flex-wrap:wrap;"><span><b>' + vslEsc(d.note || d.file_name || 'Tarjeta') + '</b>' + (d.note && d.file_name ? ' <span class="sub" style="margin:0; font-size:12px;">' + vslEsc(d.file_name) + '</span>' : '') + '<div class="sub" style="margin:0; font-size:12px;">' + (d.created_at ? vslEsc(new Date(d.created_at).toLocaleDateString('en-US')) : '') + '</div></span>'
-    + '<span style="display:flex; gap:6px;"><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px;" onclick="vsCardsView(\'' + vslEsc(d.id) + '\')">Ver</button><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px; color:#B42C2C;" onclick="vsCardsDel(\'' + vslEsc(d.id) + '\')">Borrar</button></span></div>').join('')
+    + '<span style="display:flex; gap:6px;"><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px;" onclick="vsCardsView(\'' + vslEsc(d.id) + '\')">Ver</button><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px;" onclick="vsCardsDownload(\'' + vslEsc(d.id) + '\')">⬇ Descargar</button><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px; color:#B42C2C;" onclick="vsCardsDel(\'' + vslEsc(d.id) + '\')">Borrar</button></span></div>').join('')
     : 'Todavía no hay tarjetas.';
+  const mb = document.getElementById('vsc-mail');
+  if(mb){ const cl = VSC.docs.length ? (VSC.client || (VSC.client = await docMailClient(VSC.clientId))) : null;
+    mb.innerHTML = VSC.docs.length ? docMailHtml('vsc', VSC.clientId, VSC.docs.map(d => ({ source: 'lh_documents', id: d.id, name: (d.note ? d.note + ' · ' : '') + (d.file_name || 'Tarjeta'), checked: true })), cl) : ''; }
 }
+async function vsCardsDownload(id){ const d = VSC.docs.find(x => x.id === id); if(d && d.storage_path) await docDownload(d.storage_path, d.file_name); }
 async function vsCardsUpload(){
   const input = document.getElementById('vsc-file'); const files = Array.from((input && input.files) || []);
   const msg = (t, x) => { const m = document.getElementById('vsc-msg'); if(m){ m.className = 'msg' + (t ? ' ' + t : ''); m.textContent = x || ''; } };
@@ -24441,6 +24486,18 @@ async function vsRedirectTarget(clientId){
   }catch(e){ return null; }
 }
 // Llegas desde Vida y Salud con «Ver ficha»: abre su perfil.
+// Perfil dentro de Vida y Salud: avisos a la página de afuera y pedidos de abrir otro cliente (solo del mismo sitio)
+function embedTell(type, extra){ try{ if(window.__embedFicha && window.parent && window.parent !== window) window.parent.postMessage(Object.assign({ type }, extra || {}), location.origin); }catch(e){} }
+if(window.__embedFicha) window.addEventListener('message', async function(e){
+  if(e.origin !== location.origin || e.source !== window.parent || !e.data || typeof e.data !== 'object') return;
+  if(e.data.type === 'gm-vs-visible'){ window.__embedPaused = !e.data.visible; return; }
+  if(e.data.type === 'gm-vs-open' && typeof e.data.id === 'string' && /^[0-9a-f-]{36}$/i.test(e.data.id)){
+    window.__embedPaused = false; window.__vsModeForced = true; window.__vsForceFicha = true;
+    try{ await goToClientFromUnderwriting(e.data.id); }catch(err){ console.error(err); } finally { window.__vsForceFicha = false; }
+    try{ window.scrollTo(0, 0); }catch(err){}
+    embedTell('gm-vs-opened');
+  }
+});
 async function vsOpenClientFromUrl(){
   const q = new URLSearchParams(location.search), id = q.get('cliente'); if(!id) return;
   const forced = q.get('ficha') === '1';
@@ -25147,6 +25204,52 @@ async function pdUpload(prefix, needs, clientId, policyId, start, end){
   }
   return { error: null, ids, paths, undo };
 }
+// ===== DOC-MAIL =====
+// Descargar un documento guardado (con su nombre) y mandarlo por correo al cliente, adjunto (función send-client-document).
+async function docDownload(path, name){
+  const w = window.open('', '_blank');
+  const r = await sb.storage.from('client-documents').createSignedUrl(path, 600, { download: name || true });
+  if(r.error || !r.data){ if(w) w.close(); alert('No se pudo descargar: ' + ((r.error && r.error.message) || 'sin acceso')); return; }
+  if(w){ w.opener = null; w.location = r.data.signedUrl; } else window.open(r.data.signedUrl, '_blank', 'noopener');
+}
+const DOCMAIL = {};
+async function docMailClient(clientId){
+  try{ const r = await sb.from('clients').select('email, preferred_language, first_name, full_name').eq('id', clientId).maybeSingle(); return (Array.isArray(r.data) ? r.data[0] : r.data) || {}; }catch(e){ return {}; }
+}
+// items = [{ source, id, name, checked }]
+function docMailHtml(key, clientId, items, client){
+  DOCMAIL[key] = { clientId, items };
+  if(!items.length) return '';
+  const en = /^en/i.test((client && client.preferred_language) || '');
+  return '<div style="margin-top:14px; padding:12px 14px; background:#F4F7FC; border:1.5px solid #C9D4EA; border-radius:10px;">'
+    + '<div style="font-weight:700; margin-bottom:6px;">✉ Enviar por correo al cliente</div>'
+    + (items.length > 1 ? items.map((it, i) => '<label style="display:flex; gap:8px; align-items:center; font-size:13.5px; margin:3px 0; cursor:pointer;"><input type="checkbox" id="dm-' + key + '-' + i + '"' + (it.checked ? ' checked' : '') + ' style="width:auto;"> ' + escapeHtml(it.name || 'Documento') + '</label>').join('') : '<div class="sub" style="margin:0 0 4px;">' + escapeHtml(items[0].name || 'Documento') + '</div>')
+    + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;"><input type="email" id="dm-' + key + '-to" value="' + escapeHtml((client && client.email) || '') + '" placeholder="correo@cliente.com" style="flex:1; min-width:200px;" aria-label="Correo del cliente">'
+    + '<select id="dm-' + key + '-lang" style="width:auto;" aria-label="Idioma del correo"><option value="es"' + (en ? '' : ' selected') + '>Español</option><option value="en"' + (en ? ' selected' : '') + '>English</option></select>'
+    + '<button type="button" class="btn-primary" id="dm-' + key + '-btn" style="width:auto; padding:8px 16px; margin:0;" onclick="docMailSend(\'' + key + '\')">Enviar</button></div>'
+    + (client && client.email ? '' : '<div class="sub" style="margin:6px 0 0; font-size:12px;">Este cliente no tiene correo en su perfil: escríbelo aquí.</div>')
+    + '<div class="msg" id="dm-' + key + '-msg" style="margin-top:8px;"></div></div>';
+}
+async function docMailSend(key){
+  const st = DOCMAIL[key]; if(!st) return;
+  const say = (cls, t) => { const m = document.getElementById('dm-' + key + '-msg'); if(m){ m.className = 'msg ' + cls; m.textContent = t; } };
+  const docs = st.items.filter((it, i) => st.items.length === 1 || (document.getElementById('dm-' + key + '-' + i) || {}).checked).map(it => ({ source: it.source, id: it.id }));
+  if(!docs.length){ say('error', 'Marca por lo menos un documento.'); return; }
+  const to = String((document.getElementById('dm-' + key + '-to') || {}).value || '').trim();
+  if(!/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i.test(to)){ say('error', 'Escribe un correo válido.'); return; }
+  const btn = document.getElementById('dm-' + key + '-btn'); if(btn) btn.disabled = true; say('', 'Enviando…');
+  try{
+    const { data: { session } } = await sb.auth.getSession();
+    const resp = await fetch(SUPABASE_URL + '/functions/v1/send-client-document', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (session ? session.access_token : ''), 'apikey': SUPABASE_ANON_KEY },
+      body: JSON.stringify({ client_id: st.clientId, docs, to, lang: (document.getElementById('dm-' + key + '-lang') || {}).value || 'es' }) });
+    const j = await resp.json().catch(() => ({}));
+    if(!resp.ok || !j.ok) throw new Error(j.error || (resp.status === 404 ? 'falta desplegar la función send-client-document' : 'error ' + resp.status));
+    say('success', '✓ Enviado a ' + to + (docs.length > 1 ? ' (' + docs.length + ' archivos)' : '') + '. Quedó anotado en las notas del cliente.');
+  }catch(e){ say('error', 'No se pudo enviar: ' + ((e && e.message) || e)); }
+  if(btn) btn.disabled = false;
+}
+// ===== DOC-MAIL-END =====
 // Botón 📄 en cada póliza: el documento de la PÓLIZA ACTUAL (la última que se subió; las anteriores quedan en Documentos del cliente).
 function pdVigKey(name){ const m = /^P[óo]liza \(([^)]*)\)/i.exec(String(name || '')); return m ? m[1] : ''; }
 function pdCurrentPolicyDocs(list){
@@ -25164,16 +25267,20 @@ async function pdOpenPolicy(policyId){
   const old = all.filter(d => d.category !== 'Póliza');   // tarjetas sueltas guardadas antes de este cambio
   const prevCount = all.filter(d => d.category === 'Póliza').length - cur.length;
   const canUpload = (() => { try{ return isAdminUser(); }catch(e){ return false; } })();
+  const pcl = (typeof currentClientPolicies !== 'undefined' ? (currentClientPolicies || []).find(x => x.id === policyId) : null) || {};
+  const mailClientId = (all[0] && all[0].client_id) || pcl.client_id || (typeof currentClientId !== 'undefined' ? currentClientId : null);
+  const mailClient = (cur.length || old.length) && mailClientId ? await docMailClient(mailClientId) : null;
   if(!cur.length && !old.length && !canUpload){ alert('Esta póliza todavía no tiene el documento de la póliza guardado. Se sube al emitir el recibo, en un endorsement o al renovar. Pídele a la administradora que lo suba.'); return; }
   let ov = document.getElementById('pd-cards-ov'); if(ov) ov.remove();
   ov = document.createElement('div'); ov.id = 'pd-cards-ov'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(10,10,20,.55);z-index:9100;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;';
   ov.onclick = e => { if(e.target === ov) ov.remove(); };
-  const row = d => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #eee;"><div style="min-width:0;word-break:break-word;"><div style="font-weight:600;">' + escapeHtml(d.file_name) + '</div><div class="sub" style="margin:0;font-size:12px;">Subida el ' + escapeHtml(formatDateUS(String(d.uploaded_at || '').slice(0, 10))) + '</div></div><button type="button" class="btn-primary" style="width:auto;padding:7px 16px;flex:none;" onclick="pdViewDoc(\'' + d.id + '\')">Abrir</button></div>';
+  const row = d => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #eee;"><div style="min-width:0;word-break:break-word;"><div style="font-weight:600;">' + escapeHtml(d.file_name) + '</div><div class="sub" style="margin:0;font-size:12px;">Subida el ' + escapeHtml(formatDateUS(String(d.uploaded_at || '').slice(0, 10))) + '</div></div><div style="display:flex;gap:6px;flex:none;"><button type="button" class="btn-primary" style="width:auto;padding:7px 16px;" onclick="pdViewDoc(\'' + d.id + '\')">Abrir</button><button type="button" class="btn-ghost" style="width:auto;padding:7px 12px;" onclick="pdDownloadDoc(\'' + d.id + '\')">⬇ Descargar</button></div></div>';
   ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:620px;width:100%;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35);"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><h4 style="margin:0;">📄 Póliza actual</h4><button type="button" class="btn-ghost" style="width:auto;padding:6px 14px;" onclick="document.getElementById(\'pd-cards-ov\').remove()">✕</button></div>'
     + (cur.length ? '<p class="sub" style="margin:0 0 4px;">Toca «Abrir» para verla o descargarla.</p>' + cur.map(row).join('') : '')
     + (prevCount > 0 ? '<p class="sub" style="margin:10px 0 0;font-size:12.5px;">Las pólizas anteriores (renovaciones) siguen guardadas en <strong>Documentos</strong> del cliente, cada una con sus fechas.</p>' : '')
     + (old.length ? '<p class="sub" style="margin:14px 0 4px;font-size:12.5px;"><strong>Tarjetas de seguro guardadas antes</strong></p>' + old.map(row).join('') : '')
     + (!cur.length && !old.length ? '<p class="sub" style="margin:4px 0 8px;">Esta póliza todavía no tiene el documento guardado.</p>' : '')
+    + (mailClientId ? docMailHtml('pd', mailClientId, cur.map(d => ({ source: 'client_documents', id: d.id, name: d.file_name, checked: true })).concat(old.map(d => ({ source: 'client_documents', id: d.id, name: d.file_name, checked: !cur.length }))), mailClient) : '')
     + (canUpload ? '<div style="margin-top:14px;padding:12px 14px;background:#FFF8EA;border:1.5px solid #E3B23C;border-radius:10px;"><div style="font-weight:700;color:#8a6116;margin-bottom:6px;">' + (cur.length ? '⬆ Subir otra póliza (la que subas ahora pasa a ser la actual)' : '⬆ Subir la póliza (para clientes que no la tienen guardada)') + '</div>'
       + '<input type="file" id="pdup-policy" multiple accept="' + PD_ACCEPT + '" onchange="pdListUpdate(\'pdup\',\'policy\')">'
       + '<div class="sub" id="pdup-policy-list" style="margin:4px 0 0;font-weight:600;"></div>'
@@ -25204,6 +25311,7 @@ async function pdUploadPolicyFromModal(policyId){
   await pdOpenPolicy(policyId);
   const m2 = document.getElementById('pdup-msg'); if(m2){ m2.className = 'msg success'; m2.textContent = '✓ Póliza subida. También quedó en Documentos del cliente.'; }
 }
+async function pdDownloadDoc(id){ const d = (window.__pdCards || []).find(x => x.id === id); if(d && d.storage_path) await docDownload(d.storage_path, d.file_name); }
 async function pdViewDoc(id){
   const d = (window.__pdCards || []).find(x => x.id === id); if(!d || !d.storage_path) return;
   const w = window.open('', '_blank');
@@ -28052,8 +28160,10 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
   async function logout(){
     try{ stopRealtime(); }catch(e){}
     try{ chatDestroy(); }catch(e){}
+    window.__sessionGuardShown = true;   // cierre de sesión a propósito en esta pestaña: no es un cambio de cuenta
     await sb.auth.signOut();
     showView('login');
+    location.reload();   // empieza limpio (sin datos de la cuenta anterior en memoria)
   }
 
   // AGENT APPLICATION
