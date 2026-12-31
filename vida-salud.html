@@ -446,6 +446,7 @@
 </style>
 <style>#vs-body.vs-solo > :not(#vs-detail){display:none !important;}
 .vs-ctable td{vertical-align:top;} .vs-ctable tr.vs-crow{cursor:pointer;} .vs-ctable tr.vs-crow:hover td{background:#FBF6FD;}</style>
+<style>.vs-ro{padding:10px 12px; border:1.5px solid #A9DFC4; background:#E9F7F0; border-radius:8px; font-weight:800; color:#177A54; font-size:15px;}</style>
 </head>
 <body>
 <header class="vsp-top">
@@ -2535,7 +2536,7 @@ async function vsBackgroundRefresh(view){
   try{ const r = { dashboard: vsRenderDashboard, ventas: vsRenderList, leads: vsRenderList, medicare: vsRenderMedicare, conciliar: vsRenderConciliar }[view]; if(r) await r(); }catch(e){}
 }
 async function vsLoad(){
-  const r = await sb.from('lh_cases').select('*, client:client_id(id, full_name, phone, email, date_of_birth)').order('updated_at', { ascending: false }).limit(3000);
+  const r = await sb.from('lh_cases').select('*, client:client_id(id, full_name, phone, email, date_of_birth, sex)').order('updated_at', { ascending: false }).limit(3000);
   if(r.error) throw r.error;
   VS.cases = r.data || []; VS.loaded = true; VS.loadedAt = Date.now();
   await vsLoadReqCounts();
@@ -3147,10 +3148,11 @@ function vsPaintDetail(){
       + sel('vs-d-consent', 'Consentimiento del cliente', [['pendiente', 'Pendiente'], ['firmado', 'Firmado'], ['no_aplica', 'No aplica']], c.consent_status || 'pendiente')
       + dateInp('vs-d-consenton', 'Fecha del consentimiento', c.consent_signed_on)
       + sel('vs-d-auth', 'Autorizó la renovación para', [['', '—']].concat([ay - 1, ay, ay + 1].map(y => [String(y), String(y)])), c.renewal_auth_year ? String(c.renewal_auth_year) : '')
-      + inp('vs-d-hh', 'Personas en el hogar (impuestos)', c.household_size, 'inputmode="numeric" maxlength="2"')
+      + inp('vs-d-hh', 'Tamaño del hogar / núcleo familiar (impuestos)', c.household_size, 'inputmode="numeric" maxlength="2"')
+      + '<div><label>Miembros del plan (se cuenta solo)</label><div class="vs-ro" id="vs-d-members" title="Las personas de abajo que solicitan cobertura">' + (VS.members || []).filter(m => m.applying !== false).length + '</div></div>'
       + money('vs-d-ainc', 'Ingresos del aplicante ($)', c.applicant_income)
       + sel('vs-d-aper', 'Esos ingresos son', [['anual', 'Al año'], ['mensual', 'Al mes']], c.applicant_income_period || 'anual')
-      + '<div style="grid-column:1/-1;"><div class="vs-info" style="margin:0;">Ingreso total del hogar (al año): <b id="vs-d-hhtotal">' + (hhTotal === null ? '—' : vsMoney(hhTotal)) + '</b> · el aplicante más las personas de la póliza que generan ingresos (lo mensual se multiplica por 12). Se calcula solo.</div></div>'
+      + '<div style="grid-column:1/-1;"><div class="vs-info" style="margin:0;">Ingreso total del hogar (al año): <b id="vs-d-hhtotal">' + (hhTotal === null ? '—' : vsMoney(hhTotal)) + '</b> · el aplicante más las personas de la póliza que generan ingresos (lo mensual se multiplica por 12). Se calcula solo.<br>Tamaño del hogar = toda la familia que va en los impuestos (aunque no pida seguro). Miembros del plan = solo los que sí solicitan cobertura. Ej.: familia de 5 donde uno tiene Medicaid → hogar 5, miembros 4.</div></div>'
       + '</div>';
   } else if(isMed){
     h += '<h5 class="vs-h5">Medicare</h5><div class="vs-grid">' + inp('vs-d-hsid', 'HealthSherpa ID', c.healthsherpa_id, 'maxlength="64"') + dateInp('vs-d-docsdue', 'Fecha límite de documentos', c.docs_due_on)
@@ -3198,6 +3200,17 @@ function vsHouseholdAnnual(c, members){
   return tot === null ? null : Math.round(tot * 100) / 100;
 }
 // Guarda el ingreso del hogar en el caso si cambió (para tableros y para no tener que sumarlo a mano)
+// ===== VS-GENERO =====
+const VS_GENDER = { F: 'Femenino', M: 'Masculino' };
+// Tamaño del hogar (núcleo familiar): nunca puede ser menos que las personas anotadas en la póliza. Si está vacío o se quedó corto, se sube solo.
+async function vsSyncHouseholdSize(){
+  const c = vsCur(); if(!c || c.product_line !== 'aca') return;
+  const n = (VS.members || []).length; if(!n) return;
+  const cur = c.household_size === null || c.household_size === undefined || c.household_size === '' ? null : Number(c.household_size);
+  if(cur !== null && cur >= n) return;
+  const r = await sb.from('lh_cases').update({ household_size: n }).eq('id', c.id).select('household_size').single();
+  if(!r.error){ c.household_size = r.data.household_size; const el = document.getElementById('vs-d-hh'); if(el) el.value = String(c.household_size); }
+}
 async function vsSyncHouseholdIncome(){
   const c = vsCur(); if(!c || c.product_line !== 'aca') return;
   const tot = vsHouseholdAnnual(c, VS.members);
@@ -3212,16 +3225,18 @@ function vsMemberIncomeText(m){
 }
 function vsMembersHtml(c){
   const ed = VS.memberEdit ? VS.members.find(m => m.id === VS.memberEdit) : null;
-  const rows = VS.members.map(m => '<tr' + (ed && ed.id === m.id ? ' style="background:#FFF8E8;"' : '') + '><td>' + vsEsc(VS_REL[m.relationship] || m.relationship) + '</td><td><b>' + vsEsc([m.first_name, m.last_name].filter(Boolean).join(' ')) + '</b></td><td>' + vsEsc(vsFmtDate(m.date_of_birth) || '—') + '</td><td>' + (m.applying !== false ? '<b style="color:#177A54;">Sí</b>' : '<span style="color:#9B2222;">No</span>') + '</td><td>' + (m.tobacco ? 'Sí' : 'No') + '</td><td>' + vsMemberIncomeText(m) + '</td><td>' + vsEsc(m.immigration_status || '—') + '</td>'
+  const rows = VS.members.map(m => '<tr' + (ed && ed.id === m.id ? ' style="background:#FFF8E8;"' : '') + '><td>' + vsEsc(VS_REL[m.relationship] || m.relationship) + '</td><td><b>' + vsEsc([m.first_name, m.last_name].filter(Boolean).join(' ')) + '</b></td><td>' + vsEsc(vsFmtDate(m.date_of_birth) || '—') + '</td><td>' + vsEsc(VS_GENDER[m.gender] || '—') + '</td><td>' + (m.applying !== false ? '<b style="color:#177A54;">Sí</b>' : '<span style="color:#9B2222;">No</span>') + '</td><td>' + (m.tobacco ? 'Sí' : 'No') + '</td><td>' + vsMemberIncomeText(m) + '</td><td>' + vsEsc(m.immigration_status || '—') + '</td>'
     + '<td class="vs-row-flex"><button type="button" class="btn-ghost vs-mini" onclick="vsEditMember(\'' + vsEsc(m.id) + '\')">Editar</button><button type="button" class="btn-ghost vs-mini" style="color:#9B2222;" onclick="vsDelMember(\'' + vsEsc(m.id) + '\')">Quitar</button></td></tr>').join('');
-  const v = ed || { relationship: VS.members.length ? 'conyuge' : 'titular', applying: true };
+  const v = ed || { relationship: VS.members.some(m => m.relationship === 'titular') ? 'conyuge' : 'titular', applying: true };
   const rel = v.relationship || 'otro';
-  return vsPlanMembersLine(true) + '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Parentesco</th><th>Nombre</th><th>Nacimiento</th><th>Solicita cobertura</th><th>Tabaco</th><th>Ingresos</th><th>Estatus migratorio</th><th></th></tr></thead><tbody>'
-    + (rows || '<tr><td colspan="8">Nadie todavía.</td></tr>') + '</tbody></table></div>'
+  const gen = v.gender || (rel === 'titular' && c.client && (c.client.sex === 'F' || c.client.sex === 'M') ? c.client.sex : '');
+  return vsPlanMembersLine(true) + '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Parentesco</th><th>Nombre</th><th>Nacimiento</th><th>Sexo</th><th>Solicita cobertura</th><th>Tabaco</th><th>Ingresos</th><th>Estatus migratorio</th><th></th></tr></thead><tbody>'
+    + (rows || '<tr><td colspan="9">Nadie todavía.</td></tr>') + '</tbody></table></div>'
     + '<h5 style="margin:12px 0 4px;">' + (ed ? 'Editar a ' + vsEsc([ed.first_name, ed.last_name].filter(Boolean).join(' ')) : 'Agregar persona') + '</h5>'
     + '<div class="vs-grid"><div><label for="vs-m-rel">Parentesco</label><select id="vs-m-rel" onchange="vsMemberRelChanged(this.value)">' + Object.keys(VS_REL).map(k => '<option value="' + k + '"' + (k === rel ? ' selected' : '') + '>' + VS_REL[k] + '</option>').join('') + (VS_REL[rel] ? '' : '<option value="' + vsEsc(rel) + '" selected>' + vsEsc(rel) + '</option>') + '</select></div>'
     + '<div><label for="vs-m-first">Nombre</label><input type="text" id="vs-m-first" maxlength="80" value="' + vsEsc(v.first_name || '') + '"></div><div><label for="vs-m-last">Apellido</label><input type="text" id="vs-m-last" maxlength="80" value="' + vsEsc(v.last_name || '') + '"></div>'
     + '<div><label for="vs-m-dob">Nacimiento (MM/DD/AAAA)</label><input type="text" id="vs-m-dob" maxlength="10" inputmode="numeric" placeholder="MM/DD/AAAA" oninput="maskDateInput(this)" value="' + vsEsc(v.date_of_birth ? vsFmtDate(v.date_of_birth) : '') + '"></div>'
+    + '<div><label for="vs-m-gen">Sexo</label><select id="vs-m-gen"><option value=""' + (gen ? '' : ' selected') + '>—</option><option value="F"' + (gen === 'F' ? ' selected' : '') + '>Femenino</option><option value="M"' + (gen === 'M' ? ' selected' : '') + '>Masculino</option></select></div>'
     + '<div><label for="vs-m-imm">Estatus migratorio (opcional)</label><input type="text" id="vs-m-imm" maxlength="120" placeholder="Ciudadano, residente, permiso…" value="' + vsEsc(v.immigration_status || '') + '"></div></div>'
     + '<div id="vs-m-incbox" class="vs-grid" style="margin-top:8px;' + (rel === 'titular' ? ' display:none;' : '') + '"><div><label for="vs-m-hasinc">¿Esta persona genera ingresos?</label><select id="vs-m-hasinc" onchange="document.getElementById(\'vs-m-incrow\').style.display = this.value === \'si\' ? \'\' : \'none\'"><option value="no"' + (v.has_income ? '' : ' selected') + '>No</option><option value="si"' + (v.has_income ? ' selected' : '') + '>Sí</option></select></div>'
     + '<div id="vs-m-incrow" style="grid-column:span 2; display:' + (v.has_income ? 'grid' : 'none') + '; grid-template-columns:1fr 1fr; gap:10px;"><div><label for="vs-m-inc">Cantidad ($)</label><input type="text" id="vs-m-inc" inputmode="decimal" placeholder="0.00" value="' + (v.income_amount !== null && v.income_amount !== undefined ? Number(v.income_amount).toFixed(2) : '') + '"></div>'
@@ -3369,7 +3384,7 @@ async function vsUpdate(patch, okText){
   const c = vsCur(); if(!c) return false;
   VS.busy = true; vsMsg('', '');
   try{
-    const r = await sb.from('lh_cases').update(patch).eq('id', c.id).select('*, client:client_id(id, full_name, phone, email, date_of_birth)').single();
+    const r = await sb.from('lh_cases').update(patch).eq('id', c.id).select('*, client:client_id(id, full_name, phone, email, date_of_birth, sex)').single();
     if(r.error) throw r.error;
     const i = VS.cases.findIndex(x => x.id === c.id); if(i >= 0){ r.data._req_open = c._req_open; r.data._req_overdue = c._req_overdue; VS.cases[i] = r.data; }
     const a = await sb.from('lh_activity').select('*').eq('case_id', c.id).order('created_at', { ascending: false }).limit(200); if(!a.error) VS.acts = a.data || [];
@@ -3472,7 +3487,8 @@ async function vsAddMember(){
     if(t){ inc = Number(t); if(Number.isNaN(inc) || inc < 0){ vsMemberMsg('error', 'Los ingresos deben ser un número (sin letras).'); return; } inc = Math.round(inc * 100) / 100; }
     per = vsVal('vs-m-incper') === 'mensual' ? 'mensual' : 'anual';
   }
-  const row = { relationship: rel, first_name: first, last_name: last || null, date_of_birth: dob, immigration_status: imm || null,
+  const gender = ['F', 'M'].includes(vsVal('vs-m-gen')) ? vsVal('vs-m-gen') : null;
+  const row = { relationship: rel, first_name: first, last_name: last || null, date_of_birth: dob, immigration_status: imm || null, gender,
     applying: vsVal('vs-m-apply') !== 'no', tobacco: document.getElementById('vs-m-tob').checked,
     has_income: hasInc, income_amount: hasInc ? inc : null, income_period: hasInc ? per : null };
   VS.busy = true; vsMemberMsg('', 'Guardando…');
@@ -3485,20 +3501,24 @@ async function vsAddMember(){
   finally { VS.busy = false; }
   if(r.error){
     const m = r.error.message || '';
-    const mig = /has_income|income_amount|income_period|relationship_check|lh_members_relationship|schema cache|column/i.test(m);
-    vsMemberMsg('error', (editing ? 'No se guardó. ' : 'No se agregó. ') + (mig ? 'Falta correr en Supabase el archivo 6_migracion_salud_mercado_simple.sql (SQL Editor). Después recarga la página y vuelve a intentarlo.' : m)
+    const migG = /gender/i.test(m);
+    const mig = !migG && /has_income|income_amount|income_period|relationship_check|lh_members_relationship|schema cache|column/i.test(m);
+    vsMemberMsg('error', (editing ? 'No se guardó. ' : 'No se agregó. ') + (migG ? 'Falta correr en Supabase el archivo 9_migracion_salud_genero_tarjetas.sql (SQL Editor). Después recarga la página y vuelve a intentarlo.' : mig ? 'Falta correr en Supabase el archivo 6_migracion_salud_mercado_simple.sql (SQL Editor). Después recarga la página y vuelve a intentarlo.' : m)
       + (/row-level security|permission/i.test(m) ? ' (no tienes permiso para cambiar las personas de este caso)' : ''));
     return;
   }
   if(editing){ const i = VS.members.findIndex(m => m.id === VS.memberEdit); if(i >= 0) VS.members[i] = r.data; VS.memberEdit = null; }
   else VS.members.push(r.data);
-  vsPaintDetail(); await vsSyncHouseholdIncome(); vsMemberMsg('success', editing ? 'Cambios guardados.' : 'Persona agregada: ' + [row.first_name, row.last_name].filter(Boolean).join(' ') + '.');
+  if(rel === 'titular' && gender && c.client && c.client.sex !== gender){   // el sexo del titular = el del cliente (dueño de la póliza)
+    try{ const u = await sb.from('clients').update({ sex: gender }).eq('id', c.client_id).select('id'); if(!u.error && (u.data || []).length) c.client.sex = gender; }catch(e){}
+  }
+  vsPaintDetail(); await vsSyncHouseholdIncome(); await vsSyncHouseholdSize(); vsMemberMsg('success', editing ? 'Cambios guardados.' : 'Persona agregada: ' + [row.first_name, row.last_name].filter(Boolean).join(' ') + '.');
 }
 async function vsDelMember(id){
   if(!window.confirm('¿Quitar a esta persona del hogar?')) return;
   const r = await sb.from('lh_members').delete().eq('id', id);
   if(r.error){ vsMsg('error', 'No se pudo quitar: ' + r.error.message); return; }
-  VS.members = VS.members.filter(m => m.id !== id); if(VS.memberEdit === id) VS.memberEdit = null; vsPaintDetail(); await vsSyncHouseholdIncome();
+  VS.members = VS.members.filter(m => m.id !== id); if(VS.memberEdit === id) VS.memberEdit = null; vsPaintDetail(); await vsSyncHouseholdIncome(); await vsSyncHouseholdSize();
 }
 
 // ---------- Documentos ----------

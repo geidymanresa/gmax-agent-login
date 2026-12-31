@@ -536,6 +536,57 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   #gd-ov .gd-msg.error{background:#FDECEC; color:#B42C2C;} #gd-ov .gd-msg.success{background:#E9F7EF; color:#177A54;} #gd-ov .gd-msg.warn{background:#FFF4E5; color:#7A4B00;}
   @media (max-width:900px){ #gd-ov .gd-main{flex-direction:column;} #gd-ov .gd-side{width:auto; max-height:45vh; border-right:0; border-bottom:1px solid var(--line);} #gd-ov .gd-help{display:none;} }
 </style>
+
+<style id="libro-metas-css">
+  .an-sum{display:flex; gap:26px; flex-wrap:wrap; margin:14px 0 6px; padding:14px 16px; background:#F7F9FC; border-radius:12px;}
+  .an-k{font-size:11.5px; color:var(--slate-light); text-transform:uppercase; letter-spacing:.5px; font-weight:700;}
+  .an-v{font-size:21px; font-weight:800; color:var(--navy);}
+  .an-bar{height:7px; background:#E6EAF2; border-radius:99px; overflow:hidden; margin-top:6px; max-width:320px;}
+  .an-bar span{display:block; height:100%; background:var(--blue, #2F6FB3); border-radius:99px;}
+  .an-bar.big{height:12px; max-width:none; flex:1; margin:0;}
+  .an-caret{display:inline-block; width:14px; color:var(--slate-light);}
+  .an-car-row:hover td{background:#F4F7FC;}
+  .an-car-sub td{background:#FAFBFD; font-size:13.5px;}
+  .an-kpis{display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:16px;}
+  .an-kpi{background:#F7F9FC; border:1px solid var(--line); border-radius:12px; padding:12px 14px;}
+  .an-grid2{display:grid; grid-template-columns:1fr 1fr; gap:22px;}
+  @media (max-width:760px){ .an-grid2{grid-template-columns:1fr;} }
+  .an-h{margin:16px 0 8px; font-size:14px; color:var(--navy);}
+  .an-dist-row{display:flex; align-items:center; gap:10px; margin:7px 0;}
+  .an-dist-l{width:92px; font-size:13.5px; font-weight:600;}
+  .an-dist-n{width:96px; text-align:right; font-size:13px; color:var(--slate);}
+  .an-list{margin:0; padding-left:20px;}
+  .an-list li{padding:5px 0; border-bottom:1px dashed var(--line); font-size:13.5px;}
+  .an-list li span{display:inline-block; max-width:80%;}
+  .an-list li b{float:right;}
+  .an-chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .an-chip{background:#EAF0FA; color:var(--navy); border-radius:99px; padding:5px 12px; font-size:13px; font-weight:600;}
+  .go-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px;}
+  .go-card{border:1.5px solid var(--line); border-radius:14px; padding:14px 16px; background:#fff;}
+  .go-card.ok{border-color:#A9DFC4; background:#F2FBF6;}
+  .go-card.late{border-color:#F1D2A6; background:#FFFAF2;}
+  .go-card.off{opacity:.6;}
+  .go-top{display:flex; justify-content:space-between; gap:10px; align-items:flex-start;}
+  .go-title{font-weight:800; color:var(--navy); font-size:15px;}
+  .go-meta{font-size:12.5px; color:var(--slate-light); margin-top:2px;}
+  .go-per{background:#EAF0FA; color:var(--navy); font-size:11.5px; font-weight:800; border-radius:99px; padding:3px 10px; white-space:nowrap;}
+  .go-num{margin-top:10px; font-size:14px; color:var(--slate);}
+  .go-num b{font-size:24px; color:var(--navy);}
+  .go-pct{float:right; font-weight:800; color:var(--navy);}
+  .go-bar{height:10px; background:#E6EAF2; border-radius:99px; overflow:hidden; margin-top:6px;}
+  .go-bar span{display:block; height:100%; background:var(--blue, #2F6FB3); border-radius:99px;}
+  .go-card.ok .go-bar span{background:#1E9E5A;}
+  .go-card.late .go-bar span{background:#D98A1E;}
+  .go-status{margin-top:8px; font-size:13px; font-weight:600; color:var(--slate);}
+  .go-card.ok .go-status{color:#177A54;} .go-card.late .go-status{color:#A8620A;}
+  .go-actions{display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;}
+  .go-actions .btn-ghost, .go-adm-btns .btn-ghost{width:auto; padding:5px 12px; font-size:12.5px;}
+  .go-adm-row{display:grid; grid-template-columns:1fr auto; gap:12px; align-items:start; margin-bottom:12px;}
+  .go-adm-btns{display:flex; flex-direction:column; gap:6px;}
+  .go-adm-btns .go-del{color:#c0392b; border-color:#c0392b;}
+  .go-warn{background:#FFF6E5; border:1.5px solid #F1D2A6; color:#8a5a12; border-radius:12px; padding:12px 14px;}
+  @media (max-width:640px){ .go-adm-row{grid-template-columns:1fr;} .go-adm-btns{flex-direction:row; flex-wrap:wrap;} }
+</style>
 </head>
 <body>
 
@@ -969,6 +1020,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         <button class="dash-nav-btn" id="navTareasDia" onclick="openDailyTasks()" style="display:none;"><i class="gi gi-tasks" aria-hidden="true"></i>Tareas del día <span id="navTareasDiaBadge" style="display:none; background:#C97A2E; color:#fff; font-size:11px; font-weight:800; padding:1px 7px; border-radius:20px; margin-left:4px;"></span></button>
         <button class="dash-nav-btn" data-tab="clientes" onclick="switchTab('clientes')"><i class="gi gi-users" aria-hidden="true"></i>Clientes</button>
         <button class="dash-nav-btn" data-tab="libro" onclick="switchTab('libro')"><i class="gi gi-book" aria-hidden="true"></i>Libro de negocio</button>
+        <button class="dash-nav-btn" data-tab="metas" id="navMetas" onclick="switchTab('metas')" style="display:none;"><i class="gi gi-target" aria-hidden="true"></i>Metas</button>
         <a class="dash-nav-btn" id="navVidaSalud" href="vida-salud.html" style="display:none; text-decoration:none;"><i class="gi gi-health" aria-hidden="true"></i>Vida y Salud <span id="navVidaSaludBadge" title="Seguimientos de hoy o vencidos" style="display:none; background:#C23B3B; color:#fff; font-size:11px; font-weight:800; padding:1px 7px; border-radius:100px; margin-left:4px;"></span></a>
         <button class="dash-nav-btn" data-tab="aseguradoras" id="navAseguradoras" onclick="switchTab('aseguradoras')"><i class="gi gi-building" aria-hidden="true"></i>Aseguradoras</button>
 <!-- ===== INFOASEG-NAV-START ===== -->
@@ -1608,6 +1660,15 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         <h2>Bienvenida, <span id="welcomeName2">—</span> <span id="welcomeCodigo" style="font-size:15px; font-weight:600; color:var(--slate-light);"></span></h2>
         <p class="sub">Resumen general de GMAX Agent.</p>
 
+        <!-- Metas (las crea la administradora en «Metas») -->
+        <div class="dash-card" id="goHomeCard" style="display:none; margin-bottom:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h4 style="margin:0;"><span class="gib ga"><i class="gi gi-target"></i></span>Metas</h4>
+            <button type="button" class="btn-ghost" id="goHomeEdit" onclick="switchTab('metas')" style="width:auto; padding:5px 12px; font-size:12.5px;">Editar metas</button>
+          </div>
+          <div id="goHomeList" class="go-grid" style="margin-top:12px;"></div>
+        </div>
+
         <!-- Control de agentes (solo para la administradora principal): quién
              no cumplió la meta de pólizas el mes pasado, y quién acaba de
              llegar a los $60,000 en primas para subir su contrato a 75%. -->
@@ -2068,10 +2129,91 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
       <!-- TAB: LIBRO DE NEGOCIO — las tarjetas "Libro de negocio" y "Conversión" son las MISMAS
            que se ven en Inicio: se mueven de un lugar a otro al cambiar de pestaña (así no hay
            ids duplicados ni dos versiones que se desfasen). -->
+
+      <!-- TAB: METAS (solo administradoras) -->
+      <section class="dash-tab" id="tab-metas" style="display:none;">
+        <h2><span class="gib ga"><i class="gi gi-target"></i></span>Metas</h2>
+        <p class="sub">Metas diarias, semanales y mensuales. Salen arriba en Inicio con su avance. Las que el CRM puede contar se cuentan solas; las demás las anotas tú.</p>
+        <div class="dash-card" id="goFormCard">
+          <h4 style="margin-top:0;" id="go-form-title">Nueva meta</h4>
+          <div class="form-row"><label>Nombre de la meta</label><input type="text" id="go-title" maxlength="120" placeholder="Ej.: Vender 15 pólizas de auto"></div>
+          <div class="form-row-2">
+            <div class="form-row"><label>Cada cuánto</label>
+              <select id="go-period"><option value="day">Diaria (se reinicia cada día)</option><option value="week">Semanal (lunes a domingo)</option><option value="month" selected>Mensual (del 1 al último día)</option></select></div>
+            <div class="form-row"><label>Meta (número)</label><input type="number" id="go-target" min="1" step="any" placeholder="Ej.: 15"></div>
+          </div>
+          <div class="form-row"><label>Qué se mide</label>
+            <select id="go-metric" onchange="goMetricChanged()">
+              <option value="polizas">Pólizas vendidas (se cuentan solas)</option>
+              <option value="prima">Prima vendida en $ de P&amp;C (se cuenta sola)</option>
+              <option value="cotizaciones">Cotizaciones guardadas (se cuentan solas)</option>
+              <option value="llamadas">Llamadas registradas (se cuentan solas)</option>
+              <option value="ventas_cruzadas">Ventas cruzadas (se cuentan solas)</option>
+              <option value="manual">Otra cosa (la anoto yo a mano)</option>
+            </select>
+            <p class="sub" id="go-metric-help" style="margin:6px 0 0;"></p>
+          </div>
+          <div class="form-row" id="go-product-wrap"><label>¿Qué pólizas cuentan?</label><select id="go-product"></select></div>
+          <div class="form-row-2">
+            <div class="form-row"><label>Para quién</label><select id="go-agent"><option value="">Toda la agencia</option></select></div>
+            <div class="form-row" style="display:flex; align-items:flex-end;"><label style="display:flex; gap:8px; align-items:center; font-weight:600; cursor:pointer; margin:0 0 10px;"><input type="checkbox" id="go-show" style="width:auto;"> Que la vean los agentes en su Inicio</label></div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn-primary" id="go-save" onclick="goSave()" style="width:auto; padding:10px 20px;">Guardar meta</button>
+            <button type="button" class="btn-ghost" id="go-cancel" onclick="goResetForm()" style="width:auto; padding:10px 20px; display:none;">Cancelar</button>
+          </div>
+          <div class="msg" id="go-msg"></div>
+        </div>
+        <h4 style="margin:22px 0 10px;">Tus metas</h4>
+        <div id="goAdminList"><p class="sub">Cargando…</p></div>
+      </section>
       <section class="dash-tab" id="tab-libro" style="display:none;">
         <h2>📖 Libro de negocio</h2>
         <p class="sub">Pólizas nuevas y primas del período, y qué tanto de lo que cotizas se está cerrando.</p>
         <div id="libroSlotTab"></div>
+        <div id="anWrap" style="margin-top:20px;">
+          <div class="dash-card an-perbar">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <h4 style="margin:0;"><span class="gib ga"><i class="gi gi-layers"></i></span>Análisis del libro <span class="sub" id="an-per-label" style="font-weight:600; margin-left:6px;"></span></h4>
+              <span class="sub" id="an-status" style="margin:0;"></span>
+            </div>
+            <p class="sub" style="margin:6px 0 10px;">Período para «Aseguradoras» y para las ventas cruzadas hechas en ese tiempo. Cuenta pólizas de P&amp;C no canceladas y casos de Vida y Salud activos, por la fecha en que se dieron de alta.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn-ghost an-per-btn active" data-per="mes" onclick="anSetPeriod('mes')" style="width:auto; padding:8px 14px;">Este mes</button>
+              <button class="btn-ghost an-per-btn" data-per="mespasado" onclick="anSetPeriod('mespasado')" style="width:auto; padding:8px 14px;">Mes pasado</button>
+              <button class="btn-ghost an-per-btn" data-per="3m" onclick="anSetPeriod('3m')" style="width:auto; padding:8px 14px;">Últimos 3 meses</button>
+              <button class="btn-ghost an-per-btn" data-per="ano" onclick="anSetPeriod('ano')" style="width:auto; padding:8px 14px;">Este año</button>
+              <button class="btn-ghost an-per-btn" data-per="todo" onclick="anSetPeriod('todo')" style="width:auto; padding:8px 14px;">Todo</button>
+            </div>
+            <div class="form-row-2" style="margin-top:12px;">
+              <div class="form-row"><label>Desde</label><input type="text" id="an-desde" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this); anSetCustom();"></div>
+              <div class="form-row"><label>Hasta</label><input type="text" id="an-hasta" placeholder="MM/DD/AAAA" maxlength="10" inputmode="numeric" oninput="maskDateInput(this); anSetCustom();"></div>
+            </div>
+          </div>
+
+          <div class="dash-card" style="margin-top:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <h4 style="margin:0;"><span class="gib ga"><i class="gi gi-building"></i></span>Ventas por aseguradora</h4>
+              <select id="an-car-type" onchange="anSetCarrierType(this.value)" style="width:auto;">
+                <option value="todos">P&amp;C y Vida y Salud</option><option value="pc">Solo P&amp;C</option><option value="lh">Solo Vida y Salud</option>
+              </select>
+            </div>
+            <p class="sub" style="margin:6px 0 0;">De todo lo vendido en el período, cuánto se fue a cada aseguradora. Toca una aseguradora para ver sus productos. La prima de P&amp;C es depósito + mensualidades (sin fees); Vida y Salud va aparte, en prima mensual.</p>
+            <div class="an-sum" id="an-car-sum"></div>
+            <div class="dash-table-wrap">
+              <table class="dash-table an-car-table">
+                <thead><tr><th>#</th><th>Aseguradora</th><th>Pólizas</th><th>Prima P&amp;C</th><th>Vida y Salud</th><th>Productos</th></tr></thead>
+                <tbody id="an-car-body"><tr><td colspan="6" class="sub">Cargando…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="dash-card" style="margin-top:16px;">
+            <h4 style="margin:0;"><span class="gib ga"><i class="gi gi-shuffle"></i></span>Ventas cruzadas</h4>
+            <p class="sub" style="margin:6px 0 0;">Clientes que tienen más de un producto distinto con nosotros (dos autos en dos pólizas cuentan como un solo producto). Cada producto distinto que se le suma a un cliente es una venta cruzada.</p>
+            <div id="an-xs" style="margin-top:12px;"><p class="sub">Cargando…</p></div>
+          </div>
+        </div>
       </section>
 
       <!-- TAB: CLIENTES -->
@@ -5700,6 +5842,9 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     document.getElementById('tab-' + tab).style.display = 'block';
     document.querySelectorAll('.dash-nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
     placeLibroWrap(tab);
+    if(tab === 'libro' && typeof xsOpen === 'function') xsOpen();
+    if(tab === 'metas' && typeof goAdminOpen === 'function') goAdminOpen();
+    if(tab === 'inicio' && typeof goLoadHome === 'function') goLoadHome();
     if(tab === 'comisiones' && typeof cmOpen === 'function') cmOpen();
     if(tab === 'pagina' && typeof pwOpen === 'function') pwOpen();
     if(tab === 'cierre' && typeof wcOpen === 'function') wcOpen();
@@ -5715,7 +5860,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
   function placeLibroWrap(tab){
     const wrap = document.getElementById('libroWrap');
     if(!wrap) return;
-    const slot = document.getElementById(tab === 'libro' ? 'libroSlotTab' : 'libroSlotInicio');
+    const slot = document.getElementById('libroSlotTab');   // ya no se muestra en Inicio (31 dic 2026)
     if(slot && wrap.previousElementSibling !== slot) slot.insertAdjacentElement('afterend', wrap);
   }
 
@@ -6314,6 +6459,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     await safeLoad(loadLinkPayAlerts, 'Pagos por link');
     await safeLoad(loadLeads, 'Leads');
     await safeLoad(() => setBookOfBusinessRange('today'), 'Libro de negocio');
+    await safeLoad(() => goLoadHome(), 'Metas');
     await safeLoad(() => setConversionRange('month'), 'Conversión de cotizaciones');
     await safeLoad(loadUnderwriting, 'Underwriting');
     await safeLoad(loadResources, 'Recursos');
@@ -8211,19 +8357,20 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
 
     fillClientDetail(client);
     try{ await vsxApplyMode(id, client); }catch(e){ console.error('modo Vida y Salud:', e); }
-    await loadClientNotes(id);
-    await loadClientTransfers(id);
-    await loadClientAlerts(id);
-    await loadClientAuditLog(id);
-    await loadClientDrivers(id);
-    await loadClientVehicles(id);
-    await loadClientPolicies(id);
-    await loadClientDocuments(id);
-    await loadClientQuotes(id);
-    await loadClientFormDetails(id);
-    await loadClientTransactions(id);
-    await loadPendingTransactions(id);
-    await loadClientRequirements(id);
+    if(window.__embedFicha && typeof embedTell === 'function') embedTell('gm-vs-opened', { early: true });   // ya se ve el perfil: quita el «Cargando…» de Vida y Salud
+    // Todo a la vez (31 dic 2026): antes se pedía una cosa detrás de otra y el perfil tardaba varios segundos.
+    // Las pólizas van primero en su cadena porque documentos y transacciones las usan.
+    const one = (fn, label) => Promise.resolve().then(() => currentClientId === id ? fn(id) : null).catch(err => console.error('Perfil (' + label + '):', err));
+    await Promise.all([
+      one(loadClientNotes, 'notas'), one(loadClientTransfers, 'transferencias'), one(loadClientAlerts, 'avisos'), one(loadClientAuditLog, 'historial'),
+      one(loadClientDrivers, 'conductores'), one(loadClientVehicles, 'vehículos'), one(loadClientQuotes, 'cotizaciones'), one(loadClientFormDetails, 'formularios'),
+      one(loadClientRequirements, 'requisitos'),
+      (async () => {
+        await one(loadClientPolicies, 'pólizas');
+        await one(loadClientDocuments, 'documentos');
+        await Promise.all([one(loadClientTransactions, 'transacciones'), one(loadPendingTransactions, 'pendientes')]);
+      })()
+    ]);
   }
 
   // Qué pólizas tienen el historial abierto ahora mismo — para que, si se
@@ -17882,8 +18029,12 @@ function trBuildExceptions(s){
 
   (s.payouts || []).forEach(po => {
     if(po.status === 'failed' || po.status === 'canceled'){
-      if(!res.has('payout_failed:' + po.payout_id))
-        add('payout_failed', 'critical', 'Payout de Stripe fallido/cancelado', `${po.payout_id} por ${trFmt(po.amount_cents)}. Ese dinero NO llegó al banco.`, 'payout', po.payout_id, po.amount_cents, true);
+      if(!res.has('payout_failed:' + po.payout_id)){
+        if(po.amount_cents < 0)   // débito automático de Stripe (saldo negativo por disputas/reembolsos) que el banco rechazó: el dinero NO salió del banco
+          add('payout_failed', 'warning', 'Stripe intentó cobrarte del banco y falló', `${po.payout_id} por ${trFmt(-po.amount_cents)}. Ese dinero no salió del banco: Stripe lo va a recuperar de tus próximos cobros o lo vuelve a intentar. Revisa en Bluevine si el banco te cobró un cargo por fondos insuficientes.`, 'payout', po.payout_id, -po.amount_cents, true);
+        else
+          add('payout_failed', 'critical', 'Payout de Stripe fallido/cancelado', `${po.payout_id} por ${trFmt(po.amount_cents)}. Ese dinero NO llegó al banco.`, 'payout', po.payout_id, po.amount_cents, true);
+      }
       return;
     }
     if(po.status === 'paid'){
@@ -24279,17 +24430,45 @@ async function vsLoadClientCard(clientId){
 }
 // Tarjetas del seguro (digitales) del titular y de cada miembro: se guardan como documentos del caso (categoría «Tarjeta del seguro»).
 const VS_CARD_CATS = ['Tarjeta del seguro', 'Tarjeta del plan'];
-let VSC = { caseId: null, clientId: null, docs: [] };
+let VSC = { caseId: null, clientId: null, docs: [], members: [] };
+// ===== VSC-MIEMBROS =====
+// Personas del plan en orden: Miembro 1 = el titular (dueño de la póliza), luego los demás que solicitan cobertura.
+function vscMemberName(m){ return [m.first_name, m.last_name].filter(Boolean).join(' ') || 'Sin nombre'; }
+function vscOrderMembers(list){
+  const a = (list || []).filter(m => m.applying !== false);
+  return a.sort((x, y) => (x.relationship === 'titular' ? 0 : 1) - (y.relationship === 'titular' ? 0 : 1) || String(x.created_at || '').localeCompare(String(y.created_at || '')));
+}
+function vscMemberLabel(m, i){ return 'Miembro ' + (i + 1) + ' · ' + vscMemberName(m) + (m.relationship === 'titular' ? ' (titular)' : ''); }
+function vscFindMember(d){
+  const ms = VSC.members || [];
+  if(d.member_id){ const i = ms.findIndex(m => m.id === d.member_id); if(i >= 0) return { m: ms[i], i }; }
+  const n = String(d.note || '');
+  const k = ms.findIndex(m => n.indexOf(vscMemberName(m)) >= 0);
+  return k >= 0 ? { m: ms[k], i: k } : null;
+}
 async function vsCardsOpen(caseId, clientId, label){
-  VSC = { caseId, clientId, docs: [], label };
+  VSC = { caseId, clientId, docs: [], members: [], label };
   let ov = document.getElementById('vsc-ov');
   if(!ov){ ov = document.createElement('div'); ov.id = 'vsc-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9999; display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:30px 12px;'; ov.addEventListener('click', e => { if(e.target === ov) ov.style.display = 'none'; }); document.body.appendChild(ov); }
   ov.style.display = 'flex';
   ov.innerHTML = '<div class="dash-card" style="max-width:600px; width:100%; margin:0;"><div style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><h3 style="margin:0;">📄 Tarjetas del seguro · ' + vslEsc(label || '') + '</h3><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px;" onclick="document.getElementById(\'vsc-ov\').style.display=\'none\'">✕</button></div>'
-    + '<p class="sub" style="margin:6px 0 10px;">Las tarjetas digitales del titular y de cada miembro del plan. Puedes subir varias a la vez.</p>'
+    + '<p class="sub" style="margin:6px 0 10px;">La tarjeta de cada persona del plan, por separado: así sabes de quién es cada una antes de abrirla o mandarla.</p>'
     + '<div id="vsc-list" class="sub">Cargando…</div><div id="vsc-mail"></div>'
-    + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;"><input type="text" id="vsc-who" maxlength="80" placeholder="¿De quién? (opcional, ej. Juan — frente)" style="flex:1; min-width:200px;"><input type="file" id="vsc-file" multiple accept="image/*,application/pdf" style="width:auto;">'
-    + '<button type="button" class="btn-primary" id="vsc-up" style="width:auto; padding:8px 16px; margin:0;" onclick="vsCardsUpload()">Subir</button></div><div class="msg" id="vsc-msg"></div></div>';
+    + '<div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--line);"><h4 style="margin:0 0 8px;">Subir tarjeta</h4>'
+    + '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;"><div><label for="vsc-member" style="font-size:13px; display:block; margin-bottom:4px;">¿De quién es?</label><select id="vsc-member" style="width:100%;"></select></div>'
+    + '<div><label for="vsc-side" style="font-size:13px; display:block; margin-bottom:4px;">Lado</label><select id="vsc-side" style="width:100%;"><option value="">Tarjeta completa</option><option value="Frente">Frente</option><option value="Reverso">Reverso</option></select></div></div>'
+    + '<input type="text" id="vsc-who" maxlength="80" placeholder="Nombre (solo si escogiste «Otra persona»)" style="display:none; margin-top:8px; width:100%;">'
+    + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;"><input type="file" id="vsc-file" multiple accept="image/*,application/pdf" style="flex:1; min-width:200px;">'
+    + '<button type="button" class="btn-primary" id="vsc-up" style="width:auto; padding:8px 16px; margin:0;" onclick="vsCardsUpload()">Subir</button></div></div><div class="msg" id="vsc-msg"></div></div>';
+  try{
+    const mr = await sb.from('lh_members').select('*').eq('case_id', caseId).order('created_at', { ascending: true });
+    VSC.members = vscOrderMembers(mr.data || []);
+  }catch(e){ VSC.members = []; }
+  { const sel = document.getElementById('vsc-member');
+    if(sel){ sel.innerHTML = VSC.members.map((m, i) => '<option value="' + vslEsc(m.id) + '">' + vslEsc(vscMemberLabel(m, i)) + '</option>').join('') + '<option value="__otro">Otra persona / sin asignar</option>';
+      sel.onchange = () => { const w = document.getElementById('vsc-who'); if(w) w.style.display = sel.value === '__otro' ? '' : 'none'; };
+      sel.onchange(); }
+    if(!VSC.members.length){ const m = document.getElementById('vsc-msg'); if(m){ m.className = 'msg'; m.textContent = 'Este caso todavía no tiene personas del plan. Agrégalas en Vida y Salud (sección Personas) para escoger de quién es cada tarjeta.'; } } }
   await vsCardsLoad();
 }
 async function vsCardsLoad(){
@@ -24297,9 +24476,16 @@ async function vsCardsLoad(){
   const r = await sb.from('lh_documents').select('*').eq('case_id', VSC.caseId).in('category', VS_CARD_CATS).order('created_at', { ascending: false });
   if(r.error){ box.innerHTML = '<span style="color:#B42C2C;">No se pudo cargar: ' + vslEsc(r.error.message) + '</span>'; return; }
   VSC.docs = r.data || [];
-  box.innerHTML = VSC.docs.length ? VSC.docs.map(d => '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); flex-wrap:wrap;"><span><b>' + vslEsc(d.note || d.file_name || 'Tarjeta') + '</b>' + (d.note && d.file_name ? ' <span class="sub" style="margin:0; font-size:12px;">' + vslEsc(d.file_name) + '</span>' : '') + '<div class="sub" style="margin:0; font-size:12px;">' + (d.created_at ? vslEsc(new Date(d.created_at).toLocaleDateString('en-US')) : '') + '</div></span>'
-    + '<span style="display:flex; gap:6px;"><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px;" onclick="vsCardsView(\'' + vslEsc(d.id) + '\')">Ver</button><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px;" onclick="vsCardsDownload(\'' + vslEsc(d.id) + '\')">⬇ Descargar</button><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px; color:#B42C2C;" onclick="vsCardsDel(\'' + vslEsc(d.id) + '\')">Borrar</button></span></div>').join('')
-    : 'Todavía no hay tarjetas.';
+  const cardRow = d => '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); flex-wrap:wrap;"><span><b>' + vslEsc(d.note || d.file_name || 'Tarjeta') + '</b>' + (d.note && d.file_name ? ' <span class="sub" style="margin:0; font-size:12px;">' + vslEsc(d.file_name) + '</span>' : '') + '<div class="sub" style="margin:0; font-size:12px;">' + (d.created_at ? vslEsc(new Date(d.created_at).toLocaleDateString('en-US')) : '') + '</div></span>'
+    + '<span style="display:flex; gap:6px;"><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px;" onclick="vsCardsView(\'' + vslEsc(d.id) + '\')">Ver</button><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px;" onclick="vsCardsDownload(\'' + vslEsc(d.id) + '\')">⬇ Descargar</button><button type="button" class="btn-ghost" style="width:auto; padding:4px 12px; font-size:13px; color:#B42C2C;" onclick="vsCardsDel(\'' + vslEsc(d.id) + '\')">Borrar</button></span></div>';
+  if(!VSC.docs.length){ box.innerHTML = 'Todavía no hay tarjetas.'; }
+  else {
+    const groups = (VSC.members || []).map((m, i) => ({ label: vscMemberLabel(m, i), docs: [] })); const rest = [];
+    VSC.docs.forEach(d => { const f = vscFindMember(d); if(f) groups[f.i].docs.push(d); else rest.push(d); });
+    box.innerHTML = groups.map(g => '<div style="margin:10px 0 2px; font-weight:800; color:var(--navy);">' + vslEsc(g.label) + '</div>'
+        + (g.docs.length ? g.docs.map(cardRow).join('') : '<div class="sub" style="margin:0 0 6px; color:#A8620A;">Falta la tarjeta</div>')).join('')
+      + (rest.length ? '<div style="margin:12px 0 2px; font-weight:800; color:var(--navy);">' + ((VSC.members || []).length ? 'Otras / sin asignar' : 'Tarjetas') + '</div>' + rest.map(cardRow).join('') : '');
+  }
   const mb = document.getElementById('vsc-mail');
   if(mb){ const cl = VSC.docs.length ? (VSC.client || (VSC.client = await docMailClient(VSC.clientId))) : null;
     mb.innerHTML = VSC.docs.length ? docMailHtml('vsc', VSC.clientId, VSC.docs.map(d => ({ source: 'lh_documents', id: d.id, name: (d.note ? d.note + ' · ' : '') + (d.file_name || 'Tarjeta'), checked: true })), cl) : ''; }
@@ -24310,7 +24496,12 @@ async function vsCardsUpload(){
   const msg = (t, x) => { const m = document.getElementById('vsc-msg'); if(m){ m.className = 'msg' + (t ? ' ' + t : ''); m.textContent = x || ''; } };
   if(!files.length){ msg('error', 'Elige uno o más archivos.'); return; }
   const big = files.find(f => f.size > 15 * 1024 * 1024); if(big){ msg('error', '«' + big.name + '» pesa más de 15 MB.'); return; }
-  const who = String((document.getElementById('vsc-who') || {}).value || '').trim().slice(0, 80);
+  const pick = (document.getElementById('vsc-member') || {}).value || '__otro';
+  const side = (document.getElementById('vsc-side') || {}).value || '';
+  const mi = (VSC.members || []).findIndex(m => m.id === pick);
+  const other = String((document.getElementById('vsc-who') || {}).value || '').trim();
+  const who = ((mi >= 0 ? vscMemberLabel(VSC.members[mi], mi) : other) + (side ? ' — ' + side : '')).trim().slice(0, 120);
+  const memberId = mi >= 0 ? VSC.members[mi].id : null;
   const btn = document.getElementById('vsc-up'); if(btn) btn.disabled = true; msg('', 'Subiendo…');
   const { data: { session } } = await sb.auth.getSession();
   let ok = 0; const fails = [];
@@ -24319,7 +24510,9 @@ async function vsCardsUpload(){
     const path = VSC.clientId + '/vida-salud/' + VSC.caseId + '/' + Date.now() + '_' + safe;
     const up = await sb.storage.from('client-documents').upload(path, f);
     if(up.error){ fails.push(f.name + ': ' + up.error.message); continue; }
-    const ins = await sb.from('lh_documents').insert({ case_id: VSC.caseId, client_id: VSC.clientId, category: 'Tarjeta del seguro', file_name: f.name.slice(0, 255), storage_path: path, size_bytes: f.size, kind: 'documento', note: who || null, uploaded_by: session ? session.user.id : null }).select('id').single();
+    const base = { case_id: VSC.caseId, client_id: VSC.clientId, category: 'Tarjeta del seguro', file_name: f.name.slice(0, 255), storage_path: path, size_bytes: f.size, kind: 'documento', note: who || null, uploaded_by: session ? session.user.id : null };
+    let ins = await sb.from('lh_documents').insert(memberId ? Object.assign({ member_id: memberId }, base) : base).select('id').single();
+    if(ins.error && memberId && /member_id|schema cache|column/i.test(ins.error.message || '')) ins = await sb.from('lh_documents').insert(base).select('id').single();   // sin 9_migracion: se guarda con el nombre en la nota
     if(ins.error){ try{ await sb.storage.from('client-documents').remove([path]); }catch(e){} fails.push(f.name + ': ' + ins.error.message); continue; }
     ok++;
   }
@@ -28546,5 +28739,532 @@ function pwBusy(b){ PW.busy = b; document.querySelectorAll('#tab-pagina button, 
 })();
 </script>
 <!-- ===== GI-AUTO-END ===== -->
+<script>
+// ===== LIBRO-ANALISIS-METAS-START =====
+// Libro de negocio: ventas cruzadas y aseguradoras · Metas diarias/semanales/mensuales.
+// Fuentes: client_policies (P&C, no canceladas), lh_cases (Vida y Salud, etapa «activa»),
+// clients (agente asignado), client_quotes, lead_call_log, policy_contact_log, crm_goals.
+(function(){ /* nada: las funciones de abajo son globales a propósito (onclick) */ })();
+
+const AN = { book: null, bookAt: 0, busy: null, period: 'mes', range: null, carrierType: 'todos', openCarrier: {}, agents: null };
+const AN_TTL = 60 * 1000;
+
+function anEsc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function anMoney(n){ return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function anMoney0(n){ return '$' + Math.round(Number(n) || 0).toLocaleString('en-US'); }
+function anPct(a, b){ return b > 0 ? Math.round(a / b * 1000) / 10 : 0; }
+function anIso(d){ return toISODateLocal(d); }
+function anMissing(err){ return !!err && /does not exist|schema cache|42P01|PGRST205|PGRST204|42703/i.test(String(err.message || '') + ' ' + String(err.code || '')); }
+
+// Trae TODAS las filas (Supabase entrega máximo 1000 por consulta).
+async function anAll(build){
+  const out = []; const size = 1000;
+  for(let from = 0; from < 50000; from += size){
+    const r = await build().range(from, from + size - 1);
+    if(r.error) return { data: out, error: r.error };
+    const rows = r.data || []; out.push(...rows);
+    if(rows.length < size) break;
+  }
+  return { data: out, error: null };
+}
+
+// ---- Productos y aseguradoras con un nombre parejo
+function anPcLabel(t){ const s = String(t || '').trim(); return (typeof INSURANCE_TYPE_LABELS !== 'undefined' && INSURANCE_TYPE_LABELS[s]) || s || 'Sin producto'; }
+function anPcKey(t){ return 'pc:' + lhNorm(anPcLabel(t)); }
+function anLhKey(c){ return 'lh:' + lhKeyFor(c.product_line, c.product_type); }
+function anCarrierName(p){
+  let n = String(p.company || p.carrier || '').trim();
+  if(!n && p.company_id && typeof allCompanies !== 'undefined'){ const c = (allCompanies || []).find(x => x.id === p.company_id); if(c) n = c.name || ''; }
+  return n;
+}
+function anCarrierKey(n){
+  if(!n) return '';
+  try{ if(typeof trCarrierKey === 'function') return trCarrierKey(n) || lhNorm(n); }catch(e){}
+  return lhNorm(n);
+}
+
+// ---- Carga del libro completo (todas las pólizas activas), con caché de 1 minuto
+async function anLoadBook(force){
+  if(!force && AN.book && Date.now() - AN.bookAt < AN_TTL) return AN.book;
+  if(AN.busy) return AN.busy;
+  AN.busy = (async () => {
+    const pcCols = 'id, client_id, insurance_type, company, company_id, created_by, created_at, deposit_amount, monthly_payment, term_months, total_premium, status';
+    const pc = await anAll(() => sb.from('client_policies').select(pcCols).neq('status', 'cancelled').order('created_at', { ascending: true }));
+    let lh = await anAll(() => sb.from('lh_cases').select('id, client_id, agent_id, carrier, product_line, product_type, premium_monthly, created_at, stage').eq('stage', 'activa').order('created_at', { ascending: true }));
+    if(lh.error) lh = { data: [] };
+    const ids = Array.from(new Set([...(pc.data || []), ...(lh.data || [])].map(r => r.client_id).filter(Boolean)));
+    const clients = {};
+    for(let i = 0; i < ids.length; i += 150){
+      const r = await sb.from('clients').select('id, full_name, assigned_agent_id').in('id', ids.slice(i, i + 150));
+      (r.data || []).forEach(c => { clients[c.id] = c; });
+    }
+    const book = { pc: pc.data || [], lh: lh.data || [], clients, error: pc.error || null };
+    book.items = [];
+    book.pc.forEach(p => book.items.push({ src: 'pc', id: p.id, client_id: p.client_id, key: anPcKey(p.insurance_type), label: anPcLabel(p.insurance_type), date: String(p.created_at || '').slice(0, 10), ts: p.created_at, seller: p.created_by || null, carrier: anCarrierName(p), prima: policyPremium(p), mensual: 0, raw: p }));
+    book.lh.forEach(c => book.items.push({ src: 'lh', id: c.id, client_id: c.client_id, key: anLhKey(c), label: lhLabelOf(lhKeyFor(c.product_line, c.product_type)), date: String(c.created_at || '').slice(0, 10), ts: c.created_at, seller: c.agent_id || null, carrier: anCarrierName(c), prima: 0, mensual: Number(c.premium_monthly) || 0, line: c.product_line, raw: c }));
+    book.cross = anCrossCompute(book);
+    AN.book = book; AN.bookAt = Date.now();
+    return book;
+  })();
+  try { return await AN.busy; } finally { AN.busy = null; }
+}
+
+// ---- Ventas cruzadas: cada producto DISTINTO que un cliente tiene con nosotros.
+// Dos autos en dos pólizas = 1 producto. Venta cruzada = cada producto distinto después del primero.
+function anCrossCompute(book){
+  const byClient = {};
+  book.items.forEach(it => {
+    if(!it.client_id) return;
+    const c = byClient[it.client_id] || (byClient[it.client_id] = {});
+    const prev = c[it.key];
+    if(!prev || String(it.ts || '') < String(prev.ts || '')) c[it.key] = it;
+  });
+  const dist = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const pairs = {}, prodMulti = {}, sales = [];
+  let nClients = 0, nProducts = 0;
+  const perClient = {};
+  Object.keys(byClient).forEach(cid => {
+    const prods = Object.values(byClient[cid]).sort((a, b) => String(a.ts || '').localeCompare(String(b.ts || '')));
+    const n = prods.length; if(!n) return;
+    nClients++; nProducts += n; dist[Math.min(4, n)]++;
+    perClient[cid] = prods;
+    if(n >= 2){
+      prods.forEach(p => { (prodMulti[p.key] || (prodMulti[p.key] = { label: p.label, n: 0 })).n++; });
+      for(let i = 0; i < n; i++) for(let j = i + 1; j < n; j++){
+        const a = prods[i], b = prods[j]; const [x, y] = a.label.localeCompare(b.label) <= 0 ? [a, b] : [b, a];
+        const k = x.key + '|' + y.key; (pairs[k] || (pairs[k] = { a: x.label, b: y.label, n: 0 })).n++;
+      }
+      prods.slice(1).forEach(p => sales.push({ client_id: cid, key: p.key, label: p.label, date: p.date, seller: p.seller, src: p.src }));
+    }
+  });
+  return { dist, pairs: Object.values(pairs).sort((a, b) => b.n - a.n), prodMulti: Object.values(prodMulti).sort((a, b) => b.n - a.n), sales, nClients, nProducts, perClient };
+}
+
+async function anLoadAgents(){
+  if(AN.agents) return AN.agents;
+  const r = await sb.from('profiles').select('id, full_name, role');
+  AN.agents = (r.data || []).filter(p => ['agent', 'admin', 'super_admin'].includes(p.role));
+  return AN.agents;
+}
+function anAgentName(id){
+  if(!id) return 'Sin agente';
+  const a = (AN.agents || []).find(x => x.id === id) || (typeof allUsers !== 'undefined' ? (allUsers || []).find(x => x.id === id) : null);
+  return a ? (a.full_name || 'Agente') : 'Agente';
+}
+
+// ---- Período del análisis
+function anPeriodRange(key){
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  const y = t.getFullYear(), m = t.getMonth();
+  if(key === 'mes') return { desde: anIso(new Date(y, m, 1)), hasta: anIso(t), label: 'Este mes' };
+  if(key === 'mespasado') return { desde: anIso(new Date(y, m - 1, 1)), hasta: anIso(new Date(y, m, 0)), label: 'Mes pasado' };
+  if(key === '3m') return { desde: anIso(new Date(y, m - 2, 1)), hasta: anIso(t), label: 'Últimos 3 meses' };
+  if(key === 'ano') return { desde: anIso(new Date(y, 0, 1)), hasta: anIso(t), label: 'Este año' };
+  if(key === 'todo') return { desde: '2000-01-01', hasta: anIso(t), label: 'Todo' };
+  return null;
+}
+function anSetPeriod(key){
+  const r = anPeriodRange(key); if(!r) return;
+  AN.period = key; AN.range = r;
+  document.querySelectorAll('.an-per-btn').forEach(b => b.classList.toggle('active', b.dataset.per === key));
+  const d = document.getElementById('an-desde'), h = document.getElementById('an-hasta');
+  if(d) d.value = key === 'todo' ? '' : isoToMMDDYYYYDisplay(r.desde);
+  if(h) h.value = key === 'todo' ? '' : isoToMMDDYYYYDisplay(r.hasta);
+  anRender();
+}
+function anSetCustom(){
+  const de = mmddyyyyToISO((document.getElementById('an-desde') || {}).value || '');
+  const ha = mmddyyyyToISO((document.getElementById('an-hasta') || {}).value || '');
+  if(!de || !ha) return;
+  AN.period = 'custom'; AN.range = { desde: de <= ha ? de : ha, hasta: de <= ha ? ha : de, label: isoToMMDDYYYYDisplay(de) + ' – ' + isoToMMDDYYYYDisplay(ha) };
+  document.querySelectorAll('.an-per-btn').forEach(b => b.classList.remove('active'));
+  anRender();
+}
+function anInRange(date){ const r = AN.range; return !!date && date >= r.desde && date <= r.hasta; }
+
+async function xsOpen(force){
+  const box = document.getElementById('anWrap'); if(!box) return;
+  if(!AN.range) AN.range = anPeriodRange(AN.period);
+  const st = document.getElementById('an-status'); if(st) st.textContent = 'Cargando…';
+  try{
+    if(isAdminUser()) await anLoadAgents();
+    await anLoadBook(force);
+    if(st) st.textContent = '';
+    anRender();
+  }catch(e){ console.error('Libro (análisis):', e); if(st) st.textContent = 'No se pudo cargar: ' + (e.message || e); }
+}
+
+function anRender(){
+  const book = AN.book; if(!book) return;
+  if(!AN.range) AN.range = anPeriodRange(AN.period);
+  const lab = document.getElementById('an-per-label'); if(lab) lab.textContent = AN.range.label;
+  anRenderCarriers(book); anRenderCross(book);
+}
+
+// ---- Aseguradoras
+function anSetCarrierType(v){ AN.carrierType = v; if(AN.book) anRenderCarriers(AN.book); }
+function anToggleCarrier(k){ AN.openCarrier[k] = !AN.openCarrier[k]; if(AN.book) anRenderCarriers(AN.book); }
+function anRenderCarriers(book){
+  const body = document.getElementById('an-car-body'), sum = document.getElementById('an-car-sum'); if(!body) return;
+  const type = AN.carrierType;
+  const rows = book.items.filter(it => anInRange(it.date) && (type === 'todos' || it.src === type));
+  const map = {};
+  rows.forEach(it => {
+    const key = anCarrierKey(it.carrier) || '__none';
+    const g = map[key] || (map[key] = { key, names: {}, n: 0, prima: 0, mensual: 0, prods: {} });
+    const nm = it.carrier || 'Sin aseguradora'; g.names[nm] = (g.names[nm] || 0) + 1;
+    g.n++; g.prima += it.prima; g.mensual += it.mensual;
+    const pk = it.key; const pr = g.prods[pk] || (g.prods[pk] = { label: it.label, src: it.src, n: 0, prima: 0, mensual: 0 });
+    pr.n++; pr.prima += it.prima; pr.mensual += it.mensual;
+  });
+  const list = Object.values(map).map(g => { g.name = Object.entries(g.names).sort((a, b) => b[1] - a[1])[0][0]; return g; })
+    .sort((a, b) => (b.prima - a.prima) || (b.n - a.n) || (b.mensual - a.mensual));
+  const totN = rows.length, totP = rows.reduce((s, r) => s + r.prima, 0), totM = rows.reduce((s, r) => s + r.mensual, 0);
+  if(sum) sum.innerHTML = '<div><div class="an-k">Pólizas</div><div class="an-v">' + totN + '</div></div>'
+    + '<div><div class="an-k">Prima P&amp;C</div><div class="an-v">' + anMoney(totP) + '</div></div>'
+    + '<div><div class="an-k">Vida y Salud (prima mensual)</div><div class="an-v">' + anMoney(totM) + '</div></div>'
+    + '<div><div class="an-k">Aseguradoras</div><div class="an-v">' + list.length + '</div></div>';
+  if(!list.length){ body.innerHTML = '<tr><td colspan="6" class="sub">No hay pólizas en este período.</td></tr>'; return; }
+  body.innerHTML = list.map((g, i) => {
+    const pN = anPct(g.n, totN), pP = anPct(g.prima, totP), open = !!AN.openCarrier[g.key];
+    const main = '<tr class="an-car-row" onclick="anToggleCarrier(\'' + anEsc(g.key).replace(/'/g, '&#39;') + '\')" style="cursor:pointer;">'
+      + '<td style="font-weight:800; color:var(--navy);">' + (i + 1) + '</td>'
+      + '<td><span class="an-caret">' + (open ? '▾' : '▸') + '</span> <b>' + anEsc(g.key === '__none' ? 'Sin aseguradora' : g.name) + '</b>'
+      + '<div class="an-bar"><span style="width:' + Math.max(2, totP > 0 ? pP : pN) + '%"></span></div></td>'
+      + '<td>' + g.n + '<div class="sub" style="margin:0;">' + pN + '%</div></td>'
+      + '<td>' + anMoney(g.prima) + '<div class="sub" style="margin:0;">' + (totP > 0 ? pP + '%' : '—') + '</div></td>'
+      + '<td>' + (g.mensual ? anMoney(g.mensual) + '/mes' : '—') + '</td>'
+      + '<td>' + Object.keys(g.prods).length + '</td></tr>';
+    if(!open) return main;
+    const prods = Object.values(g.prods).sort((a, b) => (b.prima - a.prima) || (b.n - a.n));
+    return main + prods.map(p => '<tr class="an-car-sub"><td></td><td style="padding-left:28px;">' + anEsc(p.label) + ' <span class="' + (p.src === 'lh' ? 'lhx-tag' : 'pcx-tag') + '" style="margin:0 0 0 6px;">' + (p.src === 'lh' ? 'Vida y Salud' : 'P&amp;C') + '</span></td>'
+      + '<td>' + p.n + '<div class="sub" style="margin:0;">' + anPct(p.n, g.n) + '% de esta aseguradora</div></td>'
+      + '<td>' + (p.src === 'lh' ? '—' : anMoney(p.prima)) + '</td><td>' + (p.mensual ? anMoney(p.mensual) + '/mes' : '—') + '</td><td></td></tr>').join('');
+  }).join('');
+}
+
+// ---- Ventas cruzadas
+function anRenderCross(book){
+  const x = book.cross; const box = document.getElementById('an-xs'); if(!box) return;
+  const multi = x.dist[2] + x.dist[3] + x.dist[4];
+  const salesP = x.sales.filter(s => anInRange(s.date));
+  const k = (t, v, s) => '<div class="an-kpi"><div class="an-k">' + t + '</div><div class="an-v">' + v + '</div>' + (s ? '<div class="sub" style="margin:2px 0 0;">' + s + '</div>' : '') + '</div>';
+  let h = '<div class="an-kpis">'
+    + k('Clientes con póliza activa', x.nClients, 'Hoy, todas las pólizas activas')
+    + k('Con 2 o más productos', multi, anPct(multi, x.nClients) + '% de tus clientes')
+    + k('Productos por cliente', x.nClients ? (x.nProducts / x.nClients).toFixed(2) : '0', 'Promedio')
+    + k('Ventas cruzadas en el período', salesP.length, anEsc(AN.range.label))
+    + '</div>';
+  const bar = (lbl, n) => '<div class="an-dist-row"><span class="an-dist-l">' + lbl + '</span><div class="an-bar big"><span style="width:' + Math.max(n ? 2 : 0, anPct(n, x.nClients)) + '%"></span></div><span class="an-dist-n"><b>' + n + '</b> · ' + anPct(n, x.nClients) + '%</span></div>';
+  h += '<div class="an-grid2"><div><h5 class="an-h">Clientes por cantidad de productos</h5>'
+    + bar('1 producto', x.dist[1]) + bar('2 productos', x.dist[2]) + bar('3 productos', x.dist[3]) + bar('4 o más', x.dist[4]) + '</div>';
+  h += '<div><h5 class="an-h">Combinaciones más comunes</h5>' + (x.pairs.length
+    ? '<ol class="an-list">' + x.pairs.slice(0, 8).map(p => '<li><span>' + anEsc(p.a) + ' + ' + anEsc(p.b) + '</span><b>' + p.n + '</b></li>').join('') + '</ol>'
+    : '<p class="sub">Todavía ningún cliente tiene 2 productos distintos.</p>') + '</div></div>';
+  h += '<h5 class="an-h">Productos que más tienen los clientes con 2 o más</h5>' + (x.prodMulti.length
+    ? '<div class="an-chips">' + x.prodMulti.slice(0, 12).map(p => '<span class="an-chip">' + anEsc(p.label) + ' <b>' + p.n + '</b></span>').join('') + '</div>' : '<p class="sub">—</p>');
+  if(salesP.length){
+    const byProd = {}; salesP.forEach(s => { (byProd[s.key] || (byProd[s.key] = { label: s.label, n: 0 })).n++; });
+    h += '<h5 class="an-h">Qué se vendió como venta cruzada en el período</h5><div class="an-chips">'
+      + Object.values(byProd).sort((a, b) => b.n - a.n).map(p => '<span class="an-chip">' + anEsc(p.label) + ' <b>' + p.n + '</b></span>').join('') + '</div>';
+  }
+  // Por agente (solo administradoras)
+  if(isAdminUser()){
+    const ag = {};
+    const row = id => ag[id || ''] || (ag[id || ''] = { id: id || '', clients: 0, multi: 0, salesP: 0, salesAll: 0 });
+    Object.entries(x.perClient).forEach(([cid, prods]) => { const c = book.clients[cid]; const r = row(c ? c.assigned_agent_id : null); r.clients++; if(prods.length >= 2) r.multi++; });
+    x.sales.forEach(s => { const r = row(s.seller); r.salesAll++; if(anInRange(s.date)) r.salesP++; });
+    const rows = Object.values(ag).sort((a, b) => (b.salesP - a.salesP) || (anPct(b.multi, b.clients) - anPct(a.multi, a.clients)));
+    h += '<h5 class="an-h">Por agente</h5><div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Agente</th><th>Sus clientes</th><th>Con 2+ productos</th><th>% venta cruzada</th><th>Ventas cruzadas (período)</th><th>Ventas cruzadas (total)</th></tr></thead><tbody>'
+      + rows.map(r => '<tr><td><b>' + anEsc(anAgentName(r.id)) + '</b></td><td>' + r.clients + '</td><td>' + r.multi + '</td><td><b>' + anPct(r.multi, r.clients) + '%</b></td><td>' + r.salesP + '</td><td>' + r.salesAll + '</td></tr>').join('')
+      + '</tbody></table></div><p class="sub" style="margin-top:6px;">«Sus clientes» y «% venta cruzada» son por el agente asignado al cliente. Las ventas cruzadas se cuentan para el agente que registró la póliza.</p>';
+  }
+  box.innerHTML = h;
+}
+
+// =====================================================================
+// METAS
+// =====================================================================
+const GO = { adm: { goals: [], entries: {}, data: null }, home: { goals: [], entries: {}, data: null }, missing: false, editing: null, busy: false };
+const GO_METRICS = {
+  polizas: { label: 'Pólizas vendidas', auto: true },
+  prima: { label: 'Prima vendida en $ (P&C)', auto: true, money: true },
+  cotizaciones: { label: 'Cotizaciones guardadas', auto: true },
+  llamadas: { label: 'Llamadas registradas', auto: true },
+  ventas_cruzadas: { label: 'Ventas cruzadas', auto: true },
+  manual: { label: 'Otra cosa (la anoto a mano)', auto: false }
+};
+const GO_PERIODS = { day: 'Hoy', week: 'Esta semana', month: 'Este mes' };
+const GO_PERIOD_NAMES = { day: 'Diaria', week: 'Semanal', month: 'Mensual' };
+
+function goPeriodBounds(period, ref){
+  const t = ref ? new Date(ref) : new Date(); t.setHours(12, 0, 0, 0);
+  let s, e;
+  if(period === 'day'){ s = new Date(t); e = new Date(t); }
+  else if(period === 'week'){ const dow = (t.getDay() + 6) % 7; s = new Date(t); s.setDate(t.getDate() - dow); e = new Date(s); e.setDate(s.getDate() + 6); }
+  else { s = new Date(t.getFullYear(), t.getMonth(), 1, 12); e = new Date(t.getFullYear(), t.getMonth() + 1, 0, 12); }
+  const total = Math.round((e - s) / 86400000) + 1;
+  const elapsed = Math.round((t - s) / 86400000) + 1;
+  return { start: anIso(s), end: anIso(e), total, elapsed, left: total - elapsed + 1 };
+}
+
+function goProductOptions(sel){
+  const prods = (typeof allProducts !== 'undefined' ? allProducts : []).filter(p => p.active !== false && !(typeof productIsLh === 'function' && productIsLh(p)));
+  const o = (v, t) => '<option value="' + anEsc(v) + '"' + (sel === v ? ' selected' : '') + '>' + anEsc(t) + '</option>';
+  return o('', 'Cualquier póliza') + o('pc', 'Cualquier póliza de Seguros Generales (P&C)') + o('lh', 'Cualquier póliza de Vida y Salud')
+    + '<optgroup label="Seguros Generales (P&amp;C)">' + prods.map(p => o(p.name, p.name)).join('') + '</optgroup>'
+    + '<optgroup label="Vida y Salud">' + o('lhline:vida', 'Cualquier seguro de vida') + o('lhline:aca', 'Cualquier seguro médico (ACA o privado)') + o('lhline:suplementario', 'Cualquier suplementario')
+    + LH_PRODUCTS.map(p => o('lh:' + p.k, p.label)).join('') + '</optgroup>';
+}
+function goProductLabel(v){
+  if(!v) return 'Cualquier póliza';
+  if(v === 'pc') return 'P&C'; if(v === 'lh') return 'Vida y Salud';
+  if(v.startsWith('lhline:')) return ({ vida: 'Vida', aca: 'Seguro médico', suplementario: 'Suplementarios', medicare: 'Medicare' })[v.slice(7)] || v.slice(7);
+  if(v.startsWith('lh:')) return lhLabelOf(v.slice(3));
+  return anPcLabel(v);
+}
+function goMatchProduct(item, prod){
+  if(!prod) return true;
+  if(prod === 'pc') return item.src === 'pc';
+  if(prod === 'lh') return item.src === 'lh';
+  if(prod.startsWith('lhline:')) return item.src === 'lh' && String(item.line || '') === prod.slice(7);
+  if(prod.startsWith('lh:')) return item.src === 'lh' && item.key === prod;
+  return item.src === 'pc' && item.key === anPcKey(prod);
+}
+
+async function goFetchData(goals){
+  const need = m => goals.some(g => g.metric === m);
+  const starts = goals.map(g => goPeriodBounds(g.period).start).sort();
+  const minStart = starts[0] || anIso(new Date());
+  const startTs = new Date(minStart + 'T00:00:00').toISOString();
+  const data = { items: [], quotes: [], calls: [], cross: null };
+  if(need('polizas') || need('prima')){
+    const pc = await anAll(() => sb.from('client_policies').select('id, insurance_type, created_by, created_at, deposit_amount, monthly_payment, term_months, total_premium, status').neq('status', 'cancelled').gte('created_at', startTs));
+    (pc.data || []).forEach(p => data.items.push({ src: 'pc', key: anPcKey(p.insurance_type), date: anIso(new Date(p.created_at)), seller: p.created_by, prima: policyPremium(p) }));
+    const lh = await anAll(() => sb.from('lh_cases').select('id, agent_id, product_line, product_type, created_at').eq('stage', 'activa').gte('created_at', startTs));
+    (lh.data || []).forEach(c => data.items.push({ src: 'lh', key: anLhKey(c), line: c.product_line, date: anIso(new Date(c.created_at)), seller: c.agent_id, prima: 0 }));
+  }
+  if(need('cotizaciones')){
+    const q = await anAll(() => sb.from('client_quotes').select('id, created_by, created_at, quote_date, monthly_payment, deposit_amount, total_reference').gte('created_at', startTs));
+    (q.data || []).forEach(r => { if(typeof isPricedQuote === 'function' && !isPricedQuote(r)) return; data.quotes.push({ date: r.quote_date || anIso(new Date(r.created_at)), seller: r.created_by }); });
+  }
+  if(need('llamadas')){
+    const a = await anAll(() => sb.from('lead_call_log').select('user_id, channels, created_at').gte('created_at', startTs));
+    (a.data || []).forEach(r => { const ch = r.channels; const isCall = Array.isArray(ch) ? ch.includes('llamada') : String(ch || '').includes('llamada'); if(isCall) data.calls.push({ date: anIso(new Date(r.created_at)), seller: r.user_id }); });
+    const b = await anAll(() => sb.from('policy_contact_log').select('contacted_by, channel, created_at').gte('created_at', startTs));
+    (b.data || []).forEach(r => { if(String(r.channel || '') === 'llamada') data.calls.push({ date: anIso(new Date(r.created_at)), seller: r.contacted_by }); });
+  }
+  if(need('ventas_cruzadas')){ const book = await anLoadBook(); data.cross = book.cross.sales; }
+  return data;
+}
+
+function goValue(g, st){
+  const data = st.data || { items: [], quotes: [], calls: [], cross: [] };
+  const b = goPeriodBounds(g.period);
+  const inP = d => d >= b.start && d <= b.end;
+  const mine = s => !g.agent_id || s === g.agent_id;
+  if(g.metric === 'polizas') return data.items.filter(i => inP(i.date) && mine(i.seller) && goMatchProduct(i, g.product)).length;
+  if(g.metric === 'prima') return data.items.filter(i => i.src === 'pc' && inP(i.date) && mine(i.seller)).reduce((s, i) => s + i.prima, 0);
+  if(g.metric === 'cotizaciones') return data.quotes.filter(i => inP(i.date) && mine(i.seller)).length;
+  if(g.metric === 'llamadas') return data.calls.filter(i => inP(i.date) && mine(i.seller)).length;
+  if(g.metric === 'ventas_cruzadas') return (data.cross || []).filter(i => inP(i.date) && mine(i.seller)).length;
+  if(g.metric === 'manual'){ const e = st.entries[g.id + '|' + b.start]; return e ? Number(e.value) || 0 : 0; }
+  return 0;
+}
+
+async function goLoad(includePaused){
+  const st = { goals: [], entries: {}, data: null, ok: false };
+  let q = sb.from('crm_goals').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
+  if(!includePaused) q = q.eq('active', true);
+  const r = await q;
+  if(r.error){ GO.missing = anMissing(r.error); return st; }
+  GO.missing = false; st.goals = r.data || [];
+  const manual = st.goals.filter(g => g.metric === 'manual');
+  if(manual.length){
+    const e = await sb.from('crm_goal_entries').select('*').in('goal_id', manual.map(g => g.id));
+    (e.data || []).forEach(x => { st.entries[x.goal_id + '|' + x.period_start] = x; });
+  }
+  const active = st.goals.filter(g => g.active);
+  st.data = active.length ? await goFetchData(active) : { items: [], quotes: [], calls: [], cross: [] };
+  st.ok = true;
+  return st;
+}
+
+function goCard(g, admin, st){
+  const m = GO_METRICS[g.metric] || { label: g.metric };
+  const b = goPeriodBounds(g.period);
+  const val = g.active ? goValue(g, st) : 0;
+  const target = Number(g.target) || 0;
+  const pct = target > 0 ? Math.min(100, Math.round(val / target * 100)) : 0;
+  const fmt = v => m.money ? anMoney0(v) : (Math.round(v * 100) / 100).toLocaleString('en-US');
+  const done = val >= target;
+  let status = '', cls = '';
+  if(!g.active){ status = 'Pausada'; cls = 'off'; }
+  else if(done){ status = '✅ ¡Meta cumplida!'; cls = 'ok'; }
+  else {
+    const falta = target - val;
+    if(g.period === 'day'){ status = 'Faltan ' + fmt(falta) + ' para hoy'; cls = 'run'; }
+    else {
+      const expected = target * (b.elapsed / b.total);
+      const perDay = falta / Math.max(1, b.left);
+      const onPace = val >= expected - 1e-9;
+      status = (onPace ? 'Al día' : 'Atrasada') + ' · faltan ' + fmt(falta) + ' · ' + (b.left === 1 ? 'queda 1 día' : 'quedan ' + b.left + ' días') + ' · ~' + fmt(m.money ? perDay : Math.ceil(perDay * 10) / 10) + ' por día';
+      cls = onPace ? 'run' : 'late';
+    }
+  }
+  const scope = !g.agent_id ? 'Toda la agencia' : (currentProfile && g.agent_id === currentProfile.id && !isAdminUser() ? 'Tú' : anAgentName(g.agent_id));
+  const what = m.label + (g.metric === 'polizas' && g.product ? ' · ' + goProductLabel(g.product) : '');
+  let h = '<div class="go-card ' + cls + '">'
+    + '<div class="go-top"><div><div class="go-title">' + anEsc(g.title) + '</div><div class="go-meta">' + anEsc(what) + ' · ' + anEsc(scope) + '</div></div>'
+    + '<span class="go-per">' + (GO_PERIODS[g.period] || '') + '</span></div>'
+    + '<div class="go-num"><b>' + fmt(val) + '</b> de ' + fmt(target) + ' <span class="go-pct">' + pct + '%</span></div>'
+    + '<div class="go-bar"><span style="width:' + pct + '%"></span></div>'
+    + '<div class="go-status">' + status + '</div>';
+  if(admin && g.metric === 'manual' && g.active){
+    h += '<div class="go-actions"><button type="button" class="btn-ghost" onclick="goManualAdd(\'' + g.id + '\', 1)">+1</button>'
+      + '<button type="button" class="btn-ghost" onclick="goManualAdd(\'' + g.id + '\', -1)">−1</button>'
+      + '<button type="button" class="btn-ghost" onclick="goManualSet(\'' + g.id + '\')">Escribir número</button></div>';
+  }
+  return h + '</div>';
+}
+
+// ---- Inicio
+async function goLoadHome(){
+  const nav = document.getElementById('navMetas'); if(nav) nav.style.display = isAdminUser() ? '' : 'none';
+  const card = document.getElementById('goHomeCard'), list = document.getElementById('goHomeList');
+  const ed = document.getElementById('goHomeEdit'); if(ed) ed.style.display = isAdminUser() ? '' : 'none';
+  if(!card || !list || !currentProfile) return;
+  try{
+    if(isAdminUser()) await anLoadAgents();
+    const st = await goLoad(false); GO.home = st;
+    const goals = st.goals.filter(g => g.active);
+    if(!st.ok || !goals.length){ card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    const order = { day: 0, week: 1, month: 2 };
+    list.innerHTML = goals.slice().sort((a, b) => (order[a.period] - order[b.period]) || (a.sort_order - b.sort_order)).map(g => goCard(g, isAdminUser(), st)).join('');
+  }catch(e){ console.error('Metas:', e); card.style.display = 'none'; }
+}
+
+// ---- Pestaña «Metas» (solo administradoras)
+async function goAdminOpen(){
+  const box = document.getElementById('goAdminList'); if(!box) return;
+  if(!isAdminUser()){ box.innerHTML = '<p class="sub">Solo las administradoras pueden ver esta sección.</p>'; return; }
+  await anLoadAgents();
+  goFillFormSelects();
+  box.innerHTML = '<p class="sub">Cargando…</p>';
+  const st = await goLoad(true); GO.adm = st;
+  if(!st.ok){
+    box.innerHTML = GO.missing ? '<div class="go-warn">Falta correr <b>8_migracion_metas.sql</b> en Supabase (SQL Editor). Sin eso no se pueden guardar metas.</div>' : '<p class="sub">No se pudieron cargar las metas.</p>';
+    return;
+  }
+  if(!st.goals.length){ box.innerHTML = '<p class="sub">Todavía no tienes metas. Crea la primera arriba.</p>'; return; }
+  box.innerHTML = st.goals.map(g => '<div class="go-adm-row">' + goCard(g, true, st)
+    + '<div class="go-adm-btns">'
+    + '<button type="button" class="btn-ghost" onclick="goEdit(\'' + g.id + '\')">Editar</button>'
+    + '<button type="button" class="btn-ghost" onclick="goToggle(\'' + g.id + '\')">' + (g.active ? 'Pausar' : 'Activar') + '</button>'
+    + '<button type="button" class="btn-ghost go-del" onclick="goDelete(\'' + g.id + '\')">Eliminar</button></div></div>').join('');
+}
+
+function goFillFormSelects(){
+  const ag = document.getElementById('go-agent');
+  if(ag){ const v = ag.value; ag.innerHTML = '<option value="">Toda la agencia</option>' + (AN.agents || []).map(a => '<option value="' + a.id + '">' + anEsc(a.full_name || 'Agente') + '</option>').join(''); ag.value = v; }
+  const pr = document.getElementById('go-product'); if(pr){ const v = pr.value; pr.innerHTML = goProductOptions(v); pr.value = v; }
+  goMetricChanged();
+}
+function goMetricChanged(){
+  const m = (document.getElementById('go-metric') || {}).value;
+  const w = document.getElementById('go-product-wrap'); if(w) w.style.display = m === 'polizas' ? '' : 'none';
+  const h = document.getElementById('go-metric-help');
+  if(h) h.textContent = ({
+    polizas: 'Se cuentan solas: pólizas de P&C dadas de alta en el período (no canceladas) y casos de Vida y Salud en etapa «activa».',
+    prima: 'Se suma sola la prima de las pólizas de P&C dadas de alta en el período (depósito + mensualidades, sin fees).',
+    cotizaciones: 'Se cuentan solas las cotizaciones guardadas con precio.',
+    llamadas: 'Se cuentan solas las llamadas que se registran en el CRM (seguimiento de leads y llamadas de pagos/renovaciones). Si no las registras, no cuentan.',
+    ventas_cruzadas: 'Se cuentan solas: cada producto distinto que se le vende a un cliente que ya tenía otro producto con nosotros.',
+    manual: 'El CRM no lo puede contar solo: tú anotas el avance con los botones +1 / Escribir número.'
+  })[m] || '';
+}
+function goResetForm(){
+  GO.editing = null;
+  ['go-title', 'go-target'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
+  const set = (id, v) => { const e = document.getElementById(id); if(e) e.value = v; };
+  set('go-period', 'month'); set('go-metric', 'polizas'); set('go-product', ''); set('go-agent', '');
+  const c = document.getElementById('go-show'); if(c) c.checked = false;
+  const t = document.getElementById('go-form-title'); if(t) t.textContent = 'Nueva meta';
+  const b = document.getElementById('go-save'); if(b) b.textContent = 'Guardar meta';
+  const x = document.getElementById('go-cancel'); if(x) x.style.display = 'none';
+  goMetricChanged();
+}
+function goEdit(id){
+  const g = GO.adm.goals.find(x => x.id === id); if(!g) return;
+  GO.editing = id;
+  const set = (k, v) => { const e = document.getElementById(k); if(e) e.value = v == null ? '' : v; };
+  set('go-title', g.title); set('go-period', g.period); set('go-metric', g.metric); set('go-target', g.target); set('go-agent', g.agent_id || '');
+  goFillFormSelects(); set('go-product', g.product || '');
+  const c = document.getElementById('go-show'); if(c) c.checked = !!g.show_to_agents;
+  document.getElementById('go-form-title').textContent = 'Editar meta';
+  document.getElementById('go-save').textContent = 'Guardar cambios';
+  document.getElementById('go-cancel').style.display = '';
+  goMetricChanged();
+  document.getElementById('goFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function goSave(){
+  const msg = document.getElementById('go-msg');
+  const say = (t, ok) => { if(msg){ msg.className = 'msg ' + (ok ? 'success' : 'error'); msg.textContent = t; } };
+  const title = (document.getElementById('go-title').value || '').trim();
+  const target = parseFloat(document.getElementById('go-target').value);
+  const metric = document.getElementById('go-metric').value;
+  if(!title) return say('Escribe el nombre de la meta.');
+  if(!(target > 0)) return say('Escribe la meta: un número mayor que 0.');
+  const row = { title: title.slice(0, 120), period: document.getElementById('go-period').value, metric, target,
+    product: metric === 'polizas' ? (document.getElementById('go-product').value || null) : null,
+    agent_id: document.getElementById('go-agent').value || null, show_to_agents: !!document.getElementById('go-show').checked };
+  if(GO.busy) return; GO.busy = true;
+  try{
+    const r = GO.editing ? await sb.from('crm_goals').update(row).eq('id', GO.editing) : await sb.from('crm_goals').insert({ ...row, sort_order: GO.adm.goals.length });
+    if(r.error){ say(anMissing(r.error) ? 'Falta correr 8_migracion_metas.sql en Supabase.' : 'No se pudo guardar: ' + r.error.message); return; }
+    say(GO.editing ? 'Meta actualizada.' : 'Meta creada. Ya sale en Inicio.', true);
+    goResetForm(); await goAdminOpen(); goLoadHome();
+  } finally { GO.busy = false; }
+}
+async function goToggle(id){
+  const g = GO.adm.goals.find(x => x.id === id); if(!g) return;
+  const r = await sb.from('crm_goals').update({ active: !g.active }).eq('id', id);
+  if(r.error){ alert('No se pudo cambiar: ' + r.error.message); return; }
+  await goAdminOpen(); goLoadHome();
+}
+async function goDelete(id){
+  const g = GO.adm.goals.find(x => x.id === id); if(!g) return;
+  if(!confirm('¿Eliminar la meta «' + g.title + '»? Se borra también lo que anotaste a mano.')) return;
+  const r = await sb.from('crm_goals').delete().eq('id', id);
+  if(r.error){ alert('No se pudo eliminar: ' + r.error.message); return; }
+  await goAdminOpen(); goLoadHome();
+}
+function goFind(id){ return GO.adm.goals.find(x => x.id === id) || GO.home.goals.find(x => x.id === id); }
+async function goManualWrite(id, value){
+  const g = goFind(id); if(!g) return;
+  const start = goPeriodBounds(g.period).start;
+  const r = await sb.from('crm_goal_entries').upsert({ goal_id: id, period_start: start, value: Math.max(0, value) }, { onConflict: 'goal_id,period_start' });
+  if(r.error){ alert('No se pudo guardar el avance: ' + r.error.message); return; }
+  const e = { goal_id: id, period_start: start, value: Math.max(0, value) }; GO.adm.entries[id + '|' + start] = e; GO.home.entries[id + '|' + start] = e;
+  goRefreshCards();
+}
+function goCurrentManual(id){ const g = goFind(id); if(!g) return 0; const k = id + '|' + goPeriodBounds(g.period).start; const e = GO.home.entries[k] || GO.adm.entries[k]; return e ? Number(e.value) || 0 : 0; }
+function goManualAdd(id, d){ goManualWrite(id, goCurrentManual(id) + d); }
+function goManualSet(id){
+  const v = prompt('¿Cuánto llevas en este período?', String(goCurrentManual(id)));
+  if(v == null) return; const n = parseFloat(String(v).replace(',', '.'));
+  if(!(n >= 0)){ alert('Escribe un número (0 o más).'); return; }
+  goManualWrite(id, n);
+}
+function goRefreshCards(){
+  const tabOpen = document.getElementById('tab-metas') && document.getElementById('tab-metas').style.display !== 'none';
+  if(tabOpen) goAdminOpen(); goLoadHome();
+}
+// El Libro de negocio ya no va en Inicio: se pone en su pestaña desde que abre el CRM.
+try{ if(typeof placeLibroWrap === 'function') placeLibroWrap('libro'); }catch(e){}
+// ===== LIBRO-ANALISIS-METAS-END =====
+
+</script>
 </body>
 </html>
