@@ -16816,7 +16816,15 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         for(let i = 0; i < ids.length; i += 100){ const n = await sb.from('clients').select('id, full_name').in('id', ids.slice(i, i + 100)); (n.data || []).forEach(x => { names[x.id] = x.full_name; }); }
         cases.forEach(c => { c.client = { full_name: names[c.client_id] || '' }; });
       }
-      cases.forEach(c => bookOfBusinessRows.push({ _lh: true, id: c.id, client_id: c.client_id, created_at: c.created_at, policy_number: c.policy_number, company: c.carrier, insurance_type: 'lh:' + lhKeyFor(c.product_line, c.product_type), client: c.client, _monthly: c.premium_monthly }));
+      // Miembros de salud (personas que sí solicitan cobertura); sin personas anotadas = 1 (el titular)
+      const acaIds = cases.filter(c => c.product_line === 'aca').map(c => c.id), memN = {}, memAny = {};
+      for(let i = 0; i < acaIds.length; i += 200){
+        const mr = await sb.from('lh_members').select('case_id, applying').in('case_id', acaIds.slice(i, i + 200));
+        if(mr.error) break;
+        (mr.data || []).forEach(m => { memAny[m.case_id] = true; if(m.applying !== false) memN[m.case_id] = (memN[m.case_id] || 0) + 1; });
+      }
+      cases.forEach(c => bookOfBusinessRows.push({ _lh: true, id: c.id, client_id: c.client_id, created_at: c.created_at, policy_number: c.policy_number, company: c.carrier, insurance_type: 'lh:' + lhKeyFor(c.product_line, c.product_type), client: c.client, _monthly: c.premium_monthly,
+        _members: c.product_line === 'aca' ? (memAny[c.id] ? (memN[c.id] || 0) : 1) : null }));
       bookOfBusinessRows.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     } catch(e){ console.error('Libro de negocio (Vida y Salud):', e); }
     renderBookOfBusiness();
@@ -16914,7 +16922,8 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
     const countEl = document.getElementById('bon-total-count');
     const primasEl = document.getElementById('bon-total-primas');
     if(countEl) countEl.textContent = String(filtered.length);
-    if(primasEl) primasEl.textContent = '$' + totalPrimas.toFixed(2) + (lhCount ? ' (solo P&C; Vida y Salud va aparte: ' + lhCount + ')' : '');
+    const lhMembers = filtered.reduce((sum, p) => sum + (p._lh && p._members ? p._members : 0), 0);
+    if(primasEl) primasEl.textContent = '$' + totalPrimas.toFixed(2) + (lhCount ? ' (solo P&C; Vida y Salud va aparte: ' + lhCount + (lhCount === 1 ? ' póliza' : ' pólizas') + (lhMembers ? ' · ' + lhMembers + ' miembros de salud' : '') + ')' : '');
 
     if(filtered.length === 0){
       tbody.innerHTML = '<tr><td colspan="7">No hay pólizas activas en este rango/filtro.</td></tr>';
@@ -16931,7 +16940,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           <td>${p.policy_number || 'pendiente'}</td>
           <td>${p.client ? p.client.full_name : '—'}</td>
           <td>${p.company || '—'}</td>
-          <td>${p._lh ? '<span class="lead-chip" style="display:inline-block; background:' + colr.bg + '; color:' + colr.fg + '; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:800;">' + escapeHtmlText(lhLabelOf(String(p.insurance_type).slice(3))) + '</span>' : (INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—')}</td>
+          <td>${p._lh ? '<span class="lead-chip" style="display:inline-block; background:' + colr.bg + '; color:' + colr.fg + '; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:800;">' + escapeHtmlText(lhLabelOf(String(p.insurance_type).slice(3))) + '</span>' + (p._members ? ' <span class="sub" style="margin:0; font-weight:700;">· ' + p._members + (p._members === 1 ? ' miembro' : ' miembros') + '</span>' : '') : (INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—')}</td>
           <td>${p._lh ? '<span class="lhx-tag" style="margin:0;">Vida y Salud</span>' : `<span class="pcx-tag" style="margin:0;">${cat === 'comercial' ? 'P&amp;C · Comercial' : 'P&amp;C · Personal'}</span>`}</td>
           <td>${p._lh ? (p._monthly != null && p._monthly !== '' ? '$' + Number(p._monthly).toFixed(2) + '/mes' : '—') : '$' + prima.toFixed(2)}</td>
         </tr>

@@ -447,6 +447,26 @@
 <style>#vs-body.vs-solo > :not(#vs-detail){display:none !important;}
 .vs-ctable td{vertical-align:top;} .vs-ctable tr.vs-crow{cursor:pointer;} .vs-ctable tr.vs-crow:hover td{background:#FBF6FD;}</style>
 <style>.vs-ro{padding:10px 12px; border:1.5px solid #A9DFC4; background:#E9F7F0; border-radius:8px; font-weight:800; color:#177A54; font-size:15px;}</style>
+<style id="vs-libro-css">
+.vsl-home .vsl-big, .vsl-big{display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-top:12px;}
+.vsl-big > div{background:#F2F7FF; border:1.5px solid #D6E4FA; border-radius:14px; padding:12px 14px;}
+.vsl-big > div:first-child{background:#E9F7F0; border-color:#A9DFC4;}
+.vsl-big .n{font-size:30px; font-weight:800; color:var(--navy); line-height:1.1;}
+.vsl-big > div:first-child .n{color:#177A54;}
+.vsl-big .n.sm{font-size:19px; padding-top:6px;}
+.vsl-big .l{font-size:12.5px; color:var(--slate); margin-top:4px; font-weight:600;}
+.vsl-warn{margin-top:10px; background:#FFF6E5; border:1.5px solid #F1D2A6; color:#8a5a12; border-radius:12px; padding:10px 12px; font-size:13.5px;}
+.vsl-filters{display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;}
+.vsl-filters label{font-size:12.5px; font-weight:700; display:block; margin-bottom:4px;}
+.vsl-filters select, .vsl-filters input{width:100%;}
+.vsl-grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px;}
+@media (max-width:860px){ .vsl-grid{grid-template-columns:1fr;} }
+.vsl-rate{font-size:13.5px; font-weight:600;}
+.vsl-rate input{width:80px !important; display:inline-block !important; padding:5px 8px !important; margin:0 4px !important;}
+.vsl-filters input[type=search]{padding:10px 12px; border:1.5px solid var(--line); border-radius:8px; font:inherit; box-sizing:border-box;}
+.vsl-chips{display:flex; flex-wrap:wrap; gap:8px;}
+.vsl-chips span{background:#F2F7FF; border-radius:99px; padding:5px 12px; font-size:13px; font-weight:600; color:var(--navy);}
+</style>
 </head>
 <body>
 <header class="vsp-top">
@@ -2446,7 +2466,7 @@ const VS = {
   portals: null, logins: null, scripts: null, editPortal: null, editScript: null, scriptCat: '', prospects: null
 };
 const VS_NAV = [
-  ['MI TRABAJO', [['dashboard', 'Inicio', 'dashboard'], ['ventas', 'Clientes', 'users'], ['leads', 'Leads', 'magnet']]],
+  ['MI TRABAJO', [['dashboard', 'Inicio', 'dashboard'], ['ventas', 'Clientes', 'users'], ['leads', 'Leads', 'magnet'], ['libro', 'Libro de negocio', 'book']]],
   ['CONSULTA', [['aseguradoras', 'Información de aseguradoras', 'building']]]
 ];
 const VS_LEAD_STAGES = ['lead', 'datos', 'cotizado', 'perdida'];
@@ -2514,11 +2534,11 @@ async function vsShowInner(view){
   const fresh = VS.loaded && VS.loadedAt && (Date.now() - VS.loadedAt) < 60000;
   if(!fresh) body.innerHTML = '<p class="sub">Cargando…</p>';
   try{
-    if(['dashboard', 'ventas', 'leads', 'medicare', 'conciliar'].includes(view) || (!VS.loaded && view !== 'aseguradoras')){
+    if(['dashboard', 'ventas', 'leads', 'medicare', 'conciliar', 'libro'].includes(view) || (!VS.loaded && view !== 'aseguradoras')){
       if(fresh) setTimeout(() => vsBackgroundRefresh(view), 50); else await vsLoad();
     }
     const r = { dashboard: vsRenderDashboard, ventas: vsRenderList, leads: vsRenderList, medicare: vsRenderMedicare, conciliar: vsRenderConciliar,
-      portales: vsRenderPortals, credenciales: vsRenderLogins, guiones: vsRenderScripts, cotizar: vsRenderCotizar, aseguradoras: vsRenderCarriers, cliente: vsRenderProfile }[view] || vsRenderDashboard;
+      portales: vsRenderPortals, credenciales: vsRenderLogins, guiones: vsRenderScripts, cotizar: vsRenderCotizar, aseguradoras: vsRenderCarriers, cliente: vsRenderProfile, libro: vsRenderLibro }[view] || vsRenderDashboard;
     await r();
   }catch(e){
     body.innerHTML = '';
@@ -2617,8 +2637,9 @@ function vsRenderDashboard(){
     + (ry ? '<div class="vs-kpi warn"><div class="n">' + VS.cases.filter(c => vsNeedsRenewal(c, today)).length + '</div><div class="l">Salud por renovar para ' + ry + '</div></div>' : '')
     + '<div class="vs-kpi"><div class="n">' + vsMoney(pend) + '</div><div class="l">Comisión pendiente de cobrar</div></div></div>';
   if(ry) h += '<div class="vs-info">📅 Open Enrollment del Mercado: del 1 de noviembre al 15 de enero.' + (aep ? ' Medicare: periodo anual de inscripción hasta el 7 de diciembre.' : '') + '</div>';
-  h = h.replace('<div class="dash-card"><div class="vs-dash-top">', '<div class="dash-card vs-search"><input type="search" id="vs-ds" placeholder="🔍 Buscar cliente, teléfono, póliza o ID de HealthSherpa (busca también en todos los clientes del CRM)" oninput="vsDashSearch(this.value)" autocomplete="off"><div id="vs-ds-res"></div></div><div class="dash-card"><div class="vs-dash-top">');
+  h = h.replace('<div class="dash-card"><div class="vs-dash-top">', '<div class="dash-card vs-search"><input type="search" id="vs-ds" placeholder="🔍 Buscar cliente, teléfono, póliza o ID de HealthSherpa (busca también en todos los clientes del CRM)" oninput="vsDashSearch(this.value)" autocomplete="off"><div id="vs-ds-res"></div></div>' + vslHomeCardHtml() + '<div class="dash-card"><div class="vs-dash-top">');
   document.getElementById('vs-body').innerHTML = h;
+  vslHomeLoad();
 }
 function vsGoList(view, f){
   VS.f = Object.assign({ cat: '', stage: '', agent: '', q: '', alert: '' }, f || {});
@@ -4498,5 +4519,199 @@ vspBoot();
 })();
 </script>
 <!-- ===== GI-AUTO-END ===== -->
+<script>
+// ===== VS-LIBRO-START =====
+// Miembros de salud (Inicio) y Libro de negocio de Vida y Salud.
+// Miembro = persona de una póliza de salud (ACA) que SÍ solicita cobertura. Las aseguradoras pagan por miembro.
+const VSL = { mem: {}, memAt: 0, memBusy: null, f: { year: '', cat: 'aca', stage: 'activa', agent: '', carrier: '', q: '' }, homeYear: null };
+const VSL_RATE_KEY = 'gmax_vs_rate_per_member';
+
+function vslRates(){
+  try{ const r = JSON.parse(localStorage.getItem(VSL_RATE_KEY) || 'null'); if(r && r.min >= 0 && r.max >= r.min) return r; }catch(e){}
+  return { min: 20, max: 25 };
+}
+function vslSetRates(){
+  const a = parseFloat((document.getElementById('vsl-rmin') || {}).value), b = parseFloat((document.getElementById('vsl-rmax') || {}).value);
+  if(!(a >= 0) || !(b >= 0)) return;
+  try{ localStorage.setItem(VSL_RATE_KEY, JSON.stringify({ min: Math.min(a, b), max: Math.max(a, b) })); }catch(e){}
+  const r = vslRates();
+  document.querySelectorAll('.vsl-est').forEach(el => { const m = +el.dataset.m, k = +el.dataset.k || 1; el.textContent = vslMoney0(m * r.min * k) + ' – ' + vslMoney0(m * r.max * k); });
+  document.querySelectorAll('.vsl-rate-lbl').forEach(el => { el.textContent = '$' + r.min + '–$' + r.max; });
+}
+function vslMoney0(n){ return '$' + Math.round(Number(n) || 0).toLocaleString('en-US'); }
+// Estimado = miembros × tarifa (× 12 si es al año). Se marca para poder actualizarlo sin volver a pintar la página.
+function vslEst(mem, months){ const r = vslRates(); return '<span class="vsl-est" data-m="' + mem + '" data-k="' + (months || 1) + '">' + vslMoney0(mem * r.min * (months || 1)) + ' – ' + vslMoney0(mem * r.max * (months || 1)) + '</span>'; }
+
+// Año de cobertura de una póliza de salud: el «año del plan» si lo tiene, si no el año de la fecha efectiva
+function vslCovYear(c){
+  const py = Number(c.plan_year); if(py >= 2014 && py <= 2100) return py;
+  if(c.effective_date) return +String(c.effective_date).slice(0, 4);
+  return null;
+}
+function vslYear(c){ return c.product_line === 'aca' ? vslCovYear(c) : (vsSaleDate(c) ? +vsSaleDate(c).slice(0, 4) : null); }
+function vslDefaultYear(){ const t = vsToday(); return vsRenewalYear(t) || +t.slice(0, 4); }
+
+// Personas de todas las pólizas de salud (una sola consulta por grupo, con caché de 1 minuto)
+async function vslLoadMembers(force){
+  if(!force && VSL.memAt && Date.now() - VSL.memAt < 60000) return VSL.mem;
+  if(VSL.memBusy) return VSL.memBusy;
+  VSL.memBusy = (async () => {
+    const ids = VS.cases.filter(c => c.product_line === 'aca').map(c => c.id);
+    const mem = {};
+    for(let i = 0; i < ids.length; i += 200){
+      let r = await sb.from('lh_members').select('case_id, applying, relationship, gender').in('case_id', ids.slice(i, i + 200));
+      if(r.error) r = await sb.from('lh_members').select('case_id, applying, relationship').in('case_id', ids.slice(i, i + 200));   // sin 9_migracion (no hay columna de sexo)
+      if(r.error){ console.error('Miembros de salud:', r.error); break; }
+      (r.data || []).forEach(m => {
+        const x = mem[m.case_id] || (mem[m.case_id] = { total: 0, applying: 0, F: 0, M: 0, nogen: 0, rel: {} });
+        x.total++;
+        if(m.applying !== false){ x.applying++; if(m.gender === 'F') x.F++; else if(m.gender === 'M') x.M++; else x.nogen++; x.rel[m.relationship || 'otro'] = (x.rel[m.relationship || 'otro'] || 0) + 1; }
+      });
+    }
+    VSL.mem = mem; VSL.memAt = Date.now();
+    return mem;
+  })();
+  try { return await VSL.memBusy; } finally { VSL.memBusy = null; }
+}
+// Miembros de una póliza de salud. Si no tiene personas anotadas se cuenta 1 (el titular) y se avisa.
+function vslMembersOf(c){
+  if(c.product_line !== 'aca') return { n: 0, assumed: false };
+  const x = VSL.mem[c.id];
+  if(!x || !x.total) return { n: 1, assumed: true };
+  return { n: x.applying, assumed: false };
+}
+function vslHealthSummary(year){
+  const act = VS.cases.filter(c => c.product_line === 'aca' && c.stage === 'activa' && vslCovYear(c) === year);
+  const proc = VS.cases.filter(c => c.product_line === 'aca' && ['pendientes', 'autorizacion', 'solicitud', 'aprobada', 'entrega'].includes(c.stage) && (vslCovYear(c) === year || !vslCovYear(c)));
+  let members = 0, assumed = 0, procMembers = 0;
+  act.forEach(c => { const m = vslMembersOf(c); members += m.n; if(m.assumed) assumed++; });
+  proc.forEach(c => { procMembers += vslMembersOf(c).n; });
+  return { policies: act.length, members, assumed, procPolicies: proc.length, procMembers };
+}
+
+// ---- Tarjeta para Inicio
+function vslHomeCardHtml(){
+  const t = vsToday();
+  const years = Array.from(new Set(VS.cases.filter(c => c.product_line === 'aca').map(vslCovYear).filter(Boolean).concat([vslDefaultYear(), +t.slice(0, 4)]))).sort((a, b) => b - a);
+  if(!VSL.homeYear || !years.includes(VSL.homeYear)) VSL.homeYear = vslDefaultYear();
+  const y = VSL.homeYear, s = vslHealthSummary(y), r = vslRates();
+  const loading = !VSL.memAt;
+  return '<div class="dash-card vsl-home" id="vsl-home">'
+    + '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;"><h4 style="margin:0;"><i class="gi gi-users" aria-hidden="true"></i> Miembros de salud</h4>'
+    + '<div><label for="vsl-hy" style="font-size:12.5px;">Año de cobertura</label> <select id="vsl-hy" onchange="VSL.homeYear=+this.value; vsRenderDashboard()" style="width:auto;">' + years.map(x => '<option' + (x === y ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div></div>'
+    + '<div class="vsl-big"><div><div class="n">' + (loading ? '…' : s.members) + '</div><div class="l">Miembros activos ' + y + '</div></div>'
+    + '<div><div class="n sm">' + s.policies + '</div><div class="l">Pólizas de salud activas ' + y + '</div></div>'
+    + '<div><div class="n sm">' + (loading ? '…' : s.procMembers) + '</div><div class="l">Miembros en proceso (' + s.procPolicies + (s.procPolicies === 1 ? ' póliza pendiente' : ' pólizas pendientes') + ')</div></div>'
+    + '<div><div class="n sm">' + (loading ? '…' : vslEst(s.members)) + '</div><div class="l">Estimado al mes · <span class="vsl-rate-lbl">$' + r.min + '–$' + r.max + '</span> por miembro</div></div></div>'
+    + (s.assumed ? '<div class="vsl-warn">⚠️ ' + s.assumed + (s.assumed === 1 ? ' póliza activa no tiene' : ' pólizas activas no tienen') + ' personas anotadas: se cuentan como 1 miembro cada una. Anota sus personas para que el número sea exacto. <button type="button" class="btn-ghost vs-mini" onclick="vslGo({ year: ' + y + ', cat: \'aca\', stage: \'activa\', missing: true })">Ver cuáles</button></div>' : '')
+    + '<p class="sub" style="margin:8px 0 0;">Miembro = persona de una póliza de salud del Mercado que sí solicita cobertura, en pólizas activas de ese año (año del plan o, si no lo tiene, el de la fecha efectiva). <a href="#" onclick="vslGo({ year: ' + y + ', cat: \'aca\', stage: \'activa\' }); return false;">Abrir el libro de negocio</a></p>'
+    + '</div>';
+}
+async function vslHomeLoad(){
+  if(VSL.memAt && Date.now() - VSL.memAt < 60000) return;
+  await vslLoadMembers();
+  if(VS.view === 'dashboard'){ const box = document.getElementById('vsl-home'); if(box) box.outerHTML = vslHomeCardHtml(); }
+}
+
+// ---- Libro de negocio de Vida y Salud
+function vslGo(f){ VSL.f = Object.assign({ year: '', cat: '', stage: 'activa', agent: '', carrier: '', q: '', missing: false }, f || {}); vsShow('libro'); }
+async function vsRenderLibro(){
+  const body = document.getElementById('vs-body'); if(!body) return;
+  if(VSL.f.year === '' && !VSL.f.__init){ VSL.f.year = vslDefaultYear(); VSL.f.__init = true; }
+  body.innerHTML = '<p class="sub">Cargando…</p>';
+  await vslLoadMembers();
+  vslRender();
+}
+function vslFiltered(){
+  const f = VSL.f, q = vsNorm(f.q);
+  return VS.cases.filter(c => {
+    if(f.cat && (f.cat === 'suple' ? !['dental', 'vision', 'accidente', 'corazon', 'cancer', 'hospital', 'otro'].includes(vsCategory(c)) : vsCategory(c) !== f.cat)) return false;
+    if(f.stage === 'activa' && c.stage !== 'activa') return false;
+    if(f.stage === 'proceso' && !['pendientes', 'autorizacion', 'solicitud', 'aprobada', 'entrega'].includes(c.stage)) return false;
+    if(f.stage === 'cancelada' && c.stage !== 'cancelada') return false;
+    if(f.stage === 'vendidas' && !VS_SOLD.concat(['autorizacion']).includes(c.stage)) return false;
+    if(f.year && vslYear(c) !== +f.year) return false;
+    if(f.agent && c.agent_id !== f.agent) return false;
+    if(f.carrier && vsNorm(c.carrier) !== f.carrier) return false;
+    if(f.missing && !(c.product_line === 'aca' && vslMembersOf(c).assumed)) return false;
+    if(q && !(vsNorm(c.client && c.client.full_name).includes(q) || vsNorm(c.carrier).includes(q) || vsNorm(c.policy_number).includes(q))) return false;
+    return true;
+  });
+}
+function vslSet(k, v){ VSL.f[k] = v; if(k !== 'missing') VSL.f.missing = false; vslRender(); }
+function vslRender(){
+  const body = document.getElementById('vs-body'); if(!body || VS.view !== 'libro') return;
+  const f = VSL.f, list = vslFiltered(), r = vslRates();
+  const years = Array.from(new Set(VS.cases.map(vslYear).filter(Boolean).concat([vslDefaultYear()]))).sort((a, b) => b - a);
+  const carriers = {}; VS.cases.forEach(c => { const k = vsNorm(c.carrier); if(k && !carriers[k]) carriers[k] = c.carrier; });
+  const sel = (id, k, opts) => '<select id="' + id + '" onchange="vslSet(\'' + k + '\', this.value)">' + opts.map(o => '<option value="' + vsEsc(o[0]) + '"' + (String(f[k]) === String(o[0]) ? ' selected' : '') + '>' + vsEsc(o[1]) + '</option>').join('') + '</select>';
+  let h = '<div class="vs-dash-head"><div><h3 style="margin:0;">Libro de negocio · Vida y Salud</h3><p class="sub" style="margin:2px 0 0;">Busca y cuenta lo que quieras de tus pólizas de Vida y Salud: miembros, aseguradoras, productos, agentes y comisiones.</p></div>'
+    + '<button type="button" class="btn-ghost" style="width:auto; padding:8px 14px;" onclick="vslCsv()">Descargar CSV</button></div>';
+  h += '<div class="dash-card vsl-filters">'
+    + '<div><label>Producto</label>' + sel('vsl-cat', 'cat', [['', 'Todos'], ['aca', 'Salud del Mercado (ACA)'], ['medicare', 'Medicare'], ['vida', 'Vida'], ['suple', 'Suplementarios (dental, visión, accidente…)']].concat(VS_CATS.filter(k => !['aca', 'medicare', 'vida'].includes(k[0])).map(k => [k[0], '· ' + k[1]]))) + '</div>'
+    + '<div><label>Estado</label>' + sel('vsl-stage', 'stage', [['activa', 'Activas'], ['proceso', 'En proceso (pendientes)'], ['vendidas', 'Vendidas (activas + en proceso)'], ['cancelada', 'Canceladas'], ['todas', 'Todas']]) + '</div>'
+    + '<div><label>Año <span class="vs-help" title="Salud: año de cobertura (año del plan o de la fecha efectiva). Lo demás: año de venta.">?</span></label>' + sel('vsl-year', 'year', [['', 'Todos los años']].concat(years.map(y => [String(y), String(y)]))) + '</div>'
+    + (vsIsStaff() ? '<div><label>Agente</label>' + sel('vsl-agent', 'agent', [['', 'Todos']].concat(VS.agents.map(a => [a.id, a.full_name || 'Agente']))) + '</div>' : '')
+    + '<div><label>Aseguradora</label>' + sel('vsl-car', 'carrier', [['', 'Todas']].concat(Object.entries(carriers).sort((a, b) => a[1].localeCompare(b[1])))) + '</div>'
+    + '<div><label>Buscar</label><input type="search" value="' + vsEsc(f.q) + '" placeholder="Cliente, aseguradora o póliza" oninput="clearTimeout(VSL.t); const v=this.value; VSL.t=setTimeout(()=>{ VSL.f.q=v; vslRender(); const e=document.querySelector(\'.vsl-filters input[type=search]\'); if(e){ e.focus(); e.setSelectionRange(v.length, v.length); } }, 250)"></div>'
+    + '</div>';
+  if(f.missing) h += '<div class="vsl-warn">Mostrando solo las pólizas de salud sin personas anotadas (se cuentan como 1 miembro). <button type="button" class="btn-ghost vs-mini" onclick="vslSet(\'missing\', false)">Quitar este filtro</button></div>';
+  // Números
+  const health = list.filter(c => c.product_line === 'aca');
+  let members = 0, assumed = 0; health.forEach(c => { const m = vslMembersOf(c); members += m.n; if(m.assumed) assumed++; });
+  const prem = list.reduce((s, c) => s + (Number(c.premium_monthly) || 0), 0);
+  const net = list.reduce((s, c) => { const n = vsNet(c); return s + (n || 0); }, 0);
+  const ce = list.reduce((s, c) => s + (Number(c.commission_expected) || 0), 0), cr = list.reduce((s, c) => s + (Number(c.commission_received) || 0), 0);
+  const kpi = (n, l, cls) => '<div class="vs-kpi' + (cls ? ' ' + cls : '') + '" style="cursor:default;"><div class="n">' + n + '</div><div class="l">' + l + '</div></div>';
+  h += '<div class="vs-kpis">' + kpi(list.length, 'Pólizas', 'good')
+    + (health.length ? kpi(members, 'Miembros de salud' + (assumed ? ' (' + assumed + ' sin personas anotadas)' : '')) : '')
+    + kpi(vsMoney(prem), 'Prima mensual (total)') + kpi(vsMoney(net), 'Lo que pagan los clientes al mes')
+    + kpi(vsMoney(ce), 'Comisión esperada') + kpi(vsMoney(cr), 'Comisión cobrada') + kpi(vsMoney(Math.max(0, ce - cr)), 'Comisión por cobrar', ce - cr > 0 ? 'warn' : '') + '</div>';
+  if(health.length){
+    h += '<div class="dash-card"><div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center;"><h4 style="margin:0;">Estimado por miembros</h4>'
+      + '<div class="vsl-rate">Me pagan de $<input id="vsl-rmin" type="number" min="0" step="0.5" value="' + r.min + '" onchange="vslSetRates()"> a $<input id="vsl-rmax" type="number" min="0" step="0.5" value="' + r.max + '" onchange="vslSetRates()"> por miembro al mes</div></div>'
+      + '<div class="vsl-big" style="margin-top:10px;"><div><div class="n">' + members + '</div><div class="l">Miembros</div></div><div><div class="n sm">' + vslEst(members) + '</div><div class="l">Al mes</div></div><div><div class="n sm">' + vslEst(members, 12) + '</div><div class="l">Al año (si se mantienen los 12 meses)</div></div></div>'
+      + '<p class="sub" style="margin:8px 0 0;">Es un estimado: cada aseguradora paga distinto y solo paga mientras el cliente esté activo y al día.</p></div>';
+  }
+  // Agrupaciones
+  const group = (keyFn, labelFn) => { const g = {}; list.forEach(c => { const k = keyFn(c) || '—'; const x = g[k] || (g[k] = { label: labelFn(c, k), n: 0, mem: 0, prem: 0 }); x.n++; x.mem += vslMembersOf(c).n; x.prem += Number(c.premium_monthly) || 0; }); return Object.values(g).sort((a, b) => (b.mem - a.mem) || (b.n - a.n)); };
+  const tbl = (title, rows, showMem) => '<div class="dash-card"><h4 style="margin:0 0 8px;">' + title + '</h4>' + (rows.length ? '<div class="dash-table-wrap"><table class="dash-table"><thead><tr><th></th><th>Pólizas</th><th>%</th>' + (showMem ? '<th>Miembros</th><th>Estimado al mes</th>' : '') + '<th>Prima mensual</th></tr></thead><tbody>'
+    + rows.map(x => '<tr><td><b>' + vsEsc(x.label) + '</b></td><td>' + x.n + '</td><td>' + (list.length ? Math.round(x.n / list.length * 1000) / 10 : 0) + '%</td>' + (showMem ? '<td>' + (x.mem || '—') + '</td><td>' + (x.mem ? vslEst(x.mem) : '—') + '</td>' : '') + '<td>' + vsMoney(x.prem) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="sub">—</p>') + '</div>';
+  const showMem = health.length > 0;
+  h += '<div class="vsl-grid">' + tbl('Por aseguradora', group(c => vsNorm(c.carrier), c => c.carrier || 'Sin aseguradora'), showMem)
+    + tbl('Por producto', group(c => vsCategory(c), c => (VS_CATS.find(k => k[0] === vsCategory(c)) || [0, 'Otro'])[1]), showMem) + '</div>';
+  if(vsIsStaff()) h += tbl('Por agente', group(c => c.agent_id, c => c.agent_id ? (VS.agents.find(a => a.id === c.agent_id) || {}).full_name || 'Agente' : 'Sin agente'), showMem);
+  if(health.length){
+    const byMonth = {}; health.forEach(c => { const d = c.effective_date ? String(c.effective_date).slice(0, 7) : 'sin fecha'; const x = byMonth[d] || (byMonth[d] = { n: 0, mem: 0 }); x.n++; x.mem += vslMembersOf(c).n; });
+    let F = 0, M = 0, ng = 0; const rel = {};
+    health.forEach(c => { const x = VSL.mem[c.id]; if(!x || !x.total){ ng++; return; } F += x.F; M += x.M; ng += x.nogen; Object.entries(x.rel).forEach(([k, v]) => { rel[k] = (rel[k] || 0) + v; }); });
+    const relName = { titular: 'Titular', conyuge: 'Cónyuge', hijo: 'Hijo/a', hijastro: 'Hijastro/a', padre: 'Padre', madre: 'Madre', dependiente: 'Dependiente', otro: 'Otro' };
+    h += '<div class="vsl-grid"><div class="dash-card"><h4 style="margin:0 0 8px;">Miembros por mes de inicio (salud)</h4><div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Mes</th><th>Pólizas</th><th>Miembros</th></tr></thead><tbody>'
+      + Object.entries(byMonth).sort((a, b) => a[0].localeCompare(b[0])).map(([k, x]) => '<tr><td>' + vsEsc(k === 'sin fecha' ? 'Sin fecha efectiva' : k.slice(5) + '/' + k.slice(0, 4)) + '</td><td>' + x.n + '</td><td>' + x.mem + '</td></tr>').join('') + '</tbody></table></div></div>'
+      + '<div class="dash-card"><h4 style="margin:0 0 8px;">¿Quiénes son los miembros?</h4>'
+      + '<div class="vsl-chips"><span>Femenino <b>' + F + '</b></span><span>Masculino <b>' + M + '</b></span><span>Sin sexo anotado <b>' + ng + '</b></span></div>'
+      + '<div class="vsl-chips" style="margin-top:8px;">' + Object.entries(rel).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span>' + vsEsc(relName[k] || k) + ' <b>' + v + '</b></span>').join('') + '</div></div></div>';
+  }
+  // Lista
+  const rows = list.slice().sort((a, b) => String(b.effective_date || b.created_at || '').localeCompare(String(a.effective_date || a.created_at || '')));
+  h += '<div class="dash-card"><h4 style="margin:0 0 8px;">Pólizas (' + rows.length + ')</h4>' + (rows.length ? '<div class="dash-table-wrap"><table class="dash-table vs-ctable"><thead><tr><th>Cliente</th><th>Producto</th><th>Aseguradora</th><th>Estado</th><th>Año</th><th>Miembros</th><th>Prima/mes</th>' + (vsIsStaff() ? '<th>Agente</th>' : '') + '</tr></thead><tbody>'
+    + rows.slice(0, 500).map(c => { const m = vslMembersOf(c); return '<tr class="vs-crow" onclick="vsOpenCase(\'' + vsEsc(c.id) + '\')"><td><b>' + vsEsc((c.client && c.client.full_name) || '—') + '</b></td><td>' + vsEsc((VS_CATS.find(k => k[0] === vsCategory(c)) || [0, 'Otro'])[1]) + '</td><td>' + vsEsc(c.carrier || '—') + '</td><td>' + vsEsc(vsStageLabel(c.stage)) + '</td><td>' + (vslYear(c) || '—') + '</td><td>' + (c.product_line === 'aca' ? m.n + (m.assumed ? ' <span title="Sin personas anotadas">⚠️</span>' : '') : '—') + '</td><td>' + (c.premium_monthly != null && c.premium_monthly !== '' ? vsMoney(c.premium_monthly) : '—') + '</td>' + (vsIsStaff() ? '<td>' + vsEsc(c.agent_id ? ((VS.agents.find(a => a.id === c.agent_id) || {}).full_name || 'Agente') : '—') + '</td>' : '') + '</tr>'; }).join('')
+    + '</tbody></table></div>' + (rows.length > 500 ? '<p class="sub">Se muestran 500. Descarga el CSV para ver todas.</p>' : '') : '<p class="sub">No hay pólizas con estos filtros.</p>') + '</div>';
+  body.innerHTML = h;
+}
+function vslCsv(){
+  const list = vslFiltered();
+  const esc = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const head = ['Cliente', 'Producto', 'Aseguradora', 'Número de póliza', 'Estado', 'Año', 'Fecha efectiva', 'Miembros', 'Prima mensual', 'Paga el cliente', 'Comisión esperada', 'Comisión cobrada', 'Agente'];
+  const lines = [head.join(',')].concat(list.map(c => [
+    (c.client && c.client.full_name) || '', (VS_CATS.find(k => k[0] === vsCategory(c)) || [0, 'Otro'])[1], c.carrier || '', c.policy_number || '', vsStageLabel(c.stage), vslYear(c) || '', c.effective_date || '',
+    c.product_line === 'aca' ? vslMembersOf(c).n : '', c.premium_monthly ?? '', vsNet(c) ?? '', c.commission_expected ?? '', c.commission_received ?? '', c.agent_id ? ((VS.agents.find(a => a.id === c.agent_id) || {}).full_name || '') : ''
+  ].map(esc).join(',')));
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'libro-vida-salud-' + vsToday() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+// ===== VS-LIBRO-END =====
+
+</script>
 </body>
 </html>
