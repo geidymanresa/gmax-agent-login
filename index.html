@@ -2198,7 +2198,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
                 <option value="todos">P&amp;C y Vida y Salud</option><option value="pc">Solo P&amp;C</option><option value="lh">Solo Vida y Salud</option>
               </select>
             </div>
-            <p class="sub" style="margin:6px 0 0;">De todo lo vendido en el período, cuánto se fue a cada aseguradora. Toca una aseguradora para ver sus productos. La prima de P&amp;C es depósito + mensualidades (sin fees); Vida y Salud va aparte, en prima mensual.</p>
+            <p class="sub" style="margin:6px 0 0;">De todo lo vendido en el período, cuánto se fue a cada aseguradora. Toca una aseguradora para ver sus productos. La prima de P&amp;C es depósito + mensualidades (sin fees); Vida y Salud va aparte, en prima mensual, y la de ACA y Medicare no cuenta (comisión fija).</p>
             <div class="an-sum" id="an-car-sum"></div>
             <div class="dash-table-wrap">
               <table class="dash-table an-car-table">
@@ -16823,7 +16823,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
         if(mr.error) break;
         (mr.data || []).forEach(m => { memAny[m.case_id] = true; if(m.applying !== false) memN[m.case_id] = (memN[m.case_id] || 0) + 1; });
       }
-      cases.forEach(c => bookOfBusinessRows.push({ _lh: true, id: c.id, client_id: c.client_id, created_at: c.created_at, policy_number: c.policy_number, company: c.carrier, insurance_type: 'lh:' + lhKeyFor(c.product_line, c.product_type), client: c.client, _monthly: c.premium_monthly,
+      cases.forEach(c => bookOfBusinessRows.push({ _lh: true, id: c.id, client_id: c.client_id, created_at: c.created_at, policy_number: c.policy_number, company: c.carrier, insurance_type: 'lh:' + lhKeyFor(c.product_line, c.product_type), client: c.client, _monthly: ['aca', 'medicare'].includes(c.product_line) ? null : c.premium_monthly, _line: c.product_line,
         _members: c.product_line === 'aca' ? (memAny[c.id] ? (memN[c.id] || 0) : 1) : null }));
       bookOfBusinessRows.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     } catch(e){ console.error('Libro de negocio (Vida y Salud):', e); }
@@ -16942,7 +16942,7 @@ body.vs-mode .vsx-newpol{display:inline-block !important;}
           <td>${p.company || '—'}</td>
           <td>${p._lh ? '<span class="lead-chip" style="display:inline-block; background:' + colr.bg + '; color:' + colr.fg + '; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:800;">' + escapeHtmlText(lhLabelOf(String(p.insurance_type).slice(3))) + '</span>' + (p._members ? ' <span class="sub" style="margin:0; font-weight:700;">· ' + p._members + (p._members === 1 ? ' miembro' : ' miembros') + '</span>' : '') : (INSURANCE_TYPE_LABELS[p.insurance_type] || p.insurance_type || '—')}</td>
           <td>${p._lh ? '<span class="lhx-tag" style="margin:0;">Vida y Salud</span>' : `<span class="pcx-tag" style="margin:0;">${cat === 'comercial' ? 'P&amp;C · Comercial' : 'P&amp;C · Personal'}</span>`}</td>
-          <td>${p._lh ? (p._monthly != null && p._monthly !== '' ? '$' + Number(p._monthly).toFixed(2) + '/mes' : '—') : '$' + prima.toFixed(2)}</td>
+          <td>${p._lh ? (['aca', 'medicare'].includes(p._line) ? '<span class="sub" style="margin:0;" title="ACA y Medicare pagan comisión fija: la prima no cuenta">No cuenta</span>' : p._monthly != null && p._monthly !== '' ? '$' + Number(p._monthly).toFixed(2) + '/mes' : '—') : '$' + prima.toFixed(2)}</td>
         </tr>
       `;
     }).join('');
@@ -28810,7 +28810,7 @@ async function anLoadBook(force){
     const book = { pc: pc.data || [], lh: lh.data || [], clients, error: pc.error || null };
     book.items = [];
     book.pc.forEach(p => book.items.push({ src: 'pc', id: p.id, client_id: p.client_id, key: anPcKey(p.insurance_type), label: anPcLabel(p.insurance_type), date: String(p.created_at || '').slice(0, 10), ts: p.created_at, seller: p.created_by || null, carrier: anCarrierName(p), prima: policyPremium(p), mensual: 0, raw: p }));
-    book.lh.forEach(c => book.items.push({ src: 'lh', id: c.id, client_id: c.client_id, key: anLhKey(c), label: lhLabelOf(lhKeyFor(c.product_line, c.product_type)), date: String(c.created_at || '').slice(0, 10), ts: c.created_at, seller: c.agent_id || null, carrier: anCarrierName(c), prima: 0, mensual: Number(c.premium_monthly) || 0, line: c.product_line, raw: c }));
+    book.lh.forEach(c => book.items.push({ src: 'lh', id: c.id, client_id: c.client_id, key: anLhKey(c), label: lhLabelOf(lhKeyFor(c.product_line, c.product_type)), date: String(c.created_at || '').slice(0, 10), ts: c.created_at, seller: c.agent_id || null, carrier: anCarrierName(c), prima: 0, mensual: ['aca', 'medicare'].includes(c.product_line) ? 0 : (Number(c.premium_monthly) || 0), line: c.product_line, raw: c }));   // ACA y Medicare: comisión fija, su prima no cuenta
     book.cross = anCrossCompute(book);
     AN.book = book; AN.bookAt = Date.now();
     return book;
@@ -28931,7 +28931,7 @@ function anRenderCarriers(book){
   const totN = rows.length, totP = rows.reduce((s, r) => s + r.prima, 0), totM = rows.reduce((s, r) => s + r.mensual, 0);
   if(sum) sum.innerHTML = '<div><div class="an-k">Pólizas</div><div class="an-v">' + totN + '</div></div>'
     + '<div><div class="an-k">Prima P&amp;C</div><div class="an-v">' + anMoney(totP) + '</div></div>'
-    + '<div><div class="an-k">Vida y Salud (prima mensual)</div><div class="an-v">' + anMoney(totM) + '</div></div>'
+    + '<div><div class="an-k">Vida y Salud (prima mensual, sin ACA ni Medicare)</div><div class="an-v">' + anMoney(totM) + '</div></div>'
     + '<div><div class="an-k">Aseguradoras</div><div class="an-v">' + list.length + '</div></div>';
   if(!list.length){ body.innerHTML = '<tr><td colspan="6" class="sub">No hay pólizas en este período.</td></tr>'; return; }
   body.innerHTML = list.map((g, i) => {
